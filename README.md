@@ -4,7 +4,7 @@
 
 Raposa de Pedra é um protótipo de bichinho virtual com câmera de observação. Você explora a clareira, planta uma horta e monta um abrigo. A raposinha aprende onde encontrar comida, fareja sementes e pode vir te cumprimentar por conta própria.
 
-**[Jogar no navegador do PC](https://iedahirari.github.io/raposinha/)** · [Versão privada no ChatGPT Sites](https://raposa-de-pedra.spunkystrawberry5.chatgpt.site)
+**[Jogar no navegador do PC](https://iedahirari.github.io/raposinha/)**
 
 ![Captura da clareira com câmera de observação, com árvores de blocos e o painel da raposinha](docs/clareira.jpg)
 
