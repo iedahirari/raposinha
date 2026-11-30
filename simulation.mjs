@@ -3,9 +3,10 @@ import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
 
 export const stepSeconds=.5;
+const home={type:'toca',name:'toca da clareira',x:5,z:-4};
 export const wildlife=[
   {type:'horta',name:'arbusto silvestre',x:-5,z:2},
-  {type:'toca',name:'rocha abrigada',x:5,z:-4}
+  home
 ];
 const clamp=value=>Math.max(0,Math.min(100,value));
 const key=({type,x,z})=>`${type}:${x}:${z}`;
@@ -19,8 +20,19 @@ export function fresh(now) {
 }
 
 export function upgrade(saved) {
-  if(saved.version===2) return saved;
-  return {...saved,version:2,affinity:20,curiosity:65,rng:(saved.savedAt>>>0)||1,
+  if(saved.version===3) return saved;
+  if(saved.version===2) {
+    const rename=text=>text.replaceAll('rocha abrigada',home.name);
+    const renameEvent=event=>({...event,message:rename(event.message)});
+    const id=key(home);
+    if(saved.memory[id]?.name==='rocha abrigada') saved.memory[id].name=home.name;
+    if(saved.activity?.id===id&&saved.activity.b?.name==='rocha abrigada') saved.activity.b.name=home.name;
+    return {...saved,version:3,journal:saved.journal.map(rename),events:saved.events.map(renameEvent),
+      thoughts:saved.thoughts?.map(renameEvent),discoveries:saved.discoveries?.map(renameEvent),
+      absences:saved.absences?.map(absence=>({...absence,entries:absence.entries.map(renameEvent),
+        learned:absence.learned?.map(rename)}))};
+  }
+  return {...saved,version:3,affinity:20,curiosity:65,rng:(saved.savedAt>>>0)||1,
     memory:Object.fromEntries(wildlife.map(b=>[key(b),{x:b.x,z:b.z,type:b.type,name:b.name,uses:0}])),
     events:[],stores:{},activity:null,greetAfter:0,seedReady:seedSpots.map(()=>0)};
 }

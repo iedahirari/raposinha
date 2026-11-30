@@ -108,9 +108,9 @@ export async function loadWorldRenderer() {
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
     const active=new Set();
-    for(const {type,x,z,name} of places) {
+    for(const {type,x,z} of places) {
       const id=`${type}:${x}:${z}`;
-      const kind=type==='horta'?'HortaModelo':name==='rocha abrigada'?'AbrigoModelo':'TocaModelo';
+      const kind=type==='horta'?'HortaModelo':'TocaModelo';
       const object=place(id,kind,x,z);
       if(type==='horta') object.getObjectByName('Frutas visíveis').visible=(state.stores[id]??0)<=state.time;
       active.add(id);

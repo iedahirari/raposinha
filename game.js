@@ -1,7 +1,7 @@
-import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=toca-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {makeNotebook} from './notebook.mjs?v=memoria-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=raposa-3d-2';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=toca-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -63,7 +63,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=raposa-3d-2',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=toca-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -402,17 +402,9 @@ function drawPond(scene) {
   }
 }
 
-function structure(list,{x,z,type,name},hasFruit=true) {
+function structure(list,{x,z,type},hasFruit=true) {
   shadow(list,x+.3,z+.15,1.1,.8);
   if(type==='toca') {
-    const stone=name==='rocha abrigada';
-    if(stone) {
-      rock(list,x-.73,z,.59,1.19,1.56,.14);
-      rock(list,x+.73,z,.60,1.18,1.57,-.27);
-      form(list,x,1.34,z,2.14,.68,1.8,limestone,.10,rockProfile,8);
-      form(list,x-.12,1.57,z,1.62,.34,1.3,moss,.13,rockProfile,7);
-      return;
-    }
     const walls=['#956044','#b47d55'];
     box(list,x-.7,.58,z,.36,1.16,1.42,walls);
     box(list,x+.7,.58,z,.36,1.16,1.42,walls);
