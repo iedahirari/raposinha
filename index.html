@@ -9,7 +9,7 @@
 </head>
 <body>
 <main id="game">
-  <canvas id="world" aria-label="Clareira da raposinha vista de cima"></canvas>
+  <canvas id="world" aria-label="Clareira da raposinha com personagem visível"></canvas>
   <section class="field-notes" aria-label="Acompanhar a raposinha">
     <h1>Raposa de Pedra</h1>
     <p id="action"></p>
@@ -45,8 +45,9 @@
     <button id="play" type="button"><kbd>F</kbd> Brincar</button>
   </div>
   <footer>
-    <span>Clique no chão ou use <kbd>WASD</kbd> para andar</span>
+    <span>Ande com <kbd>↑ ↓ ← →</kbd>, <kbd>WASD</kbd> ou clique no chão</span>
     <span>Role para aproximar</span>
+    <button id="camera-mode" aria-pressed="false" type="button"><kbd>C</kbd> Vista de cima</button>
     <button data-build="toca" aria-pressed="false" type="button"><kbd>1</kbd> Toca</button>
     <button data-build="horta" aria-pressed="false" type="button"><kbd>2</kbd> Horta</button>
   </footer>

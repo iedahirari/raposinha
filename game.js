@@ -14,6 +14,7 @@ const nearby=document.querySelector('#nearby');
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const feed=document.querySelector('#feed');
 const play=document.querySelector('#play');
+const cameraButton=document.querySelector('#camera-mode');
 const saveKey='raposa-de-pedra-v1';
 let state=fresh(Date.now());
 try {
@@ -68,11 +69,14 @@ function catchUp() {
     fallback();
   }
 }
-const player={x:-3,z:-3.5,angle:.45};
-const camera={x:-1.7,z:-1.7,zoom:1};
-const yaw=.61,pitch=-.68;
+const player={x:-3,z:-3.5,angle:.61};
+const camera={x:player.x,z:player.z,zoom:1,mode:'third'};
+const yaw=.61;
 const sy=Math.sin(yaw),cy=Math.cos(yaw);
-const sp=Math.sin(pitch),cp=Math.cos(pitch);
+const views={
+  third:{pitch:-.41,back:5.3,height:2.9},
+  overhead:{pitch:-.68,back:0,height:0}
+};
 const keys=new Set();
 const directions={
   KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],
@@ -85,13 +89,42 @@ function viewScale() {
   return Math.min(canvas.clientWidth/15,canvas.clientHeight/12)*camera.zoom;
 }
 
+function cameraView() {
+  const perspective=camera.mode==='third';
+  const {pitch,back,height}=views[camera.mode];
+  return {
+    x:camera.x+(perspective?-sy*back:1.1),
+    z:camera.z+(perspective?-cy*back:1.6),
+    y:height,
+    sp:Math.sin(pitch),cp:Math.cos(pitch),
+    focal:perspective?Math.min(canvas.clientHeight*.90,canvas.clientWidth*1.1)*camera.zoom:viewScale(),
+    perspective
+  };
+}
+
 function groundAt(event) {
   const bounds=canvas.getBoundingClientRect();
-  const scale=viewScale();
-  const horizontal=(event.clientX-bounds.left-bounds.width/2)/scale;
-  const forward=(event.clientY-bounds.top-bounds.height/2)/(scale*sp);
-  return {x:camera.x+horizontal*cy+forward*sy,z:camera.z-horizontal*sy+forward*cy};
+  const view=cameraView();
+  const horizontal=(event.clientX-bounds.left-bounds.width/2)/view.focal;
+  const vertical=(bounds.height/2-event.clientY+bounds.top)/view.focal;
+  const {cp,sp}=view;
+  if(view.perspective) {
+    const downward=sp+vertical*cp;
+    if(downward>=-.001) return null;
+    const depth=-view.y/downward,forward=depth*(cp-vertical*sp);
+    return {x:view.x+horizontal*depth*cy+forward*sy,z:view.z-horizontal*depth*sy+forward*cy};
+  }
+  const forward=-vertical/sp;
+  return {x:view.x+horizontal*cy+forward*sy,z:view.z-horizontal*sy+forward*cy};
 }
+
+function toggleCamera() {
+  camera.mode=camera.mode==='third'?'overhead':'third';
+  camera.zoom=1;
+  cameraButton.setAttribute('aria-pressed',String(camera.mode==='overhead'));
+  announce(camera.mode==='overhead'?'Vista de cima.':'Câmera em terceira pessoa.');
+}
+cameraButton.onclick=toggleCamera;
 
 function save() {
   try {
@@ -147,6 +180,7 @@ for(const button of buildButtons) button.onclick=()=>{if(!returning) selectBuild
 canvas.addEventListener('click',event=>{
   if(returning) return;
   const point=groundAt(event);
+  if(!point) return;
   const buildings=[...wildlife,...state.buildings];
   if(buildType) {
     const x=Math.round(point.x),z=Math.round(point.z);
@@ -183,6 +217,7 @@ document.addEventListener('keydown',event=>{
     steps=[];
   }
   if(event.repeat) return;
+  if(event.code==='KeyC') toggleCamera();
   if(event.code==='Digit1') selectBuild('toca');
   if(event.code==='Digit2') selectBuild('horta');
   if(event.code==='KeyE') care(false);
@@ -408,22 +443,43 @@ function draw() {
     [goal.x-.24,.014,goal.z],[goal.x,.014,goal.z-.24],
     [goal.x+.24,.014,goal.z],[goal.x,.014,goal.z+.24]
   ]});
-  const focal=viewScale();
+  const view=cameraView();
+  const {focal,sp,cp}=view;
   const projected=[];
   for(const face of scene) {
     if(face.normal) {
       const [nx,ny,nz]=face.normal;
-      if(-sy*cp*nx-sp*ny-cy*cp*nz<=0) continue;
+      const [x,y,z]=face.vertices[0];
+      const facing=view.perspective?(view.x-x)*nx+(view.y-y)*ny+(view.z-z)*nz:
+        -sy*cp*nx-sp*ny-cy*cp*nz;
+      if(facing<=0) continue;
     }
-    let depth=0;
-    const points=face.vertices.map(([x,y,z])=>{
-      x-=camera.x;
-      z-=camera.z;
+    let vertices=face.vertices.map(([x,y,z])=>{
+      x-=view.x;
+      y-=view.y;
+      z-=view.z;
       const forward=x*sy+z*cy;
-      depth+=forward*cp+y*sp;
-      return [width/2+(x*cy-z*sy)*focal,height/2-(y*cp-forward*sp)*focal];
+      return [x*cy-z*sy,y*cp-forward*sp,forward*cp+y*sp];
     });
-    depth/=face.vertices.length;
+    if(view.perspective) {
+      const near=.12;
+      const clipped=[];
+      vertices.forEach((a,i)=>{
+        const b=vertices[(i+1)%vertices.length];
+        if(a[2]>=near) clipped.push(a);
+        if((a[2]>=near)!==(b[2]>=near)) {
+          const t=(near-a[2])/(b[2]-a[2]);
+          clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near]);
+        }
+      });
+      vertices=clipped;
+    }
+    if(vertices.length<3) continue;
+    const depth=vertices.reduce((sum,p)=>sum+p[2],0)/vertices.length;
+    const points=vertices.map(([x,y,z])=>{
+      const scale=view.perspective?focal/z:focal;
+      return [width/2+x*scale,height/2-y*scale];
+    });
     if(points.every(p=>p[0]<-1)||points.every(p=>p[0]>width+1)||
       points.every(p=>p[1]<-1)||points.every(p=>p[1]>height+1)) continue;
     projected.push({depth,points,color:face.color,layer:face.layer??2});
@@ -480,8 +536,8 @@ function frame(time) {
   previous=time;
   if(!returning && !document.hidden) movePlayer(dt);
   const follow=1-Math.exp(-dt*5);
-  camera.x+=(player.x+1.1-camera.x)*follow;
-  camera.z+=(player.z+1.6-camera.z)*follow;
+  camera.x+=(player.x-camera.x)*follow;
+  camera.z+=(player.z-camera.z)*follow;
   const now=Date.now();
   if(!document.hidden) catchUp();
   if(!returning && !document.hidden && advance(state,now,player)) updateStatus();
