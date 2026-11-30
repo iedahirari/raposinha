@@ -1,85 +1,184 @@
-export const stepSeconds = 0.5;
-export const mapRadius = 14;
-export const trees = [[-8,3],[7,2],[-5,-8],[5,-9],[9,-4],[-9,-5],[2,10],[-6,8],[10,8]];
-const spot = (x,z) => ({x,z});
-export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
-export const wildlife = [
+import {distance,makeGrid,route,walkable} from './navigation.mjs';
+export {distance,mapRadius,trees,walkable} from './navigation.mjs';
+
+export const stepSeconds=.5;
+export const wildlife=[
   {type:'horta',name:'arbusto silvestre',x:-5,z:2},
   {type:'toca',name:'rocha abrigada',x:5,z:-4}
 ];
+const clamp=value=>Math.max(0,Math.min(100,value));
+const key=({type,x,z})=>`${type}:${x}:${z}`;
+const access=b=>({x:b.x,z:b.z+(b.type==='horta'?1:0)});
+export const seedSpots=[[-3,6],[3,5],[8,-7],[-10,0],[0,-10],[6,7],[-3,-5],[11,1]];
+const grids=new WeakMap();
 
 export function fresh(now) {
-  return {savedAt:now,x:0,z:1,angle:0,hunger:26,energy:82,seeds:0,time:0,
-    action:'Explorando',target:null,buildings:[],journal:['Acordei na clareira.']};
+  return upgrade({savedAt:now,x:0,z:1,angle:0,hunger:26,energy:82,seeds:0,time:0,
+    action:'Explorando',buildings:[],journal:['Acordei na clareira.']});
 }
 
-export function record(state,message) {
+export function upgrade(saved) {
+  if(saved.version===2) return saved;
+  return {...saved,version:2,affinity:20,curiosity:65,rng:(saved.savedAt>>>0)||1,
+    memory:Object.fromEntries(wildlife.map(b=>[key(b),{x:b.x,z:b.z,type:b.type,name:b.name,uses:0}])),
+    events:[],stores:{},activity:null,greetAfter:0,seedReady:seedSpots.map(()=>0)};
+}
+
+export function record(state,message,type='interação') {
   state.journal.unshift(message);
-  state.journal.length = Math.min(state.journal.length,12);
+  state.journal.length=Math.min(state.journal.length,12);
+  state.events.unshift({time:state.time,type,message});
+  state.events.length=Math.min(state.events.length,40);
 }
 
-export function walkable(x,z) {
-  return Math.abs(x)<mapRadius-.4 && Math.abs(z)<mapRadius-.4 &&
-    trees.every(([tx,tz])=>Math.hypot(x-tx,z-tz)>.69);
+function random(state) {
+  state.rng=(Math.imul(state.rng,1664525)+1013904223)>>>0;
+  return state.rng/4294967296;
 }
 
-export function tick(state,player=null) {
-  state.time += stepSeconds;
-  state.hunger = Math.min(100,state.hunger+.32);
-  if(state.action==='Dormindo' && state.energy<95) {
-    state.energy = Math.min(100,state.energy+3);
-    return;
+function discover(state,buildings) {
+  for(const b of buildings) {
+    const id=key(b);
+    if(!state.memory[id] && distance(state,b)<=3.5) state.memory[id]={...b,uses:0};
   }
+}
 
-  state.energy = Math.max(0,state.energy-.23);
-  const needs = state.energy<33?'toca':state.hunger>56?'horta':null;
-  const destinations = [...state.buildings,...wildlife];
-  let target = needs && destinations.filter(s=>s.type===needs)
-    .sort((a,b)=>distance(a,state)-distance(b,state))[0];
-  if(target) {
-    state.action = needs==='toca'?'Procurando abrigo':'Procurando frutas';
-  } else if(player && distance(player,state)<5 && distance(player,state)>1.25 && state.time%30<18) {
-    state.action = 'Seguindo você';
-    target = player;
+export function reward(state,play) {
+  state.affinity=clamp(state.affinity+(play?7:4));
+  if(play) {
+    state.energy=clamp(state.energy-5);
+    state.activity={kind:'play',until:state.time+2};
+    state.action='Brincando';
+    record(state,'Brinquei com você na clareira.');
   } else {
-    state.action = 'Explorando';
-    state.target ??= spot(Math.random()*23-11.5,Math.random()*23-11.5);
-    if(!walkable(state.target.x,state.target.z)) state.target=spot(0,0);
-    target = state.target;
-  }
-
-  const remaining=distance(state,target);
-  if(remaining<.55) {
-    if(needs==='toca') {
-      state.action='Dormindo';
-      record(state,'Dormi em '+target.name+'.');
-    } else if(needs==='horta') {
-      state.hunger=8;
-      record(state,'Comi frutas em '+target.name+'.');
-    } else if(target===state.target) {
-      state.target=null;
-      if(Math.random()<.4) {
-        state.seeds++;
-        record(state,'Farejei uma semente na clareira.');
-      }
-    }
-    return;
-  }
-  const angle=Math.atan2(target.x-state.x,target.z-state.z);
-  for(const offset of [0,.65,-.65,1.2,-1.2,1.65,-1.65]) {
-    const direction=angle+offset;
-    const x=state.x+.48*Math.sin(direction);
-    const z=state.z+.48*Math.cos(direction);
-    if(walkable(x,z)) {
-      Object.assign(state,{x,z,angle:direction});
-      break;
-    }
+    state.hunger=clamp(state.hunger-32);
+    record(state,'Ganhei uma fruta de você.');
+    if(state.activity?.kind==='eat') state.activity=null;
   }
 }
 
-export function advance(state,now,player=null) {
-  const steps=Math.min(172800,Math.floor((now-state.savedAt)/(stepSeconds*1000)));
-  for(let i=0;i<steps;i++) tick(state,player);
-  if(steps>0) state.savedAt=now;
-  return Math.max(0,steps)*stepSeconds;
+function choose(state,player,grid) {
+  const candidates=[];
+  for(const [id,b] of Object.entries(state.memory)) {
+    const kind=b.type==='toca'?'sleep':'eat';
+    const need=kind==='eat'?state.hunger:100-state.energy;
+    if(need<42 || (state.stores[id]??0)>state.time) continue;
+    candidates.push({kind,id,b,to:access(b),
+      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3-distance(state,b)*1.45});
+  }
+  if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
+    candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
+  }
+  seedSpots.forEach(([x,z],id)=>{
+    if(state.seedReady[id]<=state.time && distance(state,{x,z})<=4)
+      candidates.push({kind:'sniff',id,to:{x,z},score:40+state.curiosity*.3});
+  });
+  candidates.sort((a,b)=>b.score-a.score);
+  for(let attempt=0;attempt<4;attempt++) {
+    candidates.push({kind:'explore',to:{x:random(state)*25-12.5,z:random(state)*25-12.5}});
+  }
+  for(const c of candidates) {
+    const path=route(grid,state,c.to);
+    if(path && distance(path.at(-1),c.to)<.8)
+      return {...c,path,index:0,urgent:c.kind==='eat'?state.hunger>=85:c.kind==='sleep'&&state.energy<=15};
+  }
+  return null;
+}
+
+function finish(state,task,buildings,summary) {
+  const existing=task.id && buildings.find(b=>key(b)===task.id);
+  if(task.kind==='eat'||task.kind==='sleep') {
+    if(!existing) {
+      delete state.memory[task.id];
+      record(state,`Procurei por ${task.b.name}, mas o lugar mudou.`);
+    } else {
+      state.memory[task.id].uses++;
+      if(task.kind==='eat') {
+        state.hunger=8;
+        state.stores[task.id]=state.time+35;
+        record(state,'Comi frutas no local: '+existing.name+'.','refeição');
+        if(summary) summary.meals++;
+        state.activity={kind:'chew',until:state.time+1.5};
+        state.action='Comendo';
+        return;
+      }
+      state.activity={kind:'asleep'};
+      state.action='Dormindo';
+      record(state,'Comecei a dormir no local: '+existing.name+'.','sono');
+      if(summary) summary.naps++;
+      return;
+    }
+  } else if(task.kind==='sniff') {
+    state.seeds++;
+    state.seedReady[task.id]=state.time+300;
+    record(state,'Farejei e encontrei uma semente na clareira.','semente');
+    if(summary) summary.seeds++;
+    state.activity={kind:'sniffing',until:state.time+2};
+    return;
+  } else if(task.kind==='greet') {
+    state.greetAfter=state.time+24;
+    state.activity={kind:'greeting',until:state.time+2};
+    state.action='Cumprimentando você';
+    record(state,'Cheguei perto de você para dar oi.');
+    return;
+  }
+  state.activity=null;
+}
+
+const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
+  greet:'Indo te cumprimentar',sniff:'Farejando'};
+export function tick(state,player=null,summary=null) {
+  state.time+=stepSeconds;
+  state.hunger=clamp(state.hunger+.32);
+  const buildings=[...wildlife,...state.buildings];
+  let grid=grids.get(state);
+  const layout=state.buildings.map(key).join('|');
+  if(!grid || grid.layout!==layout) {
+    if(grid && state.activity?.path) state.activity=null;
+    grid={layout,cells:makeGrid(buildings)};
+    grids.set(state,grid);
+  }
+  let task=state.activity;
+  if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
+    state.energy=clamp(state.energy+3);
+    return;
+  }
+  state.energy=clamp(state.energy-.23);
+  const urgent=state.hunger>=85||state.energy<=15;
+  const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
+  if(task?.until>state.time && !urgent) return;
+  if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
+    (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
+  discover(state,buildings);
+  task??=choose(state,player,grid.cells);
+  state.activity=task;
+  state.action=task?labels[task.kind]:'Descansando';
+  if(!task) return;
+  if(task.kind==='greet' && distance(state,player)<=1.45) {
+    state.angle=Math.atan2(player.x-state.x,player.z-state.z);
+    finish(state,task,buildings,summary);
+    return;
+  }
+  while(task.index<task.path.length && distance(state,task.path[task.index])<.06) task.index++;
+  const target=task.path[task.index];
+  if(!target) {
+    if(task.kind==='greet' && distance(state,player)>1.8) state.activity=null;
+    else finish(state,task,buildings,summary);
+    return;
+  }
+  const remaining=distance(state,target), fraction=Math.min(1,.47/remaining);
+  const dx=target.x-state.x,dz=target.z-state.z;
+  state.angle=Math.atan2(dx,dz);
+  state.x+=dx*fraction;
+  state.z+=dz*fraction;
+}
+
+export function advance(state,now,player=null,summary=null) {
+  const interval=stepSeconds*1000;
+  const elapsed=Math.floor((now-state.savedAt)/interval);
+  const steps=Math.max(0,Math.min(172800,elapsed));
+  for(let index=0;index<steps;index++) tick(state,player,summary);
+  if(elapsed>172800||now<state.savedAt) state.savedAt=now;
+  else state.savedAt+=steps*interval;
+  return steps*stepSeconds;
 }

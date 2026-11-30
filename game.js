@@ -1,4 +1,4 @@
-import {advance,distance,fresh,mapRadius,record,trees,walkable,wildlife} from './simulation.mjs';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d');
@@ -10,10 +10,44 @@ const saveKey='raposa-de-pedra-v1';
 let state=fresh(Date.now());
 try {
   const saved=JSON.parse(localStorage.getItem(saveKey));
-  if(saved && Number.isFinite(saved.savedAt) && Array.isArray(saved.buildings)) state=saved;
+  if(saved && Number.isFinite(saved.savedAt) && Array.isArray(saved.buildings)) state=upgrade(saved);
 } catch {}
-const absent=advance(state,Date.now());
-if(absent>=15) notice.textContent='A raposinha viveu enquanto você estava fora. Veja o diário.';
+let returning=false;
+const visual={x:state.x,z:state.z,angle:state.angle};
+
+function catchUp() {
+  const now=Date.now();
+  if(returning || now-state.savedAt<15000) return;
+  returning=true;
+  start.disabled=true;
+  keys.clear();
+  notice.textContent='Descobrindo o que a raposinha fez enquanto você estava fora…';
+  let worker;
+  function finish(result) {
+    worker?.terminate();
+    state=result.state;
+    Object.assign(visual,{x:state.x,z:state.z,angle:state.angle});
+    returning=false;
+    start.disabled=false;
+    const {meals,naps,seeds}=result.summary;
+    notice.textContent=`Enquanto você estava fora · Refeições: ${meals} · Cochilos: ${naps} · Sementes: ${seeds}`;
+    updateStatus();
+    save();
+  }
+  function fallback() {
+    const summary={meals:0,naps:0,seeds:0};
+    advance(state,now,null,summary);
+    finish({state,summary});
+  }
+  try {
+    worker=new Worker(new URL('./return-worker.mjs',import.meta.url),{type:'module'});
+    worker.onmessage=event=>finish(event.data);
+    worker.onerror=fallback;
+    worker.postMessage({state,now});
+  } catch {
+    fallback();
+  }
+}
 const player={x:0,z:-5,yaw:0,pitch:-.12};
 const keys=new Set();
 
@@ -27,7 +61,7 @@ function save() {
 
 let journalSignature='';
 function updateStatus() {
-  needs.textContent=`${state.action} · Fome ${Math.round(state.hunger)}% · Energia ${Math.round(state.energy)}% · ${state.seeds} sementes`;
+  needs.textContent=`${state.action} · Fome ${Math.round(state.hunger)}% · Energia ${Math.round(state.energy)}% · ${state.seeds} sementes · Afinidade ${state.affinity}%`;
   const signature=JSON.stringify(state.journal);
   if(signature===journalSignature) return;
   journalSignature=signature;
@@ -44,20 +78,20 @@ document.addEventListener('pointerlockchange',()=>{
   keys.clear();
 });
 document.addEventListener('mousemove',event=>{
-  if(!start.hidden) return;
+  if(!start.hidden || returning) return;
   player.yaw+=event.movementX*.0025;
   player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch-event.movementY*.0025));
 });
 document.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>keys.clear());
 document.addEventListener('keydown',event=>{
-  if(!start.hidden) return;
+  if(!start.hidden || returning) return;
   keys.add(event.code);
   if(event.repeat) return;
   if(event.code==='Digit1'||event.code==='Digit2') {
     const x=Math.round(player.x+3*Math.sin(player.yaw));
     const z=Math.round(player.z+3*Math.cos(player.yaw));
-    if(!walkable(x,z)||[...wildlife,...state.buildings].some(s=>distance(s,{x,z})<2)) {
+    if(!walkable(x,z)||distance(state,{x,z})<1.2||[...wildlife,...state.buildings].some(s=>distance(s,{x,z})<2)) {
       notice.textContent='Escolha um espaço livre à sua frente.';
       return;
     }
@@ -70,13 +104,10 @@ document.addEventListener('keydown',event=>{
       return;
     }
     if(event.code==='KeyE') {
-      state.hunger=Math.max(0,state.hunger-32);
-      record(state,'Ganhei uma fruta de você.');
+      reward(state,false);
       notice.textContent='A raposinha comeu uma fruta.';
     } else {
-      state.energy=Math.max(0,state.energy-5);
-      state.action='Brincando';
-      record(state,'Brinquei com você na clareira.');
+      reward(state,true);
       notice.textContent='A raposinha deu um pulinho.';
     }
   } else return;
@@ -126,20 +157,22 @@ function fox(list) {
   const height=sleeping?-.17:state.action==='Brincando'?Math.max(0,Math.sin(performance.now()/65))*.2:0;
   const gray=['#647578','#819092','#728486','#9ba9a6','#bcc6bd'];
   const copper=['#a76548','#bd7651','#cf8962'];
-  function part(x,y,z,w,h,d,color) {
-    const c=Math.cos(state.angle),s=Math.sin(state.angle);
-    box(list,state.x+x*c+z*s,y+height,state.z-x*s+z*c,w,h,d,color,state.angle);
+  const sniff=state.action==='Farejando' ? .22 : 0;
+  const wag=state.action==='Cumprimentando você'?Math.sin(performance.now()/55)*.48:0;
+  function part(x,y,z,w,h,d,color,turn=0) {
+    const c=Math.cos(visual.angle),s=Math.sin(visual.angle);
+    box(list,visual.x+x*c+z*s,y+height,visual.z-x*s+z*c,w,h,d,color,visual.angle+turn);
   }
   part(0,.43,0,.59,.46,.92,gray);
-  part(0,.65,.43,.59,.54,.49,gray);
-  part(0,.53,.74,.34,.2,.27,copper);
-  part(0,.6,.89,.15,.12,.08,['#253d3d']);
+  part(0,.65-sniff,.43,.59,.54,.49,gray);
+  part(0,.53-sniff,.74,.34,.2,.27,copper);
+  part(0,.6-sniff,.89,.15,.12,.08,['#253d3d']);
   for(const x of [-.2,.2]) {
-    part(x,.98,.42,.15,.31,.19,copper);
-    part(x,.71,.68,.076,.078,.028,['#183739']);
+    part(x,.98-sniff,.42,.15,.31,.19,copper);
+    part(x,.71-sniff,.68,.076,.078,.028,['#183739']);
     for(const z of [-.26,.26]) part(x,.16,z,.17,.31,.17,gray);
   }
-  part(0,.39,-.62,.29,.29,.55,copper);
+  part(-wag*.25,.39,-.62,.29,.29,.55,copper,wag);
 }
 
 function draw() {
@@ -155,6 +188,10 @@ function draw() {
   ctx.fillRect(0,0,width,height);
   const scene=[...terrain];
   state.buildings.forEach(s=>structure(scene,s));
+  seedSpots.forEach(([x,z],index)=>{
+    if(state.seedReady[index]<=state.time)
+      box(scene,x,.09,z,.16,.18,.16,['#98663b','#d19955','#d8ae68']);
+  });
   fox(scene);
   const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
   const sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
@@ -205,18 +242,34 @@ function frame(time) {
   const speed=4*dt/Math.max(1,Math.hypot(forward,strafe));
   const x=player.x+(forward*Math.sin(player.yaw)+strafe*Math.cos(player.yaw))*speed;
   const z=player.z+(forward*Math.cos(player.yaw)-strafe*Math.sin(player.yaw))*speed;
-  if(walkable(x,player.z)) player.x=x;
-  if(walkable(player.x,z)) player.z=z;
+  if(walkable(x,player.z,[...wildlife,...state.buildings])) player.x=x;
+  if(walkable(player.x,z,[...wildlife,...state.buildings])) player.z=z;
   const now=Date.now();
-  if(advance(state,now,start.hidden && now-state.savedAt<5000?player:null)) updateStatus();
-  if(now-lastSave>=3000) {
+  if(!document.hidden) catchUp();
+  if(!returning && !document.hidden && advance(state,now,start.hidden?player:null)) updateStatus();
+  const blend=1-Math.exp(-dt*9);
+  visual.x+=(state.x-visual.x)*blend;
+  visual.z+=(state.z-visual.z)*blend;
+  const turn=state.angle-visual.angle;
+  visual.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
+  if(!returning && !document.hidden && now-lastSave>=3000) {
     save();
     lastSave=now;
   }
   draw();
   requestAnimationFrame(frame);
 }
-window.addEventListener('pagehide',save);
+function saveBeforeLeaving() {
+  if(!returning) save();
+}
+window.addEventListener('pagehide',saveBeforeLeaving);
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden) {
+    keys.clear();
+    saveBeforeLeaving();
+  } else catchUp();
+});
 updateStatus();
-save();
+catchUp();
+if(!returning) save();
 requestAnimationFrame(frame);
