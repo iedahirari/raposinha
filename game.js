@@ -3,7 +3,7 @@ import {fetchSuzanoWeather,suzanoLight,suzanoTime} from './suzano.mjs?v=suzano-1
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-visitante-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {groupActivities,makeNotebook} from './notebook.mjs?v=historico-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=suzano-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=edge-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -72,7 +72,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=suzano-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=edge-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});

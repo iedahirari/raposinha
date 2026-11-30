@@ -1,4 +1,4 @@
-import {distance,inPond,pond,walkable} from './navigation.mjs?v=clareira-2';
+import {distance,inPond,pond,walkable} from './navigation.mjs';
 
 const leaf={x:2.65,y:.071,z:3.42};
 const perches=[

@@ -1,5 +1,5 @@
-import {suzanoLight} from './suzano.mjs?v=suzano-1';
-import {distance,pond} from './navigation.mjs?v=clareira-2';
+import {suzanoLight} from './suzano.mjs';
+import {distance,pond} from './navigation.mjs';
 
 export function daylightAt(time) {
   const hour=(9+time/18)%24;

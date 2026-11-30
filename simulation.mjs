@@ -1,9 +1,9 @@
-import {learnFruit,predictFruit} from './forecast.mjs?v=rede-adaptativa-1';
-import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=suzano-1';
-import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
-import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=padroes-1';
-import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
-export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
+import {learnFruit,predictFruit} from './forecast.mjs';
+import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
+import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
+import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
+import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs';
+export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
 export const stepSeconds=.5;
 const home={type:'toca',name:'toca da clareira',x:5,z:-4};
