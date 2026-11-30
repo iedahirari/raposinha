@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./style.css?v=clareira-2">
+<link rel="stylesheet" href="./style.css?v=menu-raposa-1">
 </head>
 <body>
 <main id="game">
@@ -48,6 +48,15 @@
       <ul id="fox-activities"></ul>
       <button type="button" data-notebook="learning" aria-haspopup="dialog">Ver aprendizados</button>
     </section>
+    <section class="care-panel" aria-labelledby="world-controls-title">
+      <h2 id="world-controls-title">Comandos da clareira</h2>
+      <div class="panel-actions world-actions">
+        <button id="camera-mode" aria-pressed="false" type="button">Vista de cima</button>
+        <button id="focus-fox" type="button">Localizar raposinha</button>
+        <button data-build="toca" aria-pressed="false" type="button">Toca</button>
+        <button data-build="horta" aria-pressed="false" type="button">Horta</button>
+      </div>
+    </section>
   </section>
   <nav class="notebook-dock" aria-label="Caderninho da raposinha">
     <button class="dock-icon" type="button" data-notebook="learning" aria-label="Abrir caderninho" title="Caderninho" aria-haspopup="dialog"><span aria-hidden="true">📒</span></button>
@@ -68,12 +77,6 @@
     <section id="notebook-page" class="notebook-page"></section>
   </dialog>
   <p id="notice" role="status" hidden></p>
-  <footer>
-    <button id="camera-mode" aria-pressed="false" type="button">Vista de cima</button>
-    <button id="focus-fox" type="button">Localizar raposinha</button>
-    <button data-build="toca" aria-pressed="false" type="button">Toca</button>
-    <button data-build="horta" aria-pressed="false" type="button">Horta</button>
-  </footer>
   <details id="keyboard-help">
     <summary aria-label="Comandos do teclado"><span aria-hidden="true">⌨</span></summary>
     <section class="keyboard-card" aria-labelledby="keyboard-title">
