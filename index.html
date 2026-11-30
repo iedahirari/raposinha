@@ -2,18 +2,30 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#202d26">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<script>
+/* Celular ou tablet em pé: o jogo é girado para paisagem antes do primeiro quadro. */
+(()=>{const q=matchMedia('(orientation: portrait) and (pointer: coarse)'),root=document.documentElement;
+const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventListener('change',sync);})();
+</script>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={corePlugins:{preflight:false}};</script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=src-1">
+<link rel="stylesheet" href="./src/ui/style.css?v=mobile-1">
 </head>
 <body>
-<main id="game">
+<main id="game" class="select-none [-webkit-touch-callout:none]">
   <canvas id="world" aria-label="Clareira da raposinha"></canvas>
   <div id="suzano-rain" aria-hidden="true" hidden></div>
   <p id="suzano-weather">Suzano, SP</p>
-  <button id="fox-menu" class="dock-icon" type="button" aria-label="Abrir painel da raposinha" aria-controls="fox-panel" aria-expanded="false"><span aria-hidden="true">🦊</span></button>
-  <section id="fox-panel" class="field-notes" aria-label="Acompanhar a raposinha" hidden>
+  <button id="fox-menu" class="dock-icon touch-manipulation" type="button" aria-label="Abrir painel da raposinha" aria-controls="fox-panel" aria-expanded="false"><span aria-hidden="true">🦊</span></button>
+  <section id="fox-panel" class="field-notes overscroll-contain [&_button]:touch-manipulation" aria-label="Acompanhar a raposinha" hidden>
     <h1>Raposa de Pedra</h1>
     <p id="action"></p>
     <nav class="panel-filters" aria-label="Filtros da raposinha">
@@ -73,12 +85,12 @@
       </div>
     </section>
   </section>
-  <nav class="notebook-dock" aria-label="Caderninho da raposinha">
+  <nav class="notebook-dock [&>button]:touch-manipulation" aria-label="Caderninho da raposinha">
     <button class="dock-icon" type="button" data-notebook="learning" aria-label="Abrir caderninho" title="Caderninho" aria-haspopup="dialog"><span aria-hidden="true">📒</span></button>
     <button class="dock-icon" type="button" data-notebook="thoughts" aria-label="Ver pensamentos" title="Pensamentos" aria-haspopup="dialog"><span aria-hidden="true">💭</span></button>
     <button class="dock-icon" type="button" data-notebook="away" aria-label="Ver atividades e descobertas da ausência" title="Enquanto você estava fora" aria-haspopup="dialog"><span aria-hidden="true">🔦</span></button>
   </nav>
-  <dialog id="notebook" aria-labelledby="notebook-title">
+  <dialog id="notebook" class="overscroll-contain [&_button]:touch-manipulation" aria-labelledby="notebook-title">
     <header class="notebook-heading">
       <h2 id="notebook-title">Caderninho da raposinha</h2>
       <form method="dialog"><button type="submit" aria-label="Fechar caderninho">Fechar</button></form>
@@ -92,7 +104,7 @@
     <section id="notebook-page" class="notebook-page"></section>
   </dialog>
   <p id="notice" role="status" hidden></p>
-  <details id="keyboard-help">
+  <details id="keyboard-help" class="[@media(pointer:coarse)]:hidden">
     <summary aria-label="Comandos do teclado"><span aria-hidden="true">⌨</span></summary>
     <section class="keyboard-card" aria-labelledby="keyboard-title">
       <h2 id="keyboard-title">Comandos do teclado</h2>
@@ -110,6 +122,6 @@
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=src-1"></script>
+<script type="module" src="./src/ui/game.js?v=mobile-1"></script>
 </body>
 </html>
