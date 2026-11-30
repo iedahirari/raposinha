@@ -9,11 +9,16 @@
 </head>
 <body>
 <main id="game">
-  <canvas id="world" aria-label="Clareira da raposinha com personagem visível"></canvas>
+  <canvas id="world" aria-label="Clareira da raposinha"></canvas>
   <section class="field-notes" aria-label="Acompanhar a raposinha">
     <h1>Raposa de Pedra</h1>
     <p id="action"></p>
-    <section class="care-panel" aria-labelledby="care-title">
+    <nav class="panel-filters" aria-label="Filtros da raposinha">
+      <button type="button" data-filter="panel-needs" aria-controls="panel-needs" aria-pressed="true">Cuidados</button>
+      <button type="button" data-filter="panel-profile" aria-controls="panel-profile" aria-pressed="false">Perfil</button>
+      <button id="open-notebook" type="button" aria-haspopup="dialog">Caderninho</button>
+    </nav>
+    <section id="panel-needs" class="care-panel" aria-labelledby="care-title">
       <h2 id="care-title">Necessidades</h2>
       <div class="need">
         <div class="need-heading"><label for="satiety">Fome</label><span id="satiety-status"></span></div>
@@ -23,9 +28,21 @@
         <div class="need-heading"><label for="energy">Energia</label><span id="energy-status"></span></div>
         <meter id="energy" min="0" max="100" low="16" high="59" optimum="100"></meter>
       </div>
+      <div class="panel-actions">
+        <button id="feed" type="button"><kbd>E</kbd> Alimentar</button>
+        <button id="play" type="button"><kbd>F</kbd> Brincar</button>
+      </div>
+    </section>
+    <section id="panel-profile" class="care-panel" aria-labelledby="profile-title" hidden>
+      <h2 id="profile-title">Perfil da raposinha</h2>
+      <dl class="profile-grid">
+        <div><dt>Traço</dt><dd>Curiosa</dd></div>
+        <div><dt>Afinidade</dt><dd id="profile-affinity"></dd></div>
+        <div><dt>Sementes</dt><dd id="profile-seeds"></dd></div>
+        <div><dt>Lugares aprendidos</dt><dd id="profile-places"></dd></div>
+      </dl>
     </section>
   </section>
-  <button id="open-notebook" type="button" aria-haspopup="dialog">Caderninho</button>
   <dialog id="notebook" aria-labelledby="notebook-title">
     <header class="notebook-heading">
       <h2 id="notebook-title">Caderninho da raposinha</h2>
@@ -40,17 +57,26 @@
     <section id="notebook-page" class="notebook-page"></section>
   </dialog>
   <p id="notice" role="status" hidden></p>
-  <div id="nearby" aria-label="Cuidar da raposinha" hidden>
-    <button id="feed" type="button"><kbd>E</kbd> Alimentar</button>
-    <button id="play" type="button"><kbd>F</kbd> Brincar</button>
-  </div>
   <footer>
-    <span>Ande com <kbd>↑ ↓ ← →</kbd>, <kbd>WASD</kbd> ou clique no chão</span>
-    <span>Role para aproximar</span>
-    <button id="camera-mode" aria-pressed="false" type="button"><kbd>C</kbd> Vista de cima</button>
+    <button id="camera-mode" aria-pressed="false" type="button"><kbd>C</kbd> Vista baixa</button>
+    <button id="focus-fox" type="button">Localizar raposinha</button>
     <button data-build="toca" aria-pressed="false" type="button"><kbd>1</kbd> Toca</button>
     <button data-build="horta" aria-pressed="false" type="button"><kbd>2</kbd> Horta</button>
   </footer>
+  <details id="keyboard-help">
+    <summary aria-label="Comandos do teclado"><span aria-hidden="true">⌨</span></summary>
+    <section class="keyboard-card" aria-labelledby="keyboard-title">
+      <h2 id="keyboard-title">Comandos do teclado</h2>
+      <dl>
+        <div><dt><kbd>↑ ↓ ← →</kbd> <kbd>WASD</kbd></dt><dd>Mover a câmera</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Alternar a vista</dd></div>
+        <div><dt><kbd>1</kbd> <kbd>2</kbd></dt><dd>Selecionar toca ou horta</dd></div>
+        <div><dt><kbd>E</kbd> <kbd>F</kbd></dt><dd>Alimentar ou brincar</dd></div>
+        <div><dt><kbd>Esc</kbd></dt><dd>Fechar menu ou cancelar construção</dd></div>
+      </dl>
+      <p>Clique no chão para centralizar a câmera. Use a roda do mouse para ajustar o zoom.</p>
+    </section>
+  </details>
 </main>
 <script type="module" src="./game.js"></script>
 </body>

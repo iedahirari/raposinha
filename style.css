@@ -12,7 +12,7 @@
 body { margin: 0; }
 #game { position: relative; min-height: 100dvh; }
 canvas { display: block; width: 100%; height: 100dvh; }
-.field-notes, footer, #nearby, #notice {
+.field-notes, footer, #notice {
   background: var(--ink);
   border: 1px solid #75816d;
   border-radius: .8rem;
@@ -79,7 +79,7 @@ button {
 button[aria-pressed="true"] { background: var(--amber); color: #2b211b; }
 button:disabled { cursor: wait; }
 :focus-visible { outline: 3px solid #fff5db; outline-offset: 3px; }
-#notice, #nearby {
+#notice {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
@@ -89,7 +89,6 @@ button:disabled { cursor: wait; }
   margin: 0;
 }
 #notice { top: 1.25rem; left: auto; right: 1.25rem; transform: none; max-width: min(26rem, calc(100% - 2.5rem)); }
-#nearby { bottom: 5.25rem; display: flex; gap: .45rem; }
 footer {
   position: absolute;
   inset: auto 1.25rem 1.25rem;
@@ -111,18 +110,21 @@ kbd {
 }
 @media (max-width: 760px) {
   #notice { top: auto; bottom: 10.4rem; }
-  #nearby { bottom: 7rem; }
 }
 
-#open-notebook {
-  position: absolute;
-  right: 1.25rem;
-  bottom: 1.25rem;
-  color: #2b211b;
-  background: var(--amber);
-  border-color: #553f31;
-  font-weight: 700;
+.panel-filters, .panel-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.panel-filters { margin: .75rem 0; }
+.panel-filters button, .panel-actions button { font-size: .85rem; }
+.panel-actions { margin-top: .9rem; }
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .45rem;
+  margin: 0;
 }
+.profile-grid div { background: #35473a; border-radius: .4rem; padding: .45rem .6rem; }
+.profile-grid dt { color: var(--muted); font-size: .78rem; }
+.profile-grid dd { margin: .1rem 0 0; font-weight: 700; }
 #notebook {
   color-scheme: light;
   color: #352a20;
@@ -146,6 +148,50 @@ kbd {
 .notebook-page blockquote { font: italic 1.25rem/1.45 Georgia, serif; margin: .7rem 0; }
 .notebook-page ul { padding-left: 1.25rem; }
 .notebook-page details { color: inherit; border-color: #c4ad8d; margin-top: .65rem; }
-@media (max-width: 900px) {
-  #open-notebook { bottom: 6.7rem; }
+
+#keyboard-help {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  padding: 0;
+  border: 0;
 }
+#keyboard-help > summary {
+  display: grid;
+  place-content: center;
+  list-style: none;
+  width: 2.8rem;
+  height: 2.6rem;
+  color: #2b211b;
+  background: var(--amber);
+  border: 1px solid #553f31;
+  border-radius: .55rem;
+  font: 700 1.45rem/1 system-ui, sans-serif;
+}
+#keyboard-help > summary::-webkit-details-marker { display: none; }
+.keyboard-card {
+  background: var(--ink);
+  color: #fbefd9;
+  border: 1px solid #75816d;
+  border-radius: .8rem;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + .55rem);
+  width: min(21rem, calc(100vw - 2.5rem));
+  max-height: 65dvh;
+  overflow: auto;
+  padding: .85rem;
+}
+.keyboard-card h2 { font: 700 1.15rem Georgia, serif; margin: 0; }
+.keyboard-card dl { margin: .55rem 0; }
+.keyboard-card dl div {
+  display: flex;
+  align-items: baseline;
+  gap: .5rem;
+  justify-content: space-between;
+  border-bottom: 1px solid #657266;
+  padding: .35rem 0;
+}
+.keyboard-card dd { margin: 0; text-align: right; }
+.keyboard-card p { color: var(--muted); font-size: .86rem; margin-bottom: 0; }
+footer { max-width: calc(100% - 6rem); }

@@ -1,5 +1,4 @@
 import {makeNotebook} from './notebook.mjs';
-import {makeGrid,route} from './navigation.mjs';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs';
 
 const canvas=document.querySelector('canvas');
@@ -10,11 +9,11 @@ const satietyStatus=document.querySelector('#satiety-status');
 const energy=document.querySelector('#energy');
 const energyStatus=document.querySelector('#energy-status');
 const action=document.querySelector('#action');
-const nearby=document.querySelector('#nearby');
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const feed=document.querySelector('#feed');
 const play=document.querySelector('#play');
 const cameraButton=document.querySelector('#camera-mode');
+const keyboardHelp=document.querySelector('#keyboard-help');
 const saveKey='raposa-de-pedra-v1';
 let state=fresh(Date.now());
 try {
@@ -23,7 +22,7 @@ try {
 } catch {}
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
-const notebook=makeNotebook(()=>state,()=>returning,()=>{keys.clear();steps=[];});
+const notebook=makeNotebook(()=>state,()=>returning,()=>keys.clear());
 
 let noticeTimer;
 function announce(message) {
@@ -37,7 +36,6 @@ function catchUp() {
   const now=Date.now();
   if(returning || now-state.savedAt<15000) return;
   returning=true;
-  steps=[];
   keys.clear();
   notebook.refresh();
   announce('Descobrindo o que a raposinha fez enquanto você estava fora…');
@@ -69,8 +67,7 @@ function catchUp() {
     fallback();
   }
 }
-const player={x:-3,z:-3.5,angle:.61};
-const camera={x:player.x,z:player.z,zoom:1,mode:'third'};
+const camera={x:state.x,z:state.z,zoom:1,mode:'overhead'};
 const yaw=.61;
 const sy=Math.sin(yaw),cy=Math.cos(yaw);
 const views={
@@ -83,7 +80,6 @@ const directions={
   KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]
 };
 let buildType=null;
-let steps=[];
 
 function viewScale() {
   return Math.min(canvas.clientWidth/15,canvas.clientHeight/12)*camera.zoom;
@@ -93,8 +89,8 @@ function cameraView() {
   const perspective=camera.mode==='third';
   const {pitch,back,height}=views[camera.mode];
   return {
-    x:camera.x+(perspective?-sy*back:1.1),
-    z:camera.z+(perspective?-cy*back:1.6),
+    x:camera.x-(perspective?sy*back:0),
+    z:camera.z-(perspective?cy*back:0),
     y:height,
     sp:Math.sin(pitch),cp:Math.cos(pitch),
     focal:perspective?Math.min(canvas.clientHeight*.90,canvas.clientWidth*1.1)*camera.zoom:viewScale(),
@@ -121,10 +117,22 @@ function groundAt(event) {
 function toggleCamera() {
   camera.mode=camera.mode==='third'?'overhead':'third';
   camera.zoom=1;
-  cameraButton.setAttribute('aria-pressed',String(camera.mode==='overhead'));
-  announce(camera.mode==='overhead'?'Vista de cima.':'Câmera em terceira pessoa.');
+  cameraButton.setAttribute('aria-pressed',String(camera.mode==='third'));
+  announce(camera.mode==='overhead'?'Vista de cima.':'Vista baixa da clareira.');
 }
 cameraButton.onclick=toggleCamera;
+document.querySelector('#focus-fox').onclick=()=>{
+  camera.x=state.x;
+  camera.z=state.z;
+};
+const filters=[...document.querySelectorAll('[data-filter]')];
+for(const button of filters) button.onclick=()=>{
+  for(const filter of filters) {
+    const selected=filter===button;
+    filter.setAttribute('aria-pressed',String(selected));
+    document.getElementById(filter.dataset.filter).hidden=!selected;
+  }
+};
 
 function save() {
   try {
@@ -152,6 +160,9 @@ function updateStatus() {
   const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
   updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
   updateNeed(energy,energyStatus,state.energy,restAction,energyCopy,'');
+  document.querySelector('#profile-affinity').textContent=`${Math.round(state.affinity)}%`;
+  document.querySelector('#profile-seeds').textContent=state.seeds;
+  document.querySelector('#profile-places').textContent=Object.values(state.memory).filter(place=>place.uses>0).length;
   notebook.refresh();
 }
 
@@ -164,10 +175,6 @@ function selectBuild(type) {
 
 function care(playing) {
   if(returning) return;
-  if(distance(state,player)>2.8) {
-    announce('Chegue mais perto da raposinha.');
-    return;
-  }
   reward(state,playing);
   announce(playing?'A raposinha deu um pulinho.':'A raposinha comeu uma fruta.');
   updateStatus();
@@ -185,7 +192,7 @@ canvas.addEventListener('click',event=>{
   if(buildType) {
     const x=Math.round(point.x),z=Math.round(point.z);
     const spot={x,z};
-    if(!walkable(x,z)||distance(state,spot)<1.2||distance(player,spot)<1.2||
+    if(!walkable(x,z)||distance(state,spot)<1.2||
       buildings.some(building=>distance(building,spot)<2)) {
       announce('Escolha um espaço livre na clareira.');
       return;
@@ -193,13 +200,13 @@ canvas.addEventListener('click',event=>{
     const den=buildType==='toca';
     state.buildings.push({x,z,type:buildType,name:den?'toca de madeira':'horta de frutas'});
     selectBuild(buildType);
-    steps=[];
     announce(den?'Toca instalada.':'Horta instalada.');
     save();
     return;
   }
   if(Math.abs(point.x)>=mapRadius||Math.abs(point.z)>=mapRadius) return;
-  steps=route(makeGrid(buildings),player,point)??[];
+  camera.x=point.x;
+  camera.z=point.z;
 });
 
 canvas.addEventListener('wheel',event=>{
@@ -208,13 +215,12 @@ canvas.addEventListener('wheel',event=>{
   camera.zoom=Math.max(.72,Math.min(1.8,camera.zoom*Math.exp(-event.deltaY*.0015)));
 },{passive:false});
 document.addEventListener('keyup',event=>keys.delete(event.code));
-window.addEventListener('blur',()=>{keys.clear();steps=[];});
+window.addEventListener('blur',()=>keys.clear());
 document.addEventListener('keydown',event=>{
   if(notebook.isOpen() || returning || event.altKey || event.ctrlKey || event.metaKey) return;
   if(directions[event.code]) {
     event.preventDefault();
     keys.add(event.code);
-    steps=[];
   }
   if(event.repeat) return;
   if(event.code==='KeyC') toggleCamera();
@@ -223,8 +229,10 @@ document.addEventListener('keydown',event=>{
   if(event.code==='KeyE') care(false);
   if(event.code==='KeyF') care(true);
   if(event.code==='Escape') {
-    if(buildType) selectBuild(buildType);
-    steps=[];
+    if(keyboardHelp.open) {
+      keyboardHelp.open=false;
+      keyboardHelp.querySelector('summary').focus();
+    } else if(buildType) selectBuild(buildType);
   }
 });
 
@@ -401,20 +409,6 @@ function fox(list) {
   }
 }
 
-const coat=['#304d51','#486c70','#648f8e','#88a9a1'];
-const skin=['#915c43','#b57d59','#dcab78','#f0c99b'];
-function drawPlayer(list) {
-  const {x,z,angle}=player;
-  const c=Math.cos(angle),s=Math.sin(angle);
-  shadow(list,x,z,.41,.31);
-  form(list,x,.67,z,.58,.75,.41,coat,angle,roundProfile,7);
-  form(list,x,1.16,z,.49,.51,.46,skin,angle,roundProfile,8);
-  form(list,x,1.34,z,.56,.26,.54,bark,angle,roundProfile,8);
-  for(const offset of [-.15,.15]) {
-    form(list,x+offset*c,.19,z-offset*s,.20,.42,.24,dark,angle,roundProfile,6);
-  }
-}
-
 function draw() {
   const width=canvas.clientWidth,height=canvas.clientHeight;
   const scale=Math.min(devicePixelRatio||1,1.5);
@@ -437,12 +431,6 @@ function draw() {
       form(scene,x,.10,z,.15,.20,.15,['#98663b','#d19955','#f5ce83'],0,rockProfile,5);
   });
   fox(scene);
-  drawPlayer(scene);
-  const goal=steps.at(-1);
-  if(goal) scene.push({layer:1,color:'rgba(250,231,170,.67)',vertices:[
-    [goal.x-.24,.014,goal.z],[goal.x,.014,goal.z-.24],
-    [goal.x+.24,.014,goal.z],[goal.x,.014,goal.z+.24]
-  ]});
   const view=cameraView();
   const {focal,sp,cp}=view;
   const projected=[];
@@ -503,30 +491,16 @@ function draw() {
   }
 }
 
-function movePlayer(dt) {
-  const buildings=[...wildlife,...state.buildings];
+function moveCamera(dt) {
   let horizontal=0,forward=0;
   for(const key of keys) {
     const [x,z]=directions[key];
     horizontal+=x;
     forward+=z;
   }
-  let dx=horizontal*cy+forward*sy;
-  let dz=-horizontal*sy+forward*cy;
-  if(!dx && !dz) {
-    while(steps.length && distance(player,steps[0])<.035) steps.shift();
-    if(!steps.length) return;
-    dx=steps[0].x-player.x;
-    dz=steps[0].z-player.z;
-  }
-  const length=Math.hypot(dx,dz);
-  const factor=keys.size?3.7*dt/length:Math.min(1,3.7*dt/length);
-  const x=player.x+dx*factor,z=player.z+dz*factor;
-  const beforeX=player.x,beforeZ=player.z;
-  if(walkable(x,player.z,buildings)) player.x=x;
-  if(walkable(player.x,z,buildings)) player.z=z;
-  if(player.x===beforeX && player.z===beforeZ) steps=[];
-  player.angle=Math.atan2(dx,dz);
+  const speed=7*dt/Math.max(1,Math.hypot(horizontal,forward));
+  camera.x=Math.max(-mapRadius,Math.min(mapRadius,camera.x+(horizontal*cy+forward*sy)*speed));
+  camera.z=Math.max(-mapRadius,Math.min(mapRadius,camera.z+(-horizontal*sy+forward*cy)*speed));
 }
 
 let previous=performance.now();
@@ -534,13 +508,10 @@ let lastSave=Date.now();
 function frame(time) {
   const dt=Math.min(.06,(time-previous)/1000);
   previous=time;
-  if(!returning && !document.hidden) movePlayer(dt);
-  const follow=1-Math.exp(-dt*5);
-  camera.x+=(player.x-camera.x)*follow;
-  camera.z+=(player.z-camera.z)*follow;
+  if(!returning && !document.hidden) moveCamera(dt);
   const now=Date.now();
   if(!document.hidden) catchUp();
-  if(!returning && !document.hidden && advance(state,now,player)) updateStatus();
+  if(!returning && !document.hidden && advance(state,now)) updateStatus();
   const blend=1-Math.exp(-dt*9);
   visual.x+=(state.x-visual.x)*blend;
   visual.z+=(state.z-visual.z)*blend;
@@ -550,7 +521,8 @@ function frame(time) {
     save();
     lastSave=now;
   }
-  nearby.hidden=returning || distance(state,player)>2.8;
+  feed.disabled=returning;
+  play.disabled=returning;
   for(const button of buildButtons) button.disabled=returning;
   draw();
   requestAnimationFrame(frame);
@@ -562,8 +534,7 @@ window.addEventListener('pagehide',saveBeforeLeaving);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) {
     keys.clear();
-    steps=[];
-    saveBeforeLeaving();
+      saveBeforeLeaving();
   } else catchUp();
 });
 updateStatus();
