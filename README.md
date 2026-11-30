@@ -41,7 +41,7 @@ Abra [localhost:8000](http://localhost:8000) e use as setas ou clique no chão p
 
 ## Como funciona
 
-**JavaScript**, **HTML** e **CSS**. O Canvas desenha a clareira, a IA por utilidade escolhe ações e o Web Worker calcula o tempo de ausência. O jogo roda no navegador, com salvamento local. Para hospedar no GitHub Pages, use a branch `main` e a pasta `/ (root)`.
+**JavaScript**, **HTML** e **CSS**. O Three.js mostra a clareira e a raposinha modeladas no Blender e exportadas em GLB. A IA por utilidade escolhe ações e o Web Worker calcula o tempo de ausência. O jogo roda no navegador, com salvamento local. Para hospedar no GitHub Pages, use a branch `main` e a pasta `/ (root)`.
 
 ## Avaliar a memória da raposinha
 

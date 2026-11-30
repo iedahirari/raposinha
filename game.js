@@ -1,12 +1,12 @@
-import {loadFoxRenderer} from './fox-renderer.mjs?v=raposa-3d-2';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=floresta-2';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {makeNotebook} from './notebook.mjs?v=memoria-1';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=raposa-3d-2';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
-let drawFoxModel;
-loadFoxRenderer().then(draw=>{drawFoxModel=draw;}).catch(()=>{});
+let drawWorldModel;
+loadWorldRenderer().then(draw=>{drawWorldModel=draw;}).catch(()=>{});
 const notice=document.querySelector('#notice');
 const satiety=document.querySelector('#satiety');
 const satietyStatus=document.querySelector('#satiety-status');
@@ -75,7 +75,7 @@ const camera={x:state.x,z:state.z,zoom:1,mode:'third'};
 const yaw=.61;
 const sy=Math.sin(yaw),cy=Math.cos(yaw);
 const views={
-  third:{pitch:-.41,back:5.3,height:2.9},
+  third:{pitch:-.29,back:5.7,height:2.15},
   overhead:{pitch:-.68,back:0,height:0}
 };
 const keys=new Set();
@@ -513,10 +513,27 @@ function draw() {
   sky.addColorStop(1,'#f4d6a0');
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
-  const scene=[];
+  const view=cameraView();
   const water=hasPond(state.buildings);
+  const places=[...wildlife,...state.buildings];
+  const model=drawWorldModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now(),
+    water,places,seeds:seedSpots,daylight});
+  if(model) {
+    // Match the existing controls' right-facing projection.
+    ctx.save();
+    ctx.translate(width,0);
+    ctx.scale(-1,1);
+    ctx.drawImage(model,0,0,width,height);
+    ctx.restore();
+    if(daylight<1) {
+      ctx.fillStyle=`rgba(39,47,83,${(1-daylight)*.22})`;
+      ctx.fillRect(0,0,width,height);
+    }
+    return;
+  }
+  const scene=[];
   if(water) drawPond(scene);
-  for(const place of [...wildlife,...state.buildings]) {
+  for(const place of places) {
     const {type,x,z}=place;
     const ready=(state.stores[`${type}:${x}:${z}`]??0)<=state.time;
     scene.push(...getStructureMesh(place,ready));
@@ -524,10 +541,7 @@ function draw() {
   seedMeshes.forEach((faces,index)=>{
     if(state.seedReady[index]<=state.time) scene.push(...faces);
   });
-  const view=cameraView();
-  const model=drawFoxModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now()});
-  if(model) shadow(scene,visual.x,visual.z,.53,.44);
-  else fox(scene);
+  fox(scene);
   const {focal,sp,cp}=view;
   const viewKey=[view.x,view.y,view.z,focal,sp,width,height,water];
   function project(faces) {
@@ -577,18 +591,8 @@ function draw() {
     terrainView=viewKey;
   }
   const projected=[...projectedTerrain,...project(scene)];
-  if(model?.image) projected.push({depth:model.depth,image:model.image,layer:2});
   projected.sort((a,b)=>a.layer-b.layer||b.depth-a.depth);
-  for(const {points,color,depth,layer,image} of projected) {
-    if(image) {
-      // The existing map projects world X to the right while looking down +Z.
-      ctx.save();
-      ctx.translate(width,0);
-      ctx.scale(-1,1);
-      ctx.drawImage(image,0,0,width,height);
-      ctx.restore();
-      continue;
-    }
+  for(const {points,color,depth,layer} of projected) {
     ctx.beginPath();
     points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
     ctx.closePath();

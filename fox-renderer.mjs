@@ -1,8 +1,10 @@
-export async function loadFoxRenderer() {
+export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
-  const {scene:model}=await new GLTFLoader().loadAsync(
-    new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href
-  );
+  const loader=new GLTFLoader();
+  const [{scene:model},{scene:clearing}]=await Promise.all([
+    loader.loadAsync(new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href),
+    loader.loadAsync(new URL('./assets/clareira.glb?v=floresta-2',import.meta.url).href)
+  ]);
   const root=model.getObjectByName('FoxRoot');
   const head=model.getObjectByName('HeadPivot');
   const tail=model.getObjectByName('TailPivot');
@@ -16,28 +18,80 @@ export async function loadFoxRenderer() {
   const neck=head.position.y;
   const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
   renderer.setClearColor(0,0);
+  renderer.shadowMap.enabled=true;
+  renderer.shadowMap.type=T.PCFSoftShadowMap;
   const scene=new T.Scene();
-  const sun=new T.DirectionalLight('#fff0d9',2.2);
-  sun.position.set(-5,8,-5);
-  scene.add(model,sun,new T.HemisphereLight('#eef8ff','#87956d',1.7));
+  scene.fog=new T.FogExp2('#9abba7',.032);
+  const sun=new T.DirectionalLight('#fff0d9',2);
+  sun.position.set(-9,16,-11);
+  sun.castShadow=true;
+  sun.shadow.mapSize.set(1024,1024);
+  Object.assign(sun.shadow.camera,{left:-21,right:21,top:21,bottom:-21,near:1,far:52});
+  sun.shadow.normalBias=.075;
+  sun.shadow.bias=-.00055;
+  const ambient=new T.HemisphereLight('#eef8ff','#87956d',1.35);
+  scene.add(model,clearing,sun,ambient);
+  const waterModel=clearing.getObjectByName('Lago');
+  const ripples=clearing.getObjectByName('Reflexos');
+  const templates=Object.fromEntries(['HortaModelo','FrutasModelo','TocaModelo','AbrigoModelo','SementeModelo']
+    .map(name=>[name,clearing.getObjectByName(name)]));
+  if(!waterModel||!ripples||Object.values(templates).some(item=>!item)) throw Error('Cenário incompleto.');
+  for(const item of Object.values(templates)) item.removeFromParent();
+  function lighting(node) {
+    if(!node.isMesh) return;
+    node.receiveShadow=true;
+    node.castShadow=!node.name.startsWith('Tapete')&&!node.name.startsWith('Trilha');
+  }
+  clearing.getObjectByName('Clareira').traverse(lighting);
+  model.traverse(lighting);
+  const objects=new Map();
+  function place(id,kind,x,z) {
+    if(!objects.has(id)) {
+      const object=templates[kind].clone();
+      object.position.set(x,0,z);
+      object.traverse(lighting);
+      if(kind==='HortaModelo') {
+        const fruits=templates.FrutasModelo.clone();
+        fruits.name='Frutas visíveis';
+        fruits.traverse(lighting);
+        object.add(fruits);
+      }
+      scene.add(object);
+      objects.set(id,object);
+    }
+    return objects.get(id);
+  }
   model.scale.setScalar(.71);
   const perspective=new T.PerspectiveCamera(.1,1,.12,100);
   const overhead=new T.OrthographicCamera(-1,1,1,-1,.12,100);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   let previous=null,phase=0;
 
-  return function drawFox({view,width,height,sy,cy,visual,state,pond,time}) {
-    if(renderer.getContext().isContextLost()) return null;
-    const dx=visual.x-view.x,dz=visual.z-view.z;
-    const forward=dx*sy+dz*cy;
-    const depth=forward*view.cp+(.54-view.y)*view.sp;
-    const horizontal=dx*cy-dz*sy;
-    const vertical=(.54-view.y)*view.cp-forward*view.sp;
-    const factor=view.perspective?view.focal/Math.max(.1,depth):view.focal;
-    if((view.perspective&&depth < -1.5) ||
-      Math.abs(horizontal*factor)>width/2+factor*1.6 ||
-      Math.abs(vertical*factor)>height/2+factor*1.6) return {depth};
-
+  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight}) {
+    if(renderer.getContext().isContextLost()||!width||!height) return null;
+    waterModel.visible=ripples.visible=water;
+    ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
+    sun.intensity=1.1+daylight*.9;
+    ambient.intensity=.9+daylight*.45;
+    const active=new Set();
+    for(const {type,x,z,name} of places) {
+      const id=`${type}:${x}:${z}`;
+      const kind=type==='horta'?'HortaModelo':name==='rocha abrigada'?'AbrigoModelo':'TocaModelo';
+      const object=place(id,kind,x,z);
+      if(type==='horta') object.getObjectByName('Frutas visíveis').visible=(state.stores[id]??0)<=state.time;
+      active.add(id);
+    }
+    seeds.forEach(([x,z],index)=>{
+      const id='seed-'+index;
+      place(id,'SementeModelo',x,z).visible=state.seedReady[index]<=state.time;
+      active.add(id);
+    });
+    for(const [id,object] of objects) {
+      if(!active.has(id)) {
+        object.removeFromParent();
+        objects.delete(id);
+      }
+    }
     const delta=previous?Math.min(.08,Math.max(0,(time-previous.time)/1000)):0;
     const traveled=previous?Math.hypot(visual.x-previous.x,visual.z-previous.z):0;
     const moving=traveled>.006 && traveled<.9 && delta>0;
@@ -71,7 +125,7 @@ export async function loadFoxRenderer() {
     for(const [eye,size] of eyes) eye.scale.y=smooth(eye.scale.y,sleeping?size*.12:size);
     for(const glint of glints) glint.visible=!sleeping;
 
-    const maxScale=Math.min(1,960/width,640/height);
+    const maxScale=Math.min(1,1600/width,1000/height);
     const px=Math.max(1,Math.round(width*maxScale)),py=Math.max(1,Math.round(height*maxScale));
     if(renderer.domElement.width!==px||renderer.domElement.height!==py) renderer.setSize(px,py,false);
     const camera=view.perspective?perspective:overhead;
@@ -89,6 +143,6 @@ export async function loadFoxRenderer() {
     }
     camera.updateProjectionMatrix();
     renderer.render(scene,camera);
-    return {depth,image:renderer.domElement};
+    return renderer.domElement;
   };
 }
