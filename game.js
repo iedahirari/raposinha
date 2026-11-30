@@ -389,7 +389,6 @@ for(const [x,z] of [[-3.7,-2.4],[-2.7,-2.5],[-4.2,1.8],[-4.5,2.3],[1.6,-2.1],[2.
   form(terrain,x,.29,z,.26,.15,.24,bloom,x,roundProfile,6);
 }
 function drawPond(scene) {
-  scene.push(...shoreFaces);
   const phase=performance.now()/880;
   for(let i=0;i<9;i++) {
     const x=pond.x+Math.sin(i*4)*1.38,z=pond.z+Math.cos(i*3)*.97;
@@ -470,6 +469,30 @@ function fox(list) {
   }
 }
 
+const seedMeshes=seedSpots.map(([x,z])=>{
+  const faces=[];
+  form(faces,x,.10,z,.15,.20,.15,['#98663b','#d19955','#f5ce83'],0,rockProfile,5);
+  return faces;
+});
+
+const structureMeshes=new WeakMap();
+function getStructureMesh(place,ready) {
+  let meshes=structureMeshes.get(place);
+  if(!meshes) {
+    meshes=new Map();
+    structureMeshes.set(place,meshes);
+  }
+  if(!meshes.has(ready)) {
+    const faces=[];
+    structure(faces,place,ready);
+    meshes.set(ready,faces);
+  }
+  return meshes.get(ready);
+}
+
+let projectedTerrain;
+let terrainView=[];
+
 function draw() {
   const width=canvas.clientWidth,height=canvas.clientHeight;
   const scale=Math.min(devicePixelRatio||1,1.5);
@@ -487,59 +510,68 @@ function draw() {
   sky.addColorStop(1,'#f4d6a0');
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
-  const scene=[...terrain];
-  if(hasPond(state.buildings)) drawPond(scene);
+  const scene=[];
+  const water=hasPond(state.buildings);
+  if(water) drawPond(scene);
   for(const place of [...wildlife,...state.buildings]) {
     const {type,x,z}=place;
     const ready=(state.stores[`${type}:${x}:${z}`]??0)<=state.time;
-    structure(scene,place,ready);
+    scene.push(...getStructureMesh(place,ready));
   }
-  seedSpots.forEach(([x,z],index)=>{
-    if(state.seedReady[index]<=state.time)
-      form(scene,x,.10,z,.15,.20,.15,['#98663b','#d19955','#f5ce83'],0,rockProfile,5);
+  seedMeshes.forEach((faces,index)=>{
+    if(state.seedReady[index]<=state.time) scene.push(...faces);
   });
   fox(scene);
   const view=cameraView();
   const {focal,sp,cp}=view;
-  const projected=[];
-  for(const face of scene) {
-    if(face.normal) {
-      const [nx,ny,nz]=face.normal;
-      const [x,y,z]=face.vertices[0];
-      const facing=view.perspective?(view.x-x)*nx+(view.y-y)*ny+(view.z-z)*nz:
-        -sy*cp*nx-sp*ny-cy*cp*nz;
-      if(facing<=0) continue;
-    }
-    let vertices=face.vertices.map(([x,y,z])=>{
-      x-=view.x;
-      y-=view.y;
-      z-=view.z;
-      const forward=x*sy+z*cy;
-      return [x*cy-z*sy,y*cp-forward*sp,forward*cp+y*sp];
-    });
-    if(view.perspective) {
-      const near=.12;
-      const clipped=[];
-      vertices.forEach((a,i)=>{
-        const b=vertices[(i+1)%vertices.length];
-        if(a[2]>=near) clipped.push(a);
-        if((a[2]>=near)!==(b[2]>=near)) {
-          const t=(near-a[2])/(b[2]-a[2]);
-          clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near]);
-        }
+  const viewKey=[view.x,view.y,view.z,focal,sp,width,height,water];
+  function project(faces) {
+    const projected=[];
+    for(const face of faces) {
+      if(face.normal) {
+        const [nx,ny,nz]=face.normal;
+        const [x,y,z]=face.vertices[0];
+        const facing=view.perspective?(view.x-x)*nx+(view.y-y)*ny+(view.z-z)*nz:
+          -sy*cp*nx-sp*ny-cy*cp*nz;
+        if(facing<=0) continue;
+      }
+      let vertices=face.vertices.map(([x,y,z])=>{
+        x-=view.x;
+        y-=view.y;
+        z-=view.z;
+        const forward=x*sy+z*cy;
+        return [x*cy-z*sy,y*cp-forward*sp,forward*cp+y*sp];
       });
-      vertices=clipped;
+      if(view.perspective) {
+        const near=.12;
+        const clipped=[];
+        vertices.forEach((a,i)=>{
+          const b=vertices[(i+1)%vertices.length];
+          if(a[2]>=near) clipped.push(a);
+          if((a[2]>=near)!==(b[2]>=near)) {
+            const t=(near-a[2])/(b[2]-a[2]);
+            clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near]);
+          }
+        });
+        vertices=clipped;
+      }
+      if(vertices.length<3) continue;
+      const depth=vertices.reduce((sum,p)=>sum+p[2],0)/vertices.length;
+      const points=vertices.map(([x,y,z])=>{
+        const scale=view.perspective?focal/z:focal;
+        return [width/2+x*scale,height/2-y*scale];
+      });
+      if(points.every(p=>p[0]<-1)||points.every(p=>p[0]>width+1)||
+        points.every(p=>p[1]<-1)||points.every(p=>p[1]>height+1)) continue;
+      projected.push({depth,points,color:face.color,layer:face.layer??2});
     }
-    if(vertices.length<3) continue;
-    const depth=vertices.reduce((sum,p)=>sum+p[2],0)/vertices.length;
-    const points=vertices.map(([x,y,z])=>{
-      const scale=view.perspective?focal/z:focal;
-      return [width/2+x*scale,height/2-y*scale];
-    });
-    if(points.every(p=>p[0]<-1)||points.every(p=>p[0]>width+1)||
-      points.every(p=>p[1]<-1)||points.every(p=>p[1]>height+1)) continue;
-    projected.push({depth,points,color:face.color,layer:face.layer??2});
+    return projected;
   }
+  if(!projectedTerrain||viewKey.some((value,i)=>value!==terrainView[i])) {
+    projectedTerrain=project(water?[...terrain,...shoreFaces]:terrain);
+    terrainView=viewKey;
+  }
+  const projected=[...projectedTerrain,...project(scene)];
   projected.sort((a,b)=>a.layer-b.layer||b.depth-a.depth);
   for(const {points,color,depth,layer} of projected) {
     ctx.beginPath();
@@ -607,7 +639,7 @@ window.addEventListener('pagehide',saveBeforeLeaving);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) {
     keys.clear();
-      saveBeforeLeaving();
+    saveBeforeLeaving();
   } else catchUp();
 });
 updateStatus();
