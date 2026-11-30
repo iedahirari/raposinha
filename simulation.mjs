@@ -292,15 +292,16 @@ function observeFauna(state,water) {
 
 function addThought(state,message,reason) {
   state.thoughts??=[];
-  if(state.thoughts[0]?.message===message) return;
-  state.thoughts=[{time:state.time,message,reason},
-    ...state.thoughts.filter(thought=>thought.message!==message)].slice(0,10);
+  if(state.thoughts.some(thought=>thought.message===message)) return;
+  state.thoughts=[{time:state.time,message,reason},...state.thoughts].slice(0,10);
 }
 
 function think(state,task,water) {
   const evidence=task.reason?.evidence;
   const empty=task.reason?.reconsidered?.name;
   const prediction=task.reason?.prediction;
+  // Repeating a routine doesn't produce a new observation.
+  if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água')) return;
   const ideas={
     eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       prediction?.visits>=6&&prediction.probability>.7?`Pelas visitas que fiz, acho que encontro fruta em ${task.b.name} agora. Vou conferir.`:
@@ -308,8 +309,7 @@ function think(state,task,water) {
       evidence?.outcome==='frutas'?`Lembro de ter encontrado frutas aqui: ${task.b.name}. Vou tentar de novo.`:
       evidence?.outcome==='vazia'?`Na última visita não achei frutas em ${task.b.name}. Já faz um tempo, vou conferir.`:
       `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
-    sleep:()=>evidence?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
-      `Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
+    sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
     shore:()=>evidence?.outcome==='encontro'?`Lembro de ter observado um bichinho na margem nesse período (${task.reason.phase}). Vou olhar de novo.`:
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
       'Quero descobrir de onde vem esse barulho de água.',

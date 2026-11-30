@@ -43,7 +43,7 @@ Abra [localhost:8000](http://localhost:8000) e use as setas ou clique no chão p
 
 ## Como funciona
 
-**JavaScript**, **HTML** e **CSS**. O Three.js mostra a clareira e a raposinha modeladas no Blender e exportadas em GLB. A IA por utilidade escolhe ações e o Web Worker calcula o tempo de ausência. O jogo roda no navegador, com salvamento local. Para hospedar no GitHub Pages, use a branch `main` e a pasta `/ (root)`.
+**JavaScript**, **HTML** e **CSS**. O Three.js mostra a clareira e a raposinha modeladas no Blender e exportadas em GLB. A IA por utilidade escolhe ações e o Web Worker calcula o tempo de ausência. O jogo roda no navegador e publica o progresso compartilhado no Supabase. Para hospedar no GitHub Pages, use a branch `main` e a pasta `/ (root)`.
 
 ## Avaliar a memória da raposinha
 
@@ -85,7 +85,7 @@ Com a nuvem configurada, o GitHub Pages exibe um único progresso. Visitantes po
 3. Em [supabase-config.mjs](supabase-config.mjs), preencha a URL do projeto e a chave pública **Publishable** disponíveis em **Connect**. Use somente a chave pública no repositório. Publique a configuração no GitHub Pages.
 4. No navegador onde a raposinha já está salva, abra o jogo publicado e use **Entrar como responsável → Publicar salvamento deste navegador**. Abra o link em uma janela anônima para conferir a visão de visitante.
 
-A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Quando a pessoa responsável volta, o navegador simula a ausência. A configuração vazia mantém o modo local.
+A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Quando a pessoa responsável volta, o navegador simula a ausência. O navegador mantém a sessão em memória e lê salvamentos locais antigos apenas para a importação inicial. Novas gravações vão ao Supabase.
 
 ### Continuar a simulação com o jogo fechado
 

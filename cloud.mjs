@@ -4,7 +4,7 @@ export const cloudConfigured=Boolean(supabaseUrl&&supabasePublishableKey);
 
 export async function openCloud() {
   const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.98.0/+esm');
-  const client=createClient(supabaseUrl,supabasePublishableKey);
+  const client=createClient(supabaseUrl,supabasePublishableKey,{auth:{persistSession:false}});
   const check=result=>{
     if(result.error) throw result.error;
     return result.data;

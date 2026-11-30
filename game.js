@@ -1,9 +1,9 @@
-import {cloudConfigured,openCloud} from './cloud.mjs?v=progresso-2';
+import {cloudConfigured,openCloud} from './cloud.mjs?v=nuvem-1';
 import {daylightAt} from './perception.mjs?v=percepcao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {groupActivities,makeNotebook} from './notebook.mjs?v=historico-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=historico-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=nuvem-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -30,8 +30,9 @@ try {
     localSave=original;
   }
 } catch {}
-let cloud,revision=null,owner=false,busy=false,publishing=false;
-const canCare=()=>!cloudConfigured||owner&&revision!==null&&!busy;
+let cloud,revision=null,owner=false,busy=false,publishing=false,savePending=false;
+let publishProgress;
+const canCare=()=>cloudConfigured&&owner&&revision!==null&&!busy;
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
 const notebook=makeNotebook(()=>state,()=>returning,()=>keys.clear());
@@ -71,7 +72,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=historico-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=nuvem-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -157,12 +158,7 @@ for(const button of filters) button.onclick=()=>{
 };
 
 function save() {
-  if(!canCare()) return;
-  try {
-    localStorage.setItem(saveKey,JSON.stringify(state));
-  } catch {
-    announce('O navegador bloqueou o salvamento da clareira.');
-  }
+  if(canCare()&&publishProgress) void publishProgress();
 }
 
 function updateNeed(meter,status,value,active,copy,unit) {
@@ -641,7 +637,7 @@ function frame(time) {
   visual.z+=(state.z-visual.z)*blend;
   const turn=state.angle-visual.angle;
   visual.angle+=Math.atan2(Math.sin(turn),Math.cos(turn))*blend;
-  if(!returning && !document.hidden && now-lastSave>=3000) {
+  if(!returning && !document.hidden && now-lastSave>=15000) {
     save();
     lastSave=now;
   }
@@ -746,13 +742,6 @@ async function startCloud() {
     if(busy||!owner||revision!==null||!localSave) return;
     busy=true;
     try {
-      try {
-        const backupKey=saveKey+'-antes-da-nuvem';
-        if(localStorage.getItem(backupKey)===null) localStorage.setItem(backupKey,localSave);
-      } catch {
-        status.textContent='O navegador bloqueou a cópia de segurança. O progresso local foi preservado.';
-        return;
-      }
       await publish(localState,null);
       if(revision!==null) {
         revision=null;
@@ -762,11 +751,21 @@ async function startCloud() {
       busy=false;
     }
   };
+  publishProgress=async ()=>{
+    if(publishing) {
+      savePending=true;
+      return;
+    }
+    do {
+      savePending=false;
+      await publish(structuredClone(state),revision);
+    } while(savePending&&canCare());
+  };
+
   setInterval(async ()=>{
     if(document.hidden||busy||returning||publishing) return;
     try {
-      if(canCare()) await publish(state,revision);
-      else await refresh();
+      if(!owner||revision===null) await refresh();
     } catch {
       status.textContent='A conexão com o progresso compartilhado foi interrompida.';
     }
@@ -777,4 +776,5 @@ updateStatus();
 catchUp();
 if(!returning) save();
 if(cloudConfigured) startCloud();
+else announce('Progresso compartilhado indisponível.');
 requestAnimationFrame(frame);
