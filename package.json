@@ -1,0 +1,12 @@
+{
+  "name": "raposinha",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "evaluate": "python tools/evaluate-memory.py"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
