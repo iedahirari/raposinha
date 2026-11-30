@@ -50,8 +50,9 @@ export async function loadFoxRenderer() {
     const lying=sleeping||resting;
     const watching=state.action==='Observando o lago';
     const sniffing=state.action==='Farejando';
-    const alert=state.action==='Procurando abrigo'&&state.energy<=15&&!moving;
-    const swing=moving&&!lying?.50:0;
+    const alert=state.action==='Em alerta';
+    const running=state.action==='Correndo para buscar frutas';
+    const swing=moving&&!lying?(running?.67:.38):0;
     model.position.set(visual.x,0,visual.z);
     model.rotation.y=visual.angle;
     root.position.y=smooth(root.position.y,lying?-.33:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);

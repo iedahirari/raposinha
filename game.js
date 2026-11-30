@@ -1,7 +1,7 @@
-import {loadFoxRenderer} from './fox-renderer.mjs?v=raposa-3d-1';
+import {loadFoxRenderer} from './fox-renderer.mjs?v=raposa-3d-2';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {makeNotebook} from './notebook.mjs?v=memoria-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=memoria-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=raposa-3d-2';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -63,7 +63,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=memoria-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=raposa-3d-2',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -170,7 +170,7 @@ const foodCopy={good:'Saciada',low:'Com fome',urgent:'Muita fome'};
 const energyCopy={good:'Descansada',low:'Cansada',urgent:'Exausta'};
 function updateStatus() {
   action.textContent=state.action;
-  const foodAction=['Comendo','Procurando frutas'].includes(state.action)?state.action:null;
+  const foodAction=['Comendo','Procurando frutas','Correndo para buscar frutas'].includes(state.action)?state.action:null;
   const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
   updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
   updateNeed(energy,energyStatus,state.energy,restAction,energyCopy,'');

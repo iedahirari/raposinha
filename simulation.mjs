@@ -139,6 +139,10 @@ function finish(state,task,buildings,summary) {
       if(summary) summary.naps++;
       return;
     }
+  } else if(task.kind==='explore' && state.energy<65 && state.hunger<65) {
+    state.activity={kind:'rest',until:state.time+4};
+    state.action='Descansando';
+    return;
   } else if(task.kind==='shore') {
     if(!state.shore) record(state,'Descobri a margem do lago. A água faz um barulho baixinho.','lugar',summary);
     state.shore={visits:(state.shore?.visits??0)+1,next:state.time+85};
@@ -166,7 +170,9 @@ function think(state,task,water) {
   const learned=task.id && state.memory[task.id]?.uses;
   const empty=task.kind==='eat'?lastEmptyGarden(state,task.id):null;
   const ideas={
-    eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
+    eat:()=>state.hunger>=85?
+      (empty?`Estou com muita fome. Encontrei ${empty} sem frutas. Vou correr até outro lugar: ${task.b.name}.`:
+        `Estou com muita fome. Vou correr até este lugar: ${task.b.name}.`):empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       (learned||foodMemory(state,task.id).foundFruit)?`Estou com fome. Já encontrei frutas no local: ${task.b.name}.`:
       `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
     sleep:()=>learned?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
@@ -214,11 +220,20 @@ export function tick(state,player=null,summary=null) {
   discover(state,buildings,summary);
   if(!task) {
     task=choose(state,player,grid.cells,grid.water);
-    if(task) think(state,task,grid.water);
+    if(task) {
+      think(state,task,grid.water);
+      if(task.kind==='sniff'&&!urgent) task.alertUntil=state.time+1.5;
+    }
   }
   state.activity=task;
-  state.action=task?labels[task.kind]:'Descansando';
+  const running=task?.kind==='eat'&&state.hunger>=85;
+  state.action=running?'Correndo para buscar frutas':task?labels[task.kind]:'Descansando';
   if(!task) return;
+  if(task.alertUntil>state.time&&!urgent) {
+    state.angle=Math.atan2(task.to.x-state.x,task.to.z-state.z);
+    state.action='Em alerta';
+    return;
+  }
   if(task.kind==='greet' && distance(state,player)<=1.45) {
     state.angle=Math.atan2(player.x-state.x,player.z-state.z);
     finish(state,task,buildings,summary);
@@ -231,7 +246,7 @@ export function tick(state,player=null,summary=null) {
     else finish(state,task,buildings,summary);
     return;
   }
-  const remaining=distance(state,target), fraction=Math.min(1,.47/remaining);
+  const remaining=distance(state,target), fraction=Math.min(1,(running?.72:.47)/remaining);
   const dx=target.x-state.x,dz=target.z-state.z;
   state.angle=Math.atan2(dx,dz);
   state.x+=dx*fraction;
