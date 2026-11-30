@@ -1,6 +1,6 @@
 import {cloudConfigured,openCloud} from './cloud.mjs?v=nuvem-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from './suzano.mjs?v=suzano-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-visitante-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {groupActivities,makeNotebook} from './notebook.mjs?v=historico-1';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=suzano-1';
@@ -514,7 +514,7 @@ function draw() {
   const water=hasPond(state.buildings);
   const places=[...wildlife,...state.buildings];
   const model=drawWorldModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now(),
-    water,places,seeds:seedSpots,daylight});
+    water,places,seeds:seedSpots,daylight,readOnly:!canCare()||returning});
   if(model) {
     // Match the existing controls' right-facing projection.
     ctx.save();

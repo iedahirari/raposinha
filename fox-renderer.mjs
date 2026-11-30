@@ -1,4 +1,4 @@
-import {faunaPose} from './fauna.mjs?v=fauna-livre-1';
+import {faunaPose,stepFauna} from './fauna.mjs?v=fauna-livre-1';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
   const loader=new GLTFLoader();
@@ -92,12 +92,33 @@ export async function loadWorldRenderer() {
   const overhead=new T.OrthographicCamera(-1,1,1,-1,.12,100);
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   let previous=null,phase=0;
+  let preview;
 
-  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight}) {
+  function faunaForFrame(state,time,water,places,readOnly) {
+    const savedTime=state.time+Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000));
+    if(!readOnly) {
+      preview=null;
+      return {animals:state.animals,time:savedTime};
+    }
+    if(preview?.snapshot!==state) {
+      preview={snapshot:state,animals:structuredClone(state.animals),
+        simulated:state.time,time:savedTime,frame:time};
+    }
+    preview.time+=Math.max(0,Math.min(.1,(time-preview.frame)/1000));
+    preview.frame=time;
+    while(preview.simulated+.5<=preview.time) {
+      preview.simulated+=.5;
+      stepFauna(preview.animals,preview.simulated,state,water,places);
+    }
+    return preview;
+  }
+
+  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,readOnly}) {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
-    moveWildlife(state.animals,state.time+Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)),water,reducedMotion.matches);
+    const fauna=faunaForFrame(state,time,water,places,readOnly);
+    moveWildlife(fauna.animals,fauna.time,water,reducedMotion.matches);
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
     const active=new Set();
