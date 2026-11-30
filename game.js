@@ -1,5 +1,6 @@
-import {makeNotebook} from './notebook.mjs?v=painel-raposa-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=painel-raposa-1';
+import {hasPond,pond} from './navigation.mjs?v=clareira-2';
+import {makeNotebook} from './notebook.mjs?v=clareira-2';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=clareira-2';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -59,7 +60,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=painel-raposa-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=clareira-2',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -212,7 +213,7 @@ canvas.addEventListener('click',event=>{
   if(buildType) {
     const x=Math.round(point.x),z=Math.round(point.z);
     const spot={x,z};
-    if(!walkable(x,z)||distance(state,spot)<1.2||
+    if(!walkable(x,z)||(hasPond(buildings)&&!hasPond([spot]))||distance(state,spot)<1.2||
       buildings.some(building=>distance(building,spot)<2)) {
       announce('Escolha um espaço livre na clareira.');
       return;
@@ -360,6 +361,45 @@ for(const [x,z] of [[-3.85,-3.2],[-2.15,-3.8],[-1.83,-.36],[1.45,-.23],[2.05,-1.
   }
 }
 
+const pondRim=Array.from({length:22},(_,i)=>{
+  const angle=i*Math.PI*2/22;
+  return [Math.cos(angle),Math.sin(angle),1+Math.sin(i*2.3)*.07];
+});
+const pondOutline=(size,y)=>pondRim.map(([x,z,r])=>[
+  pond.x+x*pond.rx*r*size,y,pond.z+z*pond.rz*r*size
+]);
+const shoreFaces=[
+  {layer:.53,color:'#988762',vertices:pondOutline(1.24,.004)},
+  {layer:.55,color:'#5eaaa7',vertices:pondOutline(1.035,.008)},
+  {layer:.56,color:'#478e97',vertices:pondOutline(.79,.012)}
+];
+for(let i=0;i<13;i++) {
+  const t=i*2.399, x=pond.x+Math.cos(t)*pond.rx*1.18,z=pond.z+Math.sin(t)*pond.rz*1.18;
+  if(i%3===0) rock(shoreFaces,x,z,.47+.05*i,.33,.42,t);
+  else for(let blade=0;blade<4;blade++) {
+    const offset=blade*.072-.10;
+    shoreFaces.push({color:moss[1+(blade%3)],vertices:[
+      [x+offset,.015,z],[x+offset+.058,.015,z],[x+offset*1.8,.35+(blade%2)*.14,z+.16]
+    ]});
+  }
+}
+const bloom=['#ab7967','#ce9880','#e8bd93','#f2d39d'];
+for(const [x,z] of [[-3.7,-2.4],[-2.7,-2.5],[-4.2,1.8],[-4.5,2.3],[1.6,-2.1],[2.5,-2.7],[4.4,-3.3]]) {
+  form(terrain,x,.15,z,.075,.29,.08,moss,0,woodProfile,5);
+  form(terrain,x,.29,z,.26,.15,.24,bloom,x,roundProfile,6);
+}
+function drawPond(scene) {
+  scene.push(...shoreFaces);
+  const phase=performance.now()/880;
+  for(let i=0;i<9;i++) {
+    const x=pond.x+Math.sin(i*4)*1.38,z=pond.z+Math.cos(i*3)*.97;
+    const length=.25+.17*Math.sin(i+phase);
+    scene.push({layer:.57,color:'rgba(214,246,231,.46)',vertices:[
+      [x-length,.018,z],[x,.018,z-.03],[x+length,.018,z],[x,.018,z+.026]
+    ]});
+  }
+}
+
 function structure(list,{x,z,type,name}) {
   shadow(list,x+.3,z+.15,1.1,.8);
   if(type==='toca') {
@@ -439,13 +479,16 @@ function draw() {
     canvas.height=pixelsHigh;
   }
   ctx.setTransform(scale,0,0,scale,0,0);
+  const hour=(9+state.time/18)%24;
+  const daylight=Math.max(0,Math.sin((hour-6)*Math.PI/12));
   const sky=ctx.createLinearGradient(0,0,0,height);
-  sky.addColorStop(0,'#76b6c2');
-  sky.addColorStop(.67,'#c4dfd4');
+  sky.addColorStop(0,daylight>.25?'#76b6c2':'#435473');
+  sky.addColorStop(.67,daylight>.25?'#c4dfd4':'#9c9aa3');
   sky.addColorStop(1,'#f4d6a0');
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
   const scene=[...terrain];
+  if(hasPond(state.buildings)) drawPond(scene);
   state.buildings.forEach(s=>structure(scene,s));
   seedSpots.forEach(([x,z],index)=>{
     if(state.seedReady[index]<=state.time)
@@ -509,6 +552,11 @@ function draw() {
       ctx.fill();
       ctx.globalAlpha=1;
     }
+  }
+  const shade=(1-daylight)*.28;
+  if(shade) {
+    ctx.fillStyle=`rgba(39,47,83,${shade})`;
+    ctx.fillRect(0,0,width,height);
   }
 }
 

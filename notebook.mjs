@@ -44,8 +44,8 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     const returning=isReturning();
     const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar'].includes(event.type));
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
-    const values={thoughts:[state.action,state.affinity,state.journal],discoveries:[state.seeds,discoveries],
-      learning:learned,away:[state.absences,returning]};
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts],discoveries:[state.seeds,discoveries],
+      learning:[learned,state.shore],away:[state.absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -53,20 +53,28 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     renderedPage=page;
     content.replaceChildren(element('h3',titles[page]));
     if(page==='thoughts') {
-      content.append(element('blockquote',thoughts[state.action]??thoughts.Explorando));
+      content.append(element('blockquote',state.thoughts?.[0]?.message??thoughts[state.action]??thoughts.Explorando));
+      if(state.thoughts?.length>1) {
+        const earlier=element('details');
+        earlier.open=openDetails[0]??false;
+        earlier.append(element('summary','Pensamentos anteriores'),list(state.thoughts.slice(1).map(thought=>thought.message)));
+        content.append(earlier);
+      }
       content.append(element('p',`Afinidade com você · ${state.affinity}%`));
       const recent=element('details');
-      recent.open=openDetails[0]??false;
+      recent.open=openDetails[state.thoughts?.length>1?1:0]??false;
       recent.append(element('summary','Atividades recentes'),list(state.journal));
       content.append(recent);
     } else if(page==='discoveries') {
       content.append(element('p',`Sementes encontradas · ${state.seeds}`));
       content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
     } else if(page==='learning') {
-      content.append(learned.length?list(learned.map(place=>{
+      const notes=learned.map(place=>{
         const use=place.type==='toca'?'dormir':'encontrar frutas';
         return `Aprendi que posso ${use} aqui: ${place.name}. Visitas úteis: ${place.uses}.`;
-      })):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
+      });
+      if(state.shore) notes.push(`Aprendi o caminho até a margem do lago. Visitas: ${state.shore.visits}.`);
+      content.append(notes.length?list(notes):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…'));
       const absences=state.absences??[];

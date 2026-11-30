@@ -1,6 +1,11 @@
 export const mapRadius = 14;
 export const trees = [[-8,3],[7,2],[-5,-8],[5,-9],[9,-4],[-9,-5],[2,10],[-6,8],[10,8]];
 export const distance = (a,b) => Math.hypot(a.x-b.x,a.z-b.z);
+export const pond={x:4.15,z:3.05,rx:2.25,rz:1.55};
+export const inPond=(x,z)=>Math.hypot((x-pond.x)/pond.rx,(z-pond.z)/pond.rz)<1;
+export function hasPond(buildings) {
+  return buildings.every(b=>Math.hypot((b.x-pond.x)/(pond.rx+1.4),(b.z-pond.z)/(pond.rz+1.4))>=1);
+}
 const spacing=.5;
 const radius=27;
 const width=radius*2+1;
@@ -8,8 +13,8 @@ const size=width*width;
 const point=id=>({x:(id%width-radius)*spacing,z:(Math.floor(id/width)-radius)*spacing});
 const idAt=(x,z)=>(z+radius)*width+x+radius;
 
-export function walkable(x,z,buildings=[]) {
-  return Math.abs(x)<mapRadius-.4 && Math.abs(z)<mapRadius-.4 &&
+export function walkable(x,z,buildings=[],water=false) {
+  return (!water||!inPond(x,z)) && Math.abs(x)<mapRadius-.4 && Math.abs(z)<mapRadius-.4 &&
     trees.every(([tx,tz])=>Math.hypot(x-tx,z-tz)>.69) &&
     buildings.every(building=>{
       const dx=Math.abs(x-building.x),dz=Math.abs(z-building.z);
@@ -18,9 +23,10 @@ export function walkable(x,z,buildings=[]) {
 }
 
 export function makeGrid(buildings) {
+  const water=hasPond(buildings);
   return Array.from({length:size},(_,id)=>{
     const p=point(id);
-    return walkable(p.x,p.z,buildings);
+    return walkable(p.x,p.z,buildings,water);
   });
 }
 

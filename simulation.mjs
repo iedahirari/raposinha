@@ -1,5 +1,5 @@
-import {distance,makeGrid,route,walkable} from './navigation.mjs';
-export {distance,mapRadius,trees,walkable} from './navigation.mjs';
+import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
+export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
 
 export const stepSeconds=.5;
 export const wildlife=[
@@ -71,7 +71,7 @@ export function reward(state,play) {
   }
 }
 
-function choose(state,player,grid) {
+function choose(state,player,grid,water) {
   const candidates=[];
   for(const [id,b] of Object.entries(state.memory)) {
     const kind=b.type==='toca'?'sleep':'eat';
@@ -87,6 +87,9 @@ function choose(state,player,grid) {
     if(state.seedReady[id]<=state.time && distance(state,{x,z})<=4)
       candidates.push({kind:'sniff',id,to:{x,z},score:40+state.curiosity*.3});
   });
+  if(water && state.time>=(state.shore?.next??8)) {
+    candidates.push({kind:'shore',to:{x:2,z:4},score:34});
+  }
   candidates.sort((a,b)=>b.score-a.score);
   for(let attempt=0;attempt<4;attempt++) {
     candidates.push({kind:'explore',to:{x:random(state)*25-12.5,z:random(state)*25-12.5}});
@@ -126,6 +129,12 @@ function finish(state,task,buildings,summary) {
       if(summary) summary.naps++;
       return;
     }
+  } else if(task.kind==='shore') {
+    if(!state.shore) record(state,'Descobri a margem do lago. A água faz um barulho baixinho.','lugar',summary);
+    state.shore={visits:(state.shore?.visits??0)+1,next:state.time+85};
+    state.activity={kind:'linger',until:state.time+4};
+    state.action='Observando o lago';
+    return;
   } else if(task.kind==='sniff') {
     state.seeds++;
     state.seedReady[task.id]=state.time+300;
@@ -143,8 +152,29 @@ function finish(state,task,buildings,summary) {
   state.activity=null;
 }
 
+function think(state,task,water) {
+  const learned=task.id && state.memory[task.id]?.uses;
+  const ideas={
+    eat:()=>learned?`Estou com fome. Já encontrei frutas no local: ${task.b.name}.`:
+      `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
+    sleep:()=>learned?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
+      `Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
+    shore:()=>state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
+      'Quero descobrir de onde vem esse barulho de água.',
+    sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
+    greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
+    explore:()=>water && state.shore?'Já conheço a margem. Agora quero explorar outro canto.':
+      'Quero conhecer melhor a clareira. Vou explorar outro canto.'
+  };
+  const message=ideas[task.kind]();
+  state.thoughts??=[];
+  if(state.thoughts[0]?.message===message) return;
+  state.thoughts.unshift({time:state.time,message});
+  if(state.thoughts.length>10) state.thoughts.pop();
+}
+
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
-  greet:'Indo te cumprimentar',sniff:'Farejando'};
+  greet:'Indo te cumprimentar',sniff:'Farejando',shore:'Indo à margem do lago'};
 export function tick(state,player=null,summary=null) {
   state.time+=stepSeconds;
   state.hunger=clamp(state.hunger+.32);
@@ -153,7 +183,9 @@ export function tick(state,player=null,summary=null) {
   const layout=state.buildings.map(key).join('|');
   if(!grid || grid.layout!==layout) {
     if(grid && state.activity?.path) state.activity=null;
-    grid={layout,cells:makeGrid(buildings)};
+    const water=hasPond(buildings);
+    if(water && state.activity?.path?.some(p=>inPond(p.x,p.z))) state.activity=null;
+    grid={layout,cells:makeGrid(buildings),water};
     grids.set(state,grid);
   }
   let task=state.activity;
@@ -168,7 +200,10 @@ export function tick(state,player=null,summary=null) {
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
   discover(state,buildings,summary);
-  task??=choose(state,player,grid.cells);
+  if(!task) {
+    task=choose(state,player,grid.cells,grid.water);
+    if(task) think(state,task,grid.water);
+  }
   state.activity=task;
   state.action=task?labels[task.kind]:'Descansando';
   if(!task) return;
