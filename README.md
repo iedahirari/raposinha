@@ -4,7 +4,7 @@
 
 Raposa de Pedra é um protótipo de bichinho virtual em primeira pessoa. Você explora a clareira, planta uma horta e monta um abrigo. A raposinha aprende onde encontrar comida, fareja sementes e pode vir te cumprimentar por conta própria.
 
-**[Jogar no navegador do PC](https://raposa-de-pedra.spunkystrawberry5.chatgpt.site)** · A versão hospedada usa acesso privado pelo ChatGPT Sites.
+**[Jogar no navegador do PC](https://iedahirari.github.io/raposinha/)** · [Versão privada no ChatGPT Sites](https://raposa-de-pedra.spunkystrawberry5.chatgpt.site)
 
 ![Captura da clareira em primeira pessoa, com árvores de blocos e o painel da raposinha](docs/clareira.jpg)
 
