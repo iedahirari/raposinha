@@ -161,10 +161,12 @@ kbd {
 }
 /* O caderninho fica na camada do topo, fora do #game, e precisa girar junto. */
 :root[data-rotated] #notebook {
+  inset: 50% auto auto 50%;
+  margin: 0;
   width: min(42rem, calc(100dvh - 2rem));
   max-width: none;
   max-height: calc(100dvw - 2rem - env(safe-area-inset-top, 0px));
-  transform: rotate(90deg);
+  transform: translate(-50%, -50%) rotate(90deg);
 }
 #notebook::backdrop { background: #172b2277; }
 .notebook-heading { display: flex; justify-content: space-between; align-items: center; gap: .55rem; }
