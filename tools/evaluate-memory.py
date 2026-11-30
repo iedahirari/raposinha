@@ -7,7 +7,7 @@ import subprocess
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
-import {learnFruit,predictFruit} from './forecast.mjs?v=previsao-1';
+import {learnFruit,predictFruit} from './forecast.mjs?v=rede-adaptativa-1';
 import {fresh,tick,advance,upgrade} from './simulation.mjs';
 import {perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
@@ -112,10 +112,34 @@ do {
 experiment=upgrade(JSON.parse(JSON.stringify(experiment)));
 const retainedSchedule=matchesSchedule(true);
 
+const growing=fresh(42);
+growing.perception={phase:'dia'};
+const stable=fresh(42);
+stable.perception={phase:'dia'};
+let preservesPrediction=false;
+for(let visit=0;visit<400;visit++) {
+  const before=growing.fruitModels?.[oldId]?.hidden.length??6;
+  learnFruit(growing,oldId,visit%2===0);
+  learnFruit(stable,oldId,true);
+  const model=growing.fruitModels[oldId];
+  if(model.hidden.length>before) {
+    const expanded=predictFruit(growing,oldId).probability;
+    const withoutNewUnit=structuredClone(growing);
+    const previous=withoutNewUnit.fruitModels[oldId];
+    previous.hidden.pop();
+    previous.output.splice(-2,1);
+    preservesPrediction=expanded===predictFruit(withoutNewUnit,oldId).probability;
+  }
+}
+const grown=upgrade(JSON.parse(JSON.stringify(growing)));
+const growsWhenNeeded=grown.fruitModels[oldId].hidden.length===12&&
+  stable.fruitModels[oldId].hidden.length===6&&preservesPrediction&&
+  predictFruit(grown,oldId).probability===predictFruit(growing,oldId).probability;
+
 const day=fresh(0);
 const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
 const seconds=advance(day,86400000,null,summary);
-console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,learnedSchedule,retainedSchedule,daysToReverse,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
+console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,learnedSchedule,retainedSchedule,daysToReverse,growsWhenNeeded,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
 """
 
 
@@ -143,6 +167,9 @@ def main():
     if not report["learnedSchedule"] or not report["retainedSchedule"]:
         raise SystemExit("A rede não aprendeu a inversão dos horários simulados.")
     print(f"Rede ajustou o padrão nas duas hortas em {report['daysToReverse']} ciclos de teste e preservou os pesos.")
+    if not report["growsWhenNeeded"]:
+        raise SystemExit("Falha no crescimento seletivo ou na preservação da previsão.")
+    print("A rede difícil cresceu até 12 neurônios. O padrão simples ficou em 6.")
     if report["seconds"] != 86400 or not all(report[key] > 0 for key in ("meals", "naps", "seeds")):
         raise SystemExit("A simulação de ausência de 24 horas falhou.")
     print("24 horas simuladas com refeições, cochilos e descobertas.")

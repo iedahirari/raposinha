@@ -1,4 +1,4 @@
-import {learnFruit,predictFruit} from './forecast.mjs?v=previsao-1';
+import {learnFruit,predictFruit} from './forecast.mjs?v=rede-adaptativa-1';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
 import {foodMemory,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';

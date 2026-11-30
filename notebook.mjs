@@ -44,8 +44,10 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     const returning=isReturning();
     const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar','encontro'].includes(event.type));
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
+    const models=Object.entries(state.fruitModels??{});
+    const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
     const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species],discoveries:[state.seeds,discoveries],
-      learning:[learned,state.shore,state.memoryGraph],away:[state.absences,returning]};
+      learning:[learned,state.shore,state.memoryGraph,largestModel],away:[state.absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -71,6 +73,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
       content.append(element('p',`Sementes encontradas · ${state.seeds}`));
       content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
     } else if(page==='learning') {
+      if(largestModel) content.append(element('p',`Rede de previsão · até ${largestModel} neurônios por horta`));
       const visits=new Map();
       for(const place of learned) {
         const use=place.type==='toca'?'dormir':'encontrar frutas';

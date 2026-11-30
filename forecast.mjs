@@ -1,5 +1,28 @@
 const phases=['amanhecer','dia','entardecer','noite'];
 const rate=.35;
+const windowSize=12;
+const maxUnits=12;
+
+function adaptCapacity(model,error) {
+  if(model.hidden.length>=maxUnits) return;
+  const recent=model.errors??=[];
+  recent.push(Math.abs(error));
+  if(recent.length<windowSize*2) return;
+  const mean=values=>values.reduce((total,value)=>total+value,0)/values.length;
+  const previous=mean(recent.slice(0,windowSize));
+  const current=mean(recent.slice(windowSize));
+  if(current>=.42&&previous-current<.035) {
+    const unit=model.hidden.length;
+    const weights=Array.from({length:model.hidden[0].length},
+      (_,feature)=>Math.sin((unit+1)*(feature+1))*.65);
+    model.hidden.push(weights);
+    // Keep the bias last. The new unit initially contributes zero.
+    model.output.splice(unit,0,0);
+    recent.length=0;
+  } else {
+    recent.splice(0,windowSize);
+  }
+}
 const sigmoid=value=>1/(1+Math.exp(-value));
 const dot=(weights,values)=>weights.reduce((sum,weight,index)=>sum+weight*values[index],0);
 
@@ -42,4 +65,5 @@ export function learnFruit(state,place,found) {
   }
   model.output[hidden.length]+=rate*error;
   model.visits++;
+  adaptCapacity(model,error);
 }
