@@ -42,9 +42,9 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     if(!dialog.open) return;
     const state=getState();
     const returning=isReturning();
-    const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar'].includes(event.type));
+    const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar','encontro'].includes(event.type));
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts],discoveries:[state.seeds,discoveries],
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species],discoveries:[state.seeds,discoveries],
       learning:[learned,state.shore,state.memoryGraph],away:[state.absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
@@ -53,6 +53,8 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     renderedPage=page;
     content.replaceChildren(element('h3',titles[page]));
     if(page==='thoughts') {
+      const phase=state.perception?.phase;
+      if(phase&&state.identity) content.append(element('p',`Raposa · ${phase}`));
       content.append(element('blockquote',state.thoughts?.[0]?.message??thoughts[state.action]??thoughts.Explorando));
       if(state.thoughts?.length>1) {
         const earlier=element('details');

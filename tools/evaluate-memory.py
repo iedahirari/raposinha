@@ -8,7 +8,8 @@ import subprocess
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
 import {fresh,tick,advance,upgrade} from './simulation.mjs';
-import {remember,shoreId,shoreMemory} from './memory.mjs?v=grafo-2';
+import {perceive,rememberStep} from './perception.mjs?v=percepcao-1';
+import {remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
 
 const favorite={type:'horta',name:'horta favorita',x:-2,z:0};
 const alternate={type:'horta',name:'horta nova',x:0,z:0};
@@ -58,10 +59,33 @@ interrupted.x=-9;
 tick(interrupted);
 const contactRequired=earnedEncounter&&!interrupted.memoryGraph?.[shoreId];
 
+const samePlaceAtNight=fresh(42);
+Object.assign(samePlaceAtNight,{x:1.48,z:3.6,time:234});
+tick(samePlaceAtNight);
+const lightMatters=shore.perception.phase==='dia'&&samePlaceAtNight.perception.phase==='noite'&&
+  samePlaceAtNight.activity?.kind!=='observe'&&samePlaceAtNight.identity.species==='raposa';
+
+const recalled=upgrade(JSON.parse(JSON.stringify(shore)));
+recalled.time+=432;
+recalled.perception=perceive(recalled,true);
+const samePhaseBonus=shoreMemory(recalled).score;
+recalled.time+=234;
+recalled.perception=perceive(recalled,true);
+const timeMemory=shore.memoryGraph[shoreId][0].phase==='dia'&&samePhaseBonus>0&&shoreMemory(recalled).score===0;
+
+const trail=fresh(42);
+rememberStep(trail);
+trail.x+=2;
+trail.time+=3;
+rememberStep(trail);
+trail.x-=2;
+trail.time+=3;
+const ownTrail=perceive(upgrade(JSON.parse(JSON.stringify(trail))),true).ownTrail;
+
 const day=fresh(0);
 const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
 const seconds=advance(day,86400000,null,summary);
-console.log(JSON.stringify({runs,learnedChoice,contactRequired,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
+console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
 """
 
 
@@ -83,6 +107,9 @@ def main():
     if not report["learnedChoice"] or not report["contactRequired"]:
         raise SystemExit("A lembrança não orientou a escolha ou o contato não foi validado.")
     print("Memória alterou o destino após salvar. Só o contato concluído entrou no grafo.")
+    if not all(report[key] for key in ("lightMatters", "timeMemory", "ownTrail")):
+        raise SystemExit("A percepção da luz, a memória por período ou o rastro próprio falhou.")
+    print("Dia e noite mudam a percepção. Lembrança por período e rastro próprio sobrevivem ao salvamento.")
     if report["seconds"] != 86400 or not all(report[key] > 0 for key in ("meals", "naps", "seeds")):
         raise SystemExit("A simulação de ausência de 24 horas falhou.")
     print("24 horas simuladas com refeições, cochilos e descobertas.")

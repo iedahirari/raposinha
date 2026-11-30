@@ -4,7 +4,7 @@ const retryAfter=40;
 export function remember(state,place,outcome,context={}) {
   state.memoryGraph??={};
   const edges=state.memoryGraph[place]??=[];
-  edges.unshift({outcome,time:state.time,...context});
+  edges.unshift({outcome,time:state.time,phase:state.perception?.phase,...context});
   if(edges.length>8) edges.pop();
 }
 
@@ -37,7 +37,9 @@ export const shoreId='margem do lago';
 
 export function shoreMemory(state) {
   const experiences=state.memoryGraph?.[shoreId]??[];
-  const wildlife=experiences.find(edge=>edge.outcome==='encontro'&&state.time-edge.time<memoryWindow);
+  const phase=state.perception?.phase;
+  const wildlife=experiences.find(edge=>edge.outcome==='encontro'&&edge.phase===phase&&
+    state.time-edge.time<Math.max(memoryWindow,864));
   const lastVisit=experiences.find(edge=>edge.outcome==='água');
   return {evidence:wildlife??lastVisit,score:wildlife?state.curiosity*.12:0};
 }

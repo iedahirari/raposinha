@@ -1,7 +1,8 @@
+import {daylightAt} from './perception.mjs?v=percepcao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
-import {makeNotebook} from './notebook.mjs?v=descobertas-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=grafo-2';
+import {makeNotebook} from './notebook.mjs?v=percepcao-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=percepcao-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -63,7 +64,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=grafo-2',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=percepcao-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -497,8 +498,7 @@ function draw() {
     canvas.height=pixelsHigh;
   }
   ctx.setTransform(scale,0,0,scale,0,0);
-  const hour=(9+state.time/18)%24;
-  const daylight=Math.max(0,Math.sin((hour-6)*Math.PI/12));
+  const {light:daylight}=daylightAt(state.time);
   const sky=ctx.createLinearGradient(0,0,0,height);
   sky.addColorStop(0,daylight>.25?'#76b6c2':'#435473');
   sky.addColorStop(.67,daylight>.25?'#c4dfd4':'#9c9aa3');

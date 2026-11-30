@@ -1,5 +1,6 @@
+import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
-import {foodMemory,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=grafo-2';
+import {foodMemory,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
 
@@ -9,6 +10,7 @@ export const wildlife=[
   {type:'horta',name:'arbusto silvestre',x:-5,z:2},
   home
 ];
+const identity={species:'raposa',capabilities:['farejar','correr','observar','descansar']};
 const clamp=value=>Math.max(0,Math.min(100,value));
 const key=({type,x,z})=>`${type}:${x}:${z}`;
 const access=b=>({x:b.x,z:b.z+(b.type==='horta'?1:0)});
@@ -52,7 +54,7 @@ export function upgrade(saved) {
   const knowledge=new Set([...history.filter(isKnowledge).map(event=>event.message),
     ...absences.flatMap(absence=>absence.learned??[]).filter(foxMessage)]);
   const seen=new Set();
-  return {...state,animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
+  return {...state,identity,traces:state.traces??[],animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
     action:state.action==='Observando os bichinhos'?'Observando a clareira':state.action,
     thoughts:state.thoughts?.filter(foxEvent),
     discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
@@ -153,15 +155,20 @@ function choose(state,player,grid,water) {
     if(state.seedReady[id]<=state.time && distance(state,{x,z})<=4)
       candidates.push({kind:'sniff',id,to:{x,z},score:40+state.curiosity*.3});
   });
-  if(water && state.time>=(state.shore?.next??8)) {
+  if(water && (state.perception.hearsWater||state.shore) && state.time>=(state.shore?.next??8)) {
     const memory=shoreMemory(state);
     candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score,
-      reason:{need:state.curiosity,place:shoreId,evidence:memory.evidence}});
+      reason:{need:state.curiosity,place:shoreId,evidence:memory.evidence,
+        phase:state.perception.phase,hearsWater:state.perception.hearsWater}});
   }
   candidates.sort((a,b)=>b.score-a.score);
+  const exploration=[];
   for(let attempt=0;attempt<4;attempt++) {
-    candidates.push({kind:'explore',to:{x:random(state)*25-12.5,z:random(state)*25-12.5}});
+    const to={x:random(state)*25-12.5,z:random(state)*25-12.5};
+    exploration.push({kind:'explore',to,knownTrail:hasOwnTrail(state,to)});
   }
+  if(state.perception.ownTrail) exploration.sort((a,b)=>Number(a.knownTrail)-Number(b.knownTrail));
+  candidates.push(...exploration);
   for(const c of candidates) {
     const path=route(grid,state,c.to);
     if(path && distance(path.at(-1),c.to)<.8)
@@ -243,8 +250,7 @@ const encounterNotes={
 function contactPose(state,animal,water) {
   if(!water&&animal.kind!=='bird') return null;
   const pose=faunaPose(animal,state.time);
-  const reach=.8+state.curiosity*.009;
-  return pose.y<=.5&&distance(state,pose)<=reach?pose:null;
+  return animalCue(state,pose)?pose:null;
 }
 
 function observeFauna(state,water) {
@@ -256,6 +262,8 @@ function observeFauna(state,water) {
     state.action='Observando a clareira';
     state.activity={kind:'observe',animalIndex:index,until:state.time+1.5};
     state.observeAfter=state.time+45;
+    addThought(state,'Vi algo se mexer perto de mim. Vou parar e olhar melhor.',
+      {phase:state.perception.phase,sense:'visão'});
     return true;
   }
   return false;
@@ -278,15 +286,17 @@ function think(state,task,water) {
       `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
     sleep:()=>evidence?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
       `Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
-    shore:()=>evidence?.outcome==='encontro'?'Lembro de ter observado um bichinho na margem. Vou ver o que encontro hoje.':
+    shore:()=>evidence?.outcome==='encontro'?`Lembro de ter observado um bichinho na margem nesse período (${task.reason.phase}). Vou olhar de novo.`:
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
     greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
-    explore:()=>water && state.shore?'Já conheço a margem. Agora quero explorar outro canto.':
+    explore:()=>state.perception.ownTrail&&!task.knownTrail?'Reconheço meu cheiro aqui. Vou farejar outro canto.':
+      state.perception.phase==='noite'?'Está escuro. Vou farejar o caminho enquanto exploro.':
+      water && state.shore?'Já conheço a margem. Agora quero explorar outro canto.':
       'Quero conhecer melhor a clareira. Vou explorar outro canto.'
   };
-  addThought(state,ideas[task.kind](),task.reason);
+  addThought(state,ideas[task.kind](),task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
@@ -312,6 +322,8 @@ export function tick(state,player=null,summary=null) {
     return;
   }
   state.energy=clamp(state.energy-.23);
+  state.perception=perceive(state,grid.water);
+  rememberStep(state);
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
   if(task?.kind==='observe') {
@@ -321,7 +333,8 @@ export function tick(state,player=null,summary=null) {
       state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
       if(state.time<task.until) return;
       const place=distance(state,{x:2,z:4})<=2?shoreId:`clareira:${Math.round(state.x/3)}:${Math.round(state.z/3)}`;
-      remember(state,place,'encontro',{animal:animal.kind,intention:'observe'});
+      remember(state,place,'encontro',{animal:animal.kind,intention:'observe',sense:'visão'});
+      addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
     }
     state.activity=task=null;
