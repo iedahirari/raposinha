@@ -58,7 +58,12 @@ export function noticeFood(animals,buildings,stores,time) {
 
 export function foodHint(state,id) {
   const news=state.foodTips?.[id];
-  return news&&state.time-news.seen<newsLifetime?news:null;
+  if(!news||state.time-news.seen>=newsLifetime) return null;
+  const results=state.memoryGraph?.[`pistas:${news.from}`]??[];
+  const confirmed=results.filter(edge=>edge.outcome==='confirmada').length;
+  const trust=(confirmed+1)/(results.length+2);
+  const freshness=1-(state.time-news.seen)/newsLifetime;
+  return {...news,weight:24*trust*freshness};
 }
 
 export function talkToFox(state,index) {
@@ -68,7 +73,8 @@ export function talkToFox(state,index) {
   const asking=state.hunger>=35;
   const news=animal.foodNews;
   const fresh=news&&state.time-news.seen<newsLifetime;
-  if(fresh&&!foodHint(state,news.id)) {
+  const checked=fresh&&state.memoryGraph?.[`pistas:${index}`]?.some(edge=>edge.place===news.id&&edge.seen===news.seen);
+  if(fresh&&!checked&&!foodHint(state,news.id)) {
     state.foodTips??={};
     state.foodTips[news.id]={seen:news.seen,from:index};
     state.memory[news.id]??={...news.garden,uses:0};

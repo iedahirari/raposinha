@@ -1,10 +1,12 @@
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=nuvem-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs';
+import {makeConversationPanel} from './conversations.mjs';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=rotina-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,makeNotebook} from './notebook.mjs?v=floresta-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from '../sim/simulation.mjs?v=rotina-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,wildlife} from '../sim/simulation.mjs?v=aprendizado-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -32,11 +34,14 @@ try {
   }
 } catch {}
 let cloud,revision=null,owner=false,busy=false,publishing=false,savePending=false,lastVoiceEvent=null,asking=false;
+const pendingCareActions=[];
+let careSession,careSequence=0;
 let publishProgress;
 const canCare=()=>cloudConfigured&&owner&&revision!==null&&!busy;
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
 const notebook=makeNotebook(()=>state,()=>returning,()=>keys.clear());
+const refreshConversations=makeConversationPanel(document.querySelector('#forest-chat'));
 
 let noticeTimer;
 function announce(message) {
@@ -48,7 +53,7 @@ function announce(message) {
 
 function catchUp() {
   const now=Date.now();
-  if(!canCare() || returning || now-state.savedAt<15000) return;
+  if(!canCare() || returning || publishing || now-state.savedAt<15000) return;
   returning=true;
   keys.clear();
   notebook.refresh();
@@ -73,7 +78,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=rotina-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=aprendizado-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -162,6 +167,13 @@ function save() {
   if(canCare()&&publishProgress) void publishProgress();
 }
 
+function queueCareAction(details) {
+  careSession??=crypto.randomUUID();
+  const action={...details,session:careSession,sequence:++careSequence,at:state.savedAt};
+  applyCareAction(state,action);
+  pendingCareActions.push(action);
+}
+
 function updateNeed(meter,status,value,active,copy,unit) {
   const severity=value<=15?'urgent':value<=58?'low':'good';
   const description=active||copy[severity];
@@ -195,6 +207,7 @@ function updateStatus() {
   }
   listen();
   notebook.refresh();
+  refreshConversations(state);
 }
 
 // The fox voices a thought only on new weather or meeting events, and only for its owner.
@@ -219,7 +232,7 @@ function selectBuild(type) {
 
 function care(playing) {
   if(!canCare()||returning) return;
-  reward(state,playing);
+  queueCareAction({playing});
   announce(playing?'A raposinha deu um pulinho.':'A raposinha comeu uma fruta.');
   updateStatus();
   save();
@@ -232,17 +245,15 @@ canvas.addEventListener('click',event=>{
   if(returning) return;
   const point=groundAt(event);
   if(!point) return;
-  const buildings=[...wildlife,...state.buildings];
   if(canCare()&&buildType) {
     const x=Math.round(point.x),z=Math.round(point.z);
     const spot={x,z};
-    if(!walkable(x,z)||(hasPond(buildings)&&!hasPond([spot]))||distance(state,spot)<1.2||
-      buildings.some(building=>distance(building,spot)<2)) {
+    if(!canPlaceBuilding(state,spot)||distance(state,spot)<1.2) {
       announce('Escolha um espaço livre na clareira.');
       return;
     }
     const den=buildType==='toca';
-    state.buildings.push({x,z,type:buildType,name:den?'toca de madeira':'horta de frutas'});
+    queueCareAction({building:{x,z,type:buildType,name:den?'toca de madeira':'horta de frutas'}});
     selectBuild(buildType);
     announce(den?'Toca instalada.':'Horta instalada.');
     save();
@@ -655,9 +666,9 @@ async function updateSuzanoWeather() {
   showSuzano();
 }
 
-function syncSuzano() {
-  state.suzanoClock=true;
-  if(weather) state.suzanoWeather=weather;
+function syncSuzano(target=state) {
+  target.suzanoClock=true;
+  if(weather) target.suzanoWeather=weather;
 }
 
 showSuzano();
@@ -728,28 +739,6 @@ async function startCloud() {
       owner?'Você pode cuidar da raposinha.':'Modo visitante · progresso compartilhado.';
   }
 
-  async function publish(snapshot,expectedRevision) {
-    if(publishing) return;
-    publishing=true;
-    try {
-      const next=await cloud.publish(snapshot,expectedRevision);
-      if(next===null) {
-        const previous=revision;
-        revision=null;
-        // Keep the old revision if reading fails, so care does not stop.
-        try { await refresh(); } catch(error) { revision=previous; throw error; }
-        status.textContent='Outro aparelho atualizou a raposinha. Carreguei a versão mais recente.';
-      } else {
-        revision=next;
-      }
-    } catch(error) {
-      if(error.code==='23505') { await refresh(); return; }
-      status.textContent='Não consegui publicar agora. Confira a conexão e a conta.';
-    } finally {
-      publishing=false;
-    }
-  }
-
   try {
     cloud=await openCloud();
     owner=await cloud.isOwner();
@@ -779,6 +768,10 @@ async function startCloud() {
   };
   logout.onclick=async ()=>{
     if(publishing) return;
+    if(pendingCareActions.length) {
+      await publishProgress();
+      if(pendingCareActions.length) return;
+    }
     try {
       await cloud.signOut();
       location.reload();
@@ -790,11 +783,14 @@ async function startCloud() {
     if(busy||!owner||revision!==null||!localSave) return;
     busy=true;
     try {
-      await publish(localState,null);
-      if(revision!==null) {
-        revision=null;
-        await refresh();
+      try {
+        await cloud.publish(localState,null);
+      } catch(error) {
+        if(error.code!=='23505') throw error;
       }
+      await refresh();
+    } catch {
+      status.textContent='Não consegui publicar agora. Confira a conexão e a conta.';
     } finally {
       busy=false;
     }
@@ -804,10 +800,40 @@ async function startCloud() {
       savePending=true;
       return;
     }
-    do {
-      savePending=false;
-      await publish(structuredClone(state),revision);
-    } while(savePending&&canCare());
+    publishing=true;
+    try {
+      let rebased=false;
+      do {
+        savePending=false;
+        const actionCount=pendingCareActions.length;
+        const next=await cloud.publish(structuredClone(state),revision);
+        if(next!==null) {
+          revision=next;
+          pendingCareActions.splice(0,actionCount);
+          status.textContent='Você pode cuidar da raposinha.';
+          rebased=false;
+          continue;
+        }
+        if(rebased) {
+          status.textContent='O progresso mudou de novo no servidor. Vou tentar salvar no próximo ciclo.';
+          break;
+        }
+        const latest=await cloud.read();
+        if(!latest) throw new Error('Progresso compartilhado indisponível');
+        const updated=upgrade(latest.state);
+        syncSuzano(updated);
+        const rejectedBuilding=replayCareActions(updated,pendingCareActions,state.savedAt);
+        state=updated;
+        revision=latest.revision;
+        updateStatus();
+        if(rejectedBuilding) announce('Esse espaço foi ocupado no servidor. Escolha outro lugar para construir.');
+        savePending=rebased=true;
+      } while(savePending&&canCare());
+    } catch {
+      status.textContent='Não consegui salvar agora. Vou tentar de novo enquanto esta aba estiver aberta.';
+    } finally {
+      publishing=false;
+    }
   };
 
   setInterval(async ()=>{

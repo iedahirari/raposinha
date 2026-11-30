@@ -162,7 +162,21 @@ function choose(state,player,grid,water) {
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
     candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,tip,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?16:0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+      score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?.weight??0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+  }
+  if(state.perception.rain&&state.hunger<75&&state.energy>15&&state.time>=(state.shelterAfter??0)) {
+    const options=[...Object.values(state.memory).filter(place=>place.type==='toca'),
+      ...trees.map(([x,z],index)=>({type:'copa',name:`sombra da árvore em (${x}, ${z})`,x:x+1,z,index}))];
+    for(const b of options) {
+      const id=key(b);
+      const gap=distance(state,b);
+      const visits=state.memoryGraph?.[id]?.filter(edge=>edge.intention==='shelter')??[];
+      if((b.type==='copa'&&gap>6&&!visits.length)||gap>18) continue;
+      const dry=visits.filter(edge=>edge.outcome==='seco').length;
+      const learned=(dry+1)/(visits.length+2);
+      candidates.push({kind:'shelter',id,b,to:access(b),reason:{place:id,evidence:visits[0]},
+        score:66+learned*35+(visits.length?0:6)-gap*2});
+    }
   }
   const obstacles=[...wildlife,...state.buildings];
   if(day&&state.energy<76&&state.hunger<55&&state.time>=(state.restAfter??0)) {
@@ -244,6 +258,29 @@ function choose(state,player,grid,water) {
 
 function finish(state,task,buildings,summary) {
   const existing=task.id && buildings.find(b=>key(b)===task.id);
+  if(task.kind==='shelter') {
+    state.activity=null;
+    if(!state.perception.rain||(task.b.type==='toca'&&!existing)) return;
+    const {index}=task.b;
+    const canopyScale=index===2?1.48:.88+(index%3)*.16;
+    // shortcut: a copa tem cobertura circular aproximada, até a simulação usar a geometria do cenário.
+    const dry=task.b.type==='toca'||1.06*canopyScale>=distance(state,{x:task.b.x-1,z:task.b.z});
+    const outcome=dry?'seco':'molhado';
+    const evidence=task.reason.evidence;
+    remember(state,task.id,outcome,{intention:'shelter',weather:'chuva'});
+    if(evidence?.outcome!==outcome) {
+      const message=dry?`Fiquei seca neste abrigo durante a chuva: ${task.b.name}.`:
+        `Ainda caíram gotas neste ponto: ${task.b.name}. Vou procurar um abrigo melhor.`;
+      addThought(state,message,{place:task.id,outcome});
+      record(state,message,'aprendizado',summary);
+    }
+    state.shelterAfter=state.time+(dry?60:20);
+    if(dry) {
+      state.activity={kind:'rest',until:state.time+16};
+      state.action='Descansando';
+    }
+    return;
+  }
   if(task.kind==='eat'||task.kind==='sleep') {
     if(!existing) {
       delete state.memory[task.id];
@@ -254,8 +291,20 @@ function finish(state,task,buildings,summary) {
       const prediction=task.reason?.prediction;
       const empty=task.kind==='eat'&&(state.stores[task.id]??0)>state.time;
       if(task.kind==='eat') {
-        if(state.foodTips) delete state.foodTips[task.id];
         const found=!empty;
+        const tip=task.reason?.tip;
+        if(tip) {
+          const age=state.time-tip.seen;
+          remember(state,`pistas:${tip.from}`,found?'confirmada':'desatualizada',
+            {intention:'check-tip',place:task.id,seen:tip.seen,age});
+          const message=found?`A pista do pássaro me levou a frutas em ${existing.name}.`:
+            `Quando cheguei a ${existing.name}, já não havia frutas. A pista pode ter envelhecido no caminho.`;
+          addThought(state,message,{place:task.id,companion:tip.from,found,age});
+          record(state,message,'aprendizado',summary);
+        }
+        if(tip&&state.foodTips?.[task.id]?.seen===tip.seen&&state.foodTips[task.id].from===tip.from) {
+          delete state.foodTips[task.id];
+        }
         learnFruit(state,task.id,found);
         reflectOnVisit(state,task,existing.name,found);
       }
@@ -352,7 +401,7 @@ function observeFauna(state,water,preferred) {
   return false;
 }
 
-function addThought(state,message,reason) {
+export function addThought(state,message,reason) {
   state.thoughts??=[];
   if(state.thoughts.some(thought=>thought.message===message)) return;
   state.thoughts=[{time:state.time,message,reason},...state.thoughts].slice(0,10);
@@ -421,6 +470,8 @@ function think(state,task,water) {
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
     shade:()=> 'Ainda está claro. Vou descansar num canto protegido pelas árvores.',
+    shelter:()=>evidence?.outcome==='seco'?`Já fiquei seca neste abrigo: ${task.b.name}. Vou voltar para lá.`:
+      `Será que as gotas chegam até este ponto? Vou conferir: ${task.b.name}.`,
     patrol:()=> 'A luz baixou. Vou conferir uma trilha por onde já passei.',
     stalk:()=> 'Algo mexeu no capim. Vou escutar e me aproximar devagar.',
     investigate:()=> 'Percebi movimento por perto. Quero chegar devagar e descobrir quem está ali.',
@@ -435,7 +486,7 @@ function think(state,task,water) {
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
-  shade:'Procurando sombra',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
+  shade:'Procurando sombra',shelter:'Investigando um abrigo',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
   greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
@@ -475,6 +526,7 @@ export function tick(state,player=null,summary=null,timestamp) {
     }
   }
   let task=state.activity;
+  if(task?.kind==='shelter'&&!state.perception.rain) state.activity=task=null;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
     state.energy=clamp(state.energy+(state.perception.phase==='dia'?1.7:3));
     return;
@@ -483,9 +535,9 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(state.time%4===0) reflectOnWorld(state,grid.water);
   if(state.perception.rain&&!state.rainExperience) {
     state.rainExperience={time:state.time,phase:state.perception.phase};
-    const thought='O céu está pingando! Será que o chão muda de cheiro quando chove? Quero farejar quando passar.';
+    const thought='O céu está pingando! Será que encontro um canto onde as gotas não chegam?';
     addThought(state,thought,{sense:'chuva',phase:state.perception.phase});
-    record(state,'Percebi a chuva pela primeira vez e fiquei curiosa com os cheiros da clareira.','clima',summary);
+    record(state,'Percebi a chuva pela primeira vez e fiquei curiosa com os abrigos da clareira.','clima',summary);
   }
   rememberStep(state);
   const urgent=state.hunger>=85||state.energy<=15;
@@ -561,7 +613,7 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
   if(!urgent && state.hunger<68 && state.energy>30 &&
     (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
-      !['eat','sleep','stalk'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
+      !['eat','sleep','stalk','shelter'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
