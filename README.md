@@ -86,3 +86,19 @@ Com a nuvem configurada, o GitHub Pages exibe um único progresso. Visitantes po
 4. No navegador onde a raposinha já está salva, abra o jogo publicado e use **Entrar como responsável → Publicar salvamento deste navegador**. Abra o link em uma janela anônima para conferir a visão de visitante.
 
 A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Quando a pessoa responsável volta, o navegador simula a ausência. A configuração vazia mantém o modo local.
+
+### Continuar a simulação com o jogo fechado
+
+A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança as decisões, memórias e o treino da rede neural e reúne as atividades do servidor no diário. A função aguarda o primeiro salvamento público e pula a atualização quando a conta responsável acabou de salvar. Se outra atualização vencer a corrida pela mesma revisão, esse ciclo do servidor é descartado.
+
+1. Com o projeto Supabase configurado, crie o segredo `FOX_CRON_SECRET` em **Edge Functions → Secrets**. Use um valor aleatório forte e compartilhe-o somente com o agendador.
+2. Na raiz do repositório, publique com a CLI do Supabase. A função autentica o agendador pelo próprio segredo.
+
+   ```sh
+   supabase functions deploy advance-fox --project-ref SEU_PROJECT_REF --no-verify-jwt
+   ```
+
+3. Em **Integrations → Cron**, crie uma tarefa de HTTP POST a cada cinco minutos (`*/5 * * * *`). Aponte para `https://SEU_PROJECT_REF.supabase.co/functions/v1/advance-fox` e envie o cabeçalho `Authorization: Bearer SEU_FOX_CRON_SECRET`. A chave de serviço fica no ambiente da função.
+4. Depois de publicar o primeiro salvamento, feche o jogo e confira se a revisão e as atividades avançam ao longo dos próximos ciclos. O agendamento depende de o projeto Supabase estar ativo.
+
+Cada execução simula até dez minutos. Após uma interrupção do agendamento, os ciclos seguintes podem recuperar o atraso gradualmente.

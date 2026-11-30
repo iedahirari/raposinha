@@ -28,6 +28,7 @@ alter table public.fox_progress enable row level security;
 revoke all on public.fox_progress from public, anon, authenticated;
 grant select on public.fox_progress to anon, authenticated;
 grant insert, update on public.fox_progress to authenticated;
+grant select, update on public.fox_progress to service_role;
 
 drop policy if exists "Anyone reads the fox" on public.fox_progress;
 create policy "Anyone reads the fox" on public.fox_progress for select using (true);
