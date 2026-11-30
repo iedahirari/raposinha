@@ -1,9 +1,12 @@
+import {loadFoxRenderer} from './fox-renderer.mjs?v=raposa-3d-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {makeNotebook} from './notebook.mjs?v=memoria-1';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=memoria-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
+let drawFoxModel;
+loadFoxRenderer().then(draw=>{drawFoxModel=draw;}).catch(()=>{});
 const notice=document.querySelector('#notice');
 const satiety=document.querySelector('#satiety');
 const satietyStatus=document.querySelector('#satiety-status');
@@ -521,8 +524,10 @@ function draw() {
   seedMeshes.forEach((faces,index)=>{
     if(state.seedReady[index]<=state.time) scene.push(...faces);
   });
-  fox(scene);
   const view=cameraView();
+  const model=drawFoxModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now()});
+  if(model) shadow(scene,visual.x,visual.z,.53,.44);
+  else fox(scene);
   const {focal,sp,cp}=view;
   const viewKey=[view.x,view.y,view.z,focal,sp,width,height,water];
   function project(faces) {
@@ -572,8 +577,18 @@ function draw() {
     terrainView=viewKey;
   }
   const projected=[...projectedTerrain,...project(scene)];
+  if(model?.image) projected.push({depth:model.depth,image:model.image,layer:2});
   projected.sort((a,b)=>a.layer-b.layer||b.depth-a.depth);
-  for(const {points,color,depth,layer} of projected) {
+  for(const {points,color,depth,layer,image} of projected) {
+    if(image) {
+      // The existing map projects world X to the right while looking down +Z.
+      ctx.save();
+      ctx.translate(width,0);
+      ctx.scale(-1,1);
+      ctx.drawImage(image,0,0,width,height);
+      ctx.restore();
+      continue;
+    }
     ctx.beginPath();
     points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
     ctx.closePath();

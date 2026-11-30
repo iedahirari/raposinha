@@ -1,0 +1,93 @@
+export async function loadFoxRenderer() {
+  const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
+  const {scene:model}=await new GLTFLoader().loadAsync(
+    new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href
+  );
+  const root=model.getObjectByName('FoxRoot');
+  const head=model.getObjectByName('HeadPivot');
+  const tail=model.getObjectByName('TailPivot');
+  const legs=['FrontLeft','FrontRight','BackLeft','BackRight'].map(name=>model.getObjectByName(name));
+  if(!root||!head||!tail||legs.some(leg=>!leg)) throw Error('Modelo sem articulações.');
+  const eyes=[],glints=[];
+  model.traverse(node=>{
+    if(node.name.startsWith('Olho')) eyes.push([node,node.scale.y]);
+    if(node.name.startsWith('Reflexo')) glints.push(node);
+  });
+  const neck=head.position.y;
+  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power'});
+  renderer.setClearColor(0,0);
+  const scene=new T.Scene();
+  const sun=new T.DirectionalLight('#fff0d9',2.2);
+  sun.position.set(-5,8,-5);
+  scene.add(model,sun,new T.HemisphereLight('#eef8ff','#87956d',1.7));
+  model.scale.setScalar(.71);
+  const perspective=new T.PerspectiveCamera(.1,1,.12,100);
+  const overhead=new T.OrthographicCamera(-1,1,1,-1,.12,100);
+  const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+  let previous=null,phase=0;
+
+  return function drawFox({view,width,height,sy,cy,visual,state,pond,time}) {
+    if(renderer.getContext().isContextLost()) return null;
+    const dx=visual.x-view.x,dz=visual.z-view.z;
+    const forward=dx*sy+dz*cy;
+    const depth=forward*view.cp+(.54-view.y)*view.sp;
+    const horizontal=dx*cy-dz*sy;
+    const vertical=(.54-view.y)*view.cp-forward*view.sp;
+    const factor=view.perspective?view.focal/Math.max(.1,depth):view.focal;
+    if((view.perspective&&depth < -1.5) ||
+      Math.abs(horizontal*factor)>width/2+factor*1.6 ||
+      Math.abs(vertical*factor)>height/2+factor*1.6) return {depth};
+
+    const delta=previous?Math.min(.08,Math.max(0,(time-previous.time)/1000)):0;
+    const traveled=previous?Math.hypot(visual.x-previous.x,visual.z-previous.z):0;
+    const moving=traveled>.006 && traveled<.9 && delta>0;
+    previous={x:visual.x,z:visual.z,time};
+    phase+=moving?traveled*18:0;
+    const blend=delta?1-Math.exp(-delta*14):1;
+    const smooth=(value,target)=>T.MathUtils.lerp(value,target,blend);
+    const sleeping=state.action==='Dormindo';
+    const resting=state.action==='Descansando';
+    const lying=sleeping||resting;
+    const watching=state.action==='Observando o lago';
+    const sniffing=state.action==='Farejando';
+    const alert=state.action==='Procurando abrigo'&&state.energy<=15&&!moving;
+    const swing=moving&&!lying?.50:0;
+    model.position.set(visual.x,0,visual.z);
+    model.rotation.y=visual.angle;
+    root.position.y=smooth(root.position.y,lying?-.33:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);
+    root.scale.z=smooth(root.scale.z,alert?1.09:1);
+    head.position.y=smooth(head.position.y,neck-(lying?.16:sniffing?.22:0)+(alert?.09:0));
+    head.rotation.x=smooth(head.rotation.x,sniffing?.62:sleeping?.28:watching?.16:alert?-.17:0);
+    const lakeHeading=Math.atan2(pond.x-visual.x,pond.z-visual.z)-visual.angle;
+    const look=T.MathUtils.clamp(Math.atan2(Math.sin(lakeHeading),Math.cos(lakeHeading)),-.85,.85);
+    head.rotation.y=smooth(head.rotation.y,watching?look:sleeping?.36:0);
+    head.rotation.z=smooth(head.rotation.z,watching?-.24:0);
+    tail.rotation.y=smooth(tail.rotation.y,sleeping?.46:reducedMotion.matches?0:Math.sin(time/550)*.10);
+    legs.forEach((leg,index)=>{
+      const stride=lying?(index<2?-.88:.98):swing*Math.sin(phase+(index===0||index===3?0:Math.PI));
+      leg.rotation.x=smooth(leg.rotation.x,stride);
+    });
+    for(const [eye,size] of eyes) eye.scale.y=smooth(eye.scale.y,sleeping?size*.12:size);
+    for(const glint of glints) glint.visible=!sleeping;
+
+    const maxScale=Math.min(1,960/width,640/height);
+    const px=Math.max(1,Math.round(width*maxScale)),py=Math.max(1,Math.round(height*maxScale));
+    if(renderer.domElement.width!==px||renderer.domElement.height!==py) renderer.setSize(px,py,false);
+    const camera=view.perspective?perspective:overhead;
+    const setback=view.perspective?0:35;
+    camera.position.set(view.x-sy*view.cp*setback,view.y-view.sp*setback,view.z-cy*view.cp*setback);
+    camera.lookAt(view.x+sy*view.cp,view.y+view.sp,view.z+cy*view.cp);
+    if(view.perspective) {
+      perspective.aspect=width/height;
+      perspective.fov=T.MathUtils.radToDeg(2*Math.atan(height/(2*view.focal)));
+    } else {
+      overhead.left=-width/(2*view.focal);
+      overhead.right=-overhead.left;
+      overhead.top=height/(2*view.focal);
+      overhead.bottom=-overhead.top;
+    }
+    camera.updateProjectionMatrix();
+    renderer.render(scene,camera);
+    return {depth,image:renderer.domElement};
+  };
+}
