@@ -7,6 +7,7 @@ const dayLength=24*60*minute;
 export function runUnattended(saved,now) {
   if(!saved||!Number.isFinite(saved.savedAt)||now-saved.savedAt<minute) return null;
   const state=upgrade(structuredClone(saved));
+  state.suzanoClock=true;
   const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
   const seconds=advance(state,Math.min(now,state.savedAt+maxBatch),null,summary);
   const [latest,...older]=state.absences;

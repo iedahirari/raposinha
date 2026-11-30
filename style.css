@@ -198,3 +198,29 @@ kbd {
 .notebook-dock { position: absolute; top: 1.25rem; right: 1.25rem; display: flex; gap: .4rem; }
 #notice { top: 4.5rem; }
 .world-actions { margin-top: 0; }
+
+#suzano-weather {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+  max-width: calc(100% - 11rem);
+  margin: 0;
+  padding: .4rem .65rem;
+  border-radius: .5rem;
+  background: #19271fde;
+  color: #fff6e7;
+  font-size: .85rem;
+  pointer-events: none;
+}
+
+#suzano-rain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(105deg,transparent 0 25px,#d3edff28 26px,transparent 27px 44px);
+  mask-image: repeating-linear-gradient(0deg,transparent 0 34px,#000 36px 53px,transparent 55px 80px);
+  animation: suzano-rain .52s linear infinite;
+}
+
+@keyframes suzano-rain { to { mask-position: 0 80px; } }
+@media (prefers-reduced-motion: reduce) { #suzano-rain { animation: none; } }

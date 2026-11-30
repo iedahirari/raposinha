@@ -102,3 +102,7 @@ A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança 
 4. Depois de publicar o primeiro salvamento, feche o jogo e confira se a revisão e as atividades avançam ao longo dos próximos ciclos. O agendamento depende de o projeto Supabase estar ativo.
 
 Cada execução simula até dez minutos. Após uma interrupção do agendamento, os ciclos seguintes podem recuperar o atraso gradualmente.
+
+## Horário e clima da clareira
+
+O horário exibido usa o fuso de Suzano, São Paulo (`America/Sao_Paulo`). A claridade segue uma estimativa da posição do sol na cidade. Temperatura, condições atuais, nuvens e precipitação vêm do modelo meteorológico do [Open-Meteo](https://open-meteo.com/).

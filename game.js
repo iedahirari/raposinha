@@ -1,9 +1,9 @@
 import {cloudConfigured,openCloud} from './cloud.mjs?v=nuvem-1';
-import {daylightAt} from './perception.mjs?v=percepcao-1';
+import {fetchSuzanoWeather,suzanoLight,suzanoTime} from './suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {groupActivities,makeNotebook} from './notebook.mjs?v=historico-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=perguntas-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=suzano-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -72,7 +72,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=perguntas-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=suzano-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -502,7 +502,8 @@ function draw() {
     canvas.height=pixelsHigh;
   }
   ctx.setTransform(scale,0,0,scale,0,0);
-  const {light:daylight}=daylightAt(state.time);
+  const {light}=suzanoLight(Date.now());
+  const daylight=light*(1-(weather?.cloud??0)*.32);
   const sky=ctx.createLinearGradient(0,0,0,height);
   sky.addColorStop(0,daylight>.25?'#76b6c2':'#435473');
   sky.addColorStop(.67,daylight>.25?'#c4dfd4':'#9c9aa3');
@@ -623,6 +624,32 @@ function moveCamera(dt) {
   camera.z=Math.max(-mapRadius,Math.min(mapRadius,camera.z+(-horizontal*sy+forward*cy)*speed));
 }
 
+const conditions=document.querySelector('#suzano-weather');
+const rainLayer=document.querySelector('#suzano-rain');
+let weather=null;
+
+function showSuzano() {
+  if(weather&&Date.now()-weather.observedAt>3600000) weather=null;
+  const detail=weather?` · ${Math.round(weather.temperature)} °C · ${weather.label}`:'';
+  conditions.textContent=`Suzano, SP · ${suzanoTime(Date.now())}${detail}`;
+  rainLayer.hidden=!weather?.rain;
+}
+
+async function updateSuzanoWeather() {
+  try {weather=await fetchSuzanoWeather();} catch {}
+  showSuzano();
+}
+
+function syncSuzano() {
+  state.suzanoClock=true;
+  if(weather) state.suzanoWeather=weather;
+}
+
+showSuzano();
+void updateSuzanoWeather();
+setInterval(showSuzano,30000);
+setInterval(updateSuzanoWeather,15*60*1000);
+
 let previous=performance.now();
 let lastSave=Date.now();
 function frame(time) {
@@ -630,6 +657,7 @@ function frame(time) {
   previous=time;
   if(!returning && !document.hidden) moveCamera(dt);
   const now=Date.now();
+  if(!document.hidden&&canCare()) syncSuzano();
   if(!document.hidden) catchUp();
   if(canCare() && !returning && !document.hidden && advance(state,now)) updateStatus();
   const blend=1-Math.exp(-dt*9);
@@ -673,6 +701,7 @@ async function startCloud() {
     const snapshot=await cloud.read();
     if(snapshot&&snapshot.revision!==revision) {
       state=upgrade(snapshot.state);
+      syncSuzano();
       revision=snapshot.revision;
       updateStatus();
     }

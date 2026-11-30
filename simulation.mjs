@@ -1,5 +1,5 @@
 import {learnFruit,predictFruit} from './forecast.mjs?v=rede-adaptativa-1';
-import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=percepcao-1';
+import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=suzano-1';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=padroes-1';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
@@ -353,7 +353,7 @@ function think(state,task,water) {
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
   greet:'Indo te cumprimentar',sniff:'Farejando',shore:'Indo à margem do lago'};
-export function tick(state,player=null,summary=null) {
+export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
   state.hunger=clamp(state.hunger+.32);
   const buildings=[...wildlife,...state.buildings];
@@ -374,7 +374,7 @@ export function tick(state,player=null,summary=null) {
     return;
   }
   state.energy=clamp(state.energy-.23);
-  state.perception=perceive(state,grid.water);
+  state.perception=perceive(state,grid.water,timestamp);
   rememberStep(state);
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
@@ -453,7 +453,7 @@ export function advance(state,now,player=null,summary=null) {
   const interval=stepSeconds*1000;
   const elapsed=Math.floor((now-state.savedAt)/interval);
   const steps=Math.max(0,Math.min(172800,elapsed));
-  for(let index=0;index<steps;index++) tick(state,player,summary);
+  for(let index=0;index<steps;index++) tick(state,player,summary,state.suzanoClock?Math.max(state.savedAt,now-steps*interval)+(index+1)*interval:undefined);
   if(elapsed>172800||now<state.savedAt) state.savedAt=now;
   else state.savedAt+=steps*interval;
   return steps*stepSeconds;

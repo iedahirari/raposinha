@@ -1,3 +1,4 @@
+import {suzanoLight} from './suzano.mjs?v=suzano-1';
 import {distance,pond} from './navigation.mjs?v=clareira-2';
 
 export function daylightAt(time) {
@@ -15,11 +16,13 @@ export function hasOwnTrail(state,position) {
     state.time-trace.time<=150));
 }
 
-export function perceive(state,water) {
-  const {light,phase}=daylightAt(state.time);
+export function perceive(state,water,timestamp) {
+  const {light,phase}=Number.isFinite(timestamp)?suzanoLight(timestamp):daylightAt(state.time);
   const cell=traceCell(state);
   const ownTrail=cell!==state.traceCell&&hasOwnTrail(state,state);
-  return {phase,light,ownTrail,hearsWater:water&&distance(state,pond)<=5.5};
+  const weather=state.suzanoWeather;
+  const cloud=weather&&Number.isFinite(timestamp)&&Math.abs(timestamp-weather.observedAt)<=3600000?weather.cloud:0;
+  return {phase,light:light*(1-cloud*.32),ownTrail,hearsWater:water&&distance(state,pond)<=5.5};
 }
 
 export function rememberStep(state) {
