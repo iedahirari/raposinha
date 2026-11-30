@@ -26,6 +26,7 @@ export function upgrade(saved) {
 
 export function record(state,message,type='interação',summary=null) {
   const event={time:state.time,type,message};
+  if(type==='aprendizado' && summary?.learned) summary.learned.push(message);
   if(summary?.entries) {
     summary.entries.unshift(event);
     if(summary.entries.length>12) summary.entries.pop();

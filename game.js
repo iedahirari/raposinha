@@ -1,5 +1,5 @@
-import {makeNotebook} from './notebook.mjs';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs';
+import {makeNotebook} from './notebook.mjs?v=painel-raposa-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=painel-raposa-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -54,12 +54,12 @@ function catchUp() {
     save();
   }
   function fallback() {
-    const summary={meals:0,naps:0,seeds:0,entries:[]};
+    const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
     const seconds=advance(state,now,null,summary);
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=painel-raposa-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -67,7 +67,7 @@ function catchUp() {
     fallback();
   }
 }
-const camera={x:state.x,z:state.z,zoom:1,mode:'overhead'};
+const camera={x:state.x,z:state.z,zoom:1,mode:'third'};
 const yaw=.61;
 const sy=Math.sin(yaw),cy=Math.cos(yaw);
 const views={
@@ -117,13 +117,23 @@ function groundAt(event) {
 function toggleCamera() {
   camera.mode=camera.mode==='third'?'overhead':'third';
   camera.zoom=1;
-  cameraButton.setAttribute('aria-pressed',String(camera.mode==='third'));
+  cameraButton.setAttribute('aria-pressed',String(camera.mode==='overhead'));
+  cameraButton.textContent=camera.mode==='third'?'Vista de cima':'Vista baixa';
   announce(camera.mode==='overhead'?'Vista de cima.':'Vista baixa da clareira.');
 }
 cameraButton.onclick=toggleCamera;
 document.querySelector('#focus-fox').onclick=()=>{
   camera.x=state.x;
   camera.z=state.z;
+};
+const foxButton=document.querySelector('#fox-menu');
+const foxPanel=document.querySelector('#fox-panel');
+const activities=document.querySelector('#fox-activities');
+let activitySignature='';
+foxButton.onclick=()=>{
+  foxPanel.hidden=!foxPanel.hidden;
+  foxButton.setAttribute('aria-expanded',String(!foxPanel.hidden));
+  foxButton.setAttribute('aria-label',foxPanel.hidden?'Abrir painel da raposinha':'Fechar painel da raposinha');
 };
 const filters=[...document.querySelectorAll('[data-filter]')];
 for(const button of filters) button.onclick=()=>{
@@ -163,6 +173,16 @@ function updateStatus() {
   document.querySelector('#profile-affinity').textContent=`${Math.round(state.affinity)}%`;
   document.querySelector('#profile-seeds').textContent=state.seeds;
   document.querySelector('#profile-places').textContent=Object.values(state.memory).filter(place=>place.uses>0).length;
+  const recent=state.journal.slice(0,5);
+  const signature=JSON.stringify(recent);
+  if(signature!==activitySignature) {
+    activitySignature=signature;
+    activities.replaceChildren(...recent.map(message=>{
+      const row=document.createElement('li');
+      row.textContent=message;
+      return row;
+    }));
+  }
   notebook.refresh();
 }
 
@@ -233,6 +253,7 @@ document.addEventListener('keydown',event=>{
       keyboardHelp.open=false;
       keyboardHelp.querySelector('summary').focus();
     } else if(buildType) selectBuild(buildType);
+    else if(!foxPanel.hidden) foxButton.click();
   }
 });
 

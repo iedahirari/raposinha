@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./style.css?v=623654b">
+<link rel="stylesheet" href="./style.css?v=painel-raposa-1">
 </head>
 <body>
 <main id="game">
   <canvas id="world" aria-label="Clareira da raposinha"></canvas>
-  <section class="field-notes" aria-label="Acompanhar a raposinha">
+  <button id="fox-menu" class="dock-icon" type="button" aria-label="Abrir painel da raposinha" aria-controls="fox-panel" aria-expanded="false"><span aria-hidden="true">🦊</span></button>
+  <section id="fox-panel" class="field-notes" aria-label="Acompanhar a raposinha" hidden>
     <h1>Raposa de Pedra</h1>
     <p id="action"></p>
     <nav class="panel-filters" aria-label="Filtros da raposinha">
       <button type="button" data-filter="panel-needs" aria-controls="panel-needs" aria-pressed="true">Cuidados</button>
       <button type="button" data-filter="panel-profile" aria-controls="panel-profile" aria-pressed="false">Perfil</button>
-      <button id="open-notebook" type="button" aria-haspopup="dialog">Caderninho</button>
+      <button type="button" data-filter="panel-activities" aria-controls="panel-activities" aria-pressed="false">Atividades</button>
     </nav>
     <section id="panel-needs" class="care-panel" aria-labelledby="care-title">
       <h2 id="care-title">Necessidades</h2>
@@ -29,8 +30,8 @@
         <meter id="energy" min="0" max="100" low="16" high="59" optimum="100"></meter>
       </div>
       <div class="panel-actions">
-        <button id="feed" type="button"><kbd>E</kbd> Alimentar</button>
-        <button id="play" type="button"><kbd>F</kbd> Brincar</button>
+        <button id="feed" type="button">Alimentar</button>
+        <button id="play" type="button">Brincar</button>
       </div>
     </section>
     <section id="panel-profile" class="care-panel" aria-labelledby="profile-title" hidden>
@@ -42,7 +43,17 @@
         <div><dt>Lugares aprendidos</dt><dd id="profile-places"></dd></div>
       </dl>
     </section>
+    <section id="panel-activities" class="care-panel" aria-labelledby="activities-title" hidden>
+      <h2 id="activities-title">Atividades recentes</h2>
+      <ul id="fox-activities"></ul>
+      <button type="button" data-notebook="learning" aria-haspopup="dialog">Ver aprendizados</button>
+    </section>
   </section>
+  <nav class="notebook-dock" aria-label="Caderninho da raposinha">
+    <button class="dock-icon" type="button" data-notebook="learning" aria-label="Abrir caderninho" title="Caderninho" aria-haspopup="dialog"><span aria-hidden="true">📒</span></button>
+    <button class="dock-icon" type="button" data-notebook="thoughts" aria-label="Ver pensamentos" title="Pensamentos" aria-haspopup="dialog"><span aria-hidden="true">💭</span></button>
+    <button class="dock-icon" type="button" data-notebook="away" aria-label="Ver atividades e descobertas da ausência" title="Enquanto você estava fora" aria-haspopup="dialog"><span aria-hidden="true">🔦</span></button>
+  </nav>
   <dialog id="notebook" aria-labelledby="notebook-title">
     <header class="notebook-heading">
       <h2 id="notebook-title">Caderninho da raposinha</h2>
@@ -58,10 +69,10 @@
   </dialog>
   <p id="notice" role="status" hidden></p>
   <footer>
-    <button id="camera-mode" aria-pressed="false" type="button"><kbd>C</kbd> Vista baixa</button>
+    <button id="camera-mode" aria-pressed="false" type="button">Vista de cima</button>
     <button id="focus-fox" type="button">Localizar raposinha</button>
-    <button data-build="toca" aria-pressed="false" type="button"><kbd>1</kbd> Toca</button>
-    <button data-build="horta" aria-pressed="false" type="button"><kbd>2</kbd> Horta</button>
+    <button data-build="toca" aria-pressed="false" type="button">Toca</button>
+    <button data-build="horta" aria-pressed="false" type="button">Horta</button>
   </footer>
   <details id="keyboard-help">
     <summary aria-label="Comandos do teclado"><span aria-hidden="true">⌨</span></summary>
@@ -78,6 +89,6 @@
     </section>
   </details>
 </main>
-<script type="module" src="./game.js?v=623654b"></script>
+<script type="module" src="./game.js?v=painel-raposa-1"></script>
 </body>
 </html>

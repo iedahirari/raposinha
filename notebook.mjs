@@ -76,6 +76,9 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
         session.open=openDetails[index]??(index===0);
         session.append(element('summary',`${date.format(absence.at)} · ${elapsed(absence.seconds)} simulados`));
         session.append(element('p',`Refeições: ${absence.meals} · Cochilos: ${absence.naps} · Sementes: ${absence.seeds}`));
+        if(absence.learned?.length) {
+          session.append(element('h4','O que aprendi'),list(absence.learned));
+        }
         if(absence.entries.length) session.append(list(absence.entries.map(event=>event.message)));
         else session.append(element('p','Passeei pela clareira nesse período.'));
         content.append(session);
@@ -83,16 +86,17 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     }
   }
 
-  document.querySelector('#open-notebook').onclick=()=>{
+  function select(next) {
+    page=next;
+    for(const option of buttons) option.setAttribute('aria-pressed',String(option.dataset.page===page));
+    refresh();
+  }
+  for(const trigger of document.querySelectorAll('[data-notebook]')) trigger.onclick=()=>{
     stopPlayer();
     dialog.showModal();
     signature='';
-    refresh();
+    select(trigger.dataset.notebook);
   };
-  for(const button of buttons) button.onclick=()=>{
-    page=button.dataset.page;
-    for(const option of buttons) option.setAttribute('aria-pressed',String(option===button));
-    refresh();
-  };
+  for(const button of buttons) button.onclick=()=>select(button.dataset.page);
   return {refresh,isOpen:()=>dialog.open};
 }
