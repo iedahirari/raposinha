@@ -225,6 +225,51 @@ kbd {
 .keyboard-card dd { margin: 0; text-align: right; }
 .keyboard-card p { color: var(--muted); font-size: .86rem; margin-bottom: 0; }
 
+#forest-chat {
+  position: absolute;
+  right: var(--right);
+  bottom: calc(var(--bottom) + 3.3rem);
+  width: min(20rem, calc(100cqw - var(--left) - var(--right)));
+  padding: 0;
+  border: 1px solid #75816d;
+  border-radius: .8rem;
+  background: var(--ink);
+  color: #fbefd9;
+}
+#forest-chat:not([open]) { width: max-content; }
+#forest-chat > summary { padding: .65rem .85rem; font-weight: 700; }
+#forest-chat > p { margin: 0; padding: 0 .85rem .75rem; font-size: .85rem; color: var(--muted); }
+#forest-chat ol {
+  margin: 0;
+  padding: .6rem .75rem .75rem;
+  list-style: none;
+  max-height: min(34cqh, 18rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-top: 1px solid #75816d;
+}
+#forest-chat li { display: grid; gap: .35rem; }
+#forest-chat li + li { margin-top: .65rem; }
+.chat-line {
+  justify-self: start;
+  max-width: 92%;
+  padding: .45rem .65rem;
+  border-radius: .65rem .65rem .65rem .15rem;
+  background: #35473a;
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.chat-line strong { display: block; margin-bottom: .1rem; color: #efcb91; font-size: .76rem; }
+.chat-line.fox-line {
+  justify-self: end;
+  border-radius: .65rem .65rem .15rem .65rem;
+  background: #4a3e34;
+}
+@container (max-width: 760px) or (max-height: 520px) {
+  #game:has(#fox-panel:not([hidden])) #forest-chat,
+  #game:has(#keyboard-help[open]) #forest-chat { visibility: hidden; }
+}
+
 .dock-icon {
   display: grid;
   place-items: center;
@@ -285,5 +330,6 @@ kbd {
 }
 /* Toque: botões com área confortável para o dedo. */
 @media (pointer: coarse) {
+  #forest-chat { bottom: var(--bottom); }
   .panel-filters button, .panel-actions button, #notebook nav button { min-height: 2.5rem; padding: .45rem .75rem; }
 }

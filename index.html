@@ -17,7 +17,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script>tailwind.config={corePlugins:{preflight:false}};</script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=mobile-1">
+<link rel="stylesheet" href="./src/ui/style.css?v=mobile-2">
 </head>
 <body>
 <main id="game" class="select-none [-webkit-touch-callout:none]">
@@ -104,6 +104,11 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
     <section id="notebook-page" class="notebook-page"></section>
   </dialog>
   <p id="notice" role="status" hidden></p>
+  <details id="forest-chat" open>
+    <summary>Conversas da clareira</summary>
+    <p>A próxima conversa da raposinha aparece aqui.</p>
+    <ol aria-label="Conversas recentes da raposinha" tabindex="0" hidden></ol>
+  </details>
   <details id="keyboard-help" class="[@media(pointer:coarse)]:hidden">
     <summary aria-label="Comandos do teclado"><span aria-hidden="true">⌨</span></summary>
     <section class="keyboard-card" aria-labelledby="keyboard-title">
@@ -122,6 +127,6 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=mobile-1"></script>
+<script type="module" src="./src/ui/game.js?v=mobile-2"></script>
 </body>
 </html>

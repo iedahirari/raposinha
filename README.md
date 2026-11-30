@@ -47,6 +47,10 @@ Abra [localhost:8000](http://localhost:8000) e use as setas ou clique no chão p
 
 ## Avaliar a memória da raposinha
 
+Durante a chuva, a raposinha pode investigar uma toca ou a copa de uma árvore próxima. Quando chega, registra se ficou seca. Os resultados recentes influenciam as próximas escolhas. Quando segue uma pista de um pássaro, registra se ainda havia frutas no destino. A idade da pista e os resultados das visitas anteriores influenciam quanto peso ela dá ao próximo aviso daquele pássaro.
+
+No servidor, o `advance-fox` pode usar a API da OpenAI para escrever uma pergunta de acompanhamento a partir de uma conversa que aconteceu na simulação. O segredo `OPENAI_API_KEY` fica em Edge Functions → Secrets. O intervalo entre tentativas é de 30 minutos, ou cinco minutos após um timeout. Se a API estiver indisponível, a simulação continua e conserva o diálogo original. [OpenAI — Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
+
 Com Python 3 e Node.js, rode `python3 tools/evaluate-memory.py` na raiz do projeto. O script usa a mesma simulação do navegador para verificar a escolha entre duas hortas, a memória após recarregar a percepção em diferentes horários, os rastros próprios e a simulação de 24 horas de ausência.
 
 ## Fontes de pesquisa

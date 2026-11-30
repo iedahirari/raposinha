@@ -7,7 +7,12 @@ import subprocess
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
+import assert from 'node:assert/strict';
+import {applyCareAction,replayCareActions} from './src/ui/care-progress.mjs';
+import {conversationLines,recentConversations} from './src/ui/conversations.mjs';
 import {learnFruit,predictFruit} from './src/sim/forecast.mjs';
+import {foodHint} from './src/sim/social.mjs';
+import {reflectOnEncounter} from './supabase/functions/advance-fox/reflection.mjs';
 import {fresh,tick,advance,upgrade} from './src/sim/simulation.mjs';
 import {perceive,rememberStep} from './src/sim/perception.mjs?v=percepcao-1';
 import {remember,shoreId,shoreMemory} from './src/sim/memory.mjs?v=percepcao-1';
@@ -156,6 +161,101 @@ const adapted=patternFox.thoughts[0]?.message.includes('Vou dar preferência a e
   patternFox.thoughts[0].reason.phase==='noite';
 const reflectsOnPattern=detected&&questioned&&adapted;
 
+const rainyAt=Date.parse('2026-11-30T15:00Z');
+const rainy=fresh(rainyAt);
+Object.assign(rainy,{x:6,z:-9,time:10,hunger:20,energy:97,
+  suzanoWeather:{observedAt:rainyAt,rain:true,cloud:1}});
+tick(rainy,null,null,rainyAt);
+const canopy='copa:6:-9', den='toca:5:-4';
+assert.equal(rainy.memoryGraph[canopy][0].outcome,'molhado');
+for(let i=0;i<4;i++) remember(rainy,canopy,'molhado',{intention:'shelter'});
+for(let i=0;i<2;i++) remember(rainy,den,'seco',{intention:'shelter'});
+const rainRestored=upgrade(JSON.parse(JSON.stringify(rainy)));
+rainRestored.time=100;
+tick(rainRestored,null,null,rainyAt);
+assert.equal(rainRestored.activity.id,den);
+for(let i=0;i<30&&rainRestored.activity.kind==='shelter';i++) tick(rainRestored,null,null,rainyAt);
+assert.equal(rainRestored.activity.kind,'rest');
+assert.equal(rainRestored.memoryGraph[den][0].time,rainRestored.time);
+
+for(const found of [true,false]) {
+  const listener=structuredClone(baseline);
+  Object.assign(listener,{x:-2,z:1,hunger:90});
+  listener.foodTips={[oldId]:{seen:90,from:1}};
+  listener.stores[oldId]=found?0:listener.time+5;
+  const initialWeight=foodHint(listener,oldId).weight;
+  tick(listener);
+  assert.equal(listener.memoryGraph['pistas:1'][0].outcome,found?'confirmada':'desatualizada');
+  const restored=upgrade(JSON.parse(JSON.stringify(listener)));
+  assert.equal(foodHint(restored,oldId),null);
+  restored.foodTips[oldId]={seen:restored.time-10,from:1};
+  assert.equal(foodHint(restored,oldId).weight>initialWeight,found);
+  restored.time+=90;
+  assert.equal(foodHint(restored,oldId),null);
+}
+
+const dialogue=fresh(rainyAt);
+const conversation={type:'conversa',time:45,message:'O pássaro me avisou que viu frutas no arbusto.'};
+const greeting={type:'conversa',time:42,message:'Cumprimentei o sapinho. Ele respondeu: “Oi! Gosto de ficar perto da água.”'};
+assert.deepEqual(conversationLines(greeting.message),[
+  {speaker:'Raposinha',text:'Cumprimentei o sapinho.'},
+  {speaker:'Sapinho',text:'Oi! Gosto de ficar perto da água.'}
+]);
+assert.deepEqual(recentConversations({events:[conversation,{type:'reflexão',time:46},greeting],
+  absences:[{entries:[greeting]}]}),[greeting,conversation]);
+dialogue.events.unshift(conversation);
+const realFetch=globalThis.fetch;
+let calls=0;
+globalThis.fetch=async (url,request)=>{
+  calls++;
+  assert.equal(url,'https://api.openai.com/v1/responses');
+  assert.equal(JSON.parse(request.body).store,false);
+  const question='Quando você viu as frutas no arbusto?';
+  return Response.json({status:'completed',output:[{type:'message',content:[
+    {type:'output_text',text:JSON.stringify({question})}
+  ]}]});
+};
+await reflectOnEncounter(dialogue,45,rainyAt,'test-key');
+assert.equal(calls,0);
+await reflectOnEncounter(dialogue,44,rainyAt,'test-key');
+assert.equal(calls,1);
+assert.equal(dialogue.events[0].type,'reflexão');
+assert.deepEqual(dialogue.events[1],conversation);
+assert.equal(dialogue.thoughts[0].reason.conversationTime,45);
+await reflectOnEncounter(dialogue,44,rainyAt+5*60_000,'test-key');
+assert.equal(calls,1);
+globalThis.fetch=async ()=>Response.json({status:'incomplete'});
+await reflectOnEncounter(dialogue,44,rainyAt+31*60_000,'test-key');
+assert.equal(dialogue.events.filter(event=>event.type==='reflexão').length,1);
+globalThis.fetch=async ()=>{throw new DOMException('test timeout','TimeoutError');};
+await reflectOnEncounter(dialogue,44,rainyAt+62*60_000,'test-key');
+assert.equal(dialogue.nextReflectionAt,rainyAt+67*60_000);
+globalThis.fetch=realFetch;
+
+const base=fresh(rainyAt);
+const browser=structuredClone(base);
+const feedAction={session:'browser',sequence:1,at:rainyAt,playing:false};
+const buildingAction={session:'browser',sequence:2,at:rainyAt+1000,
+  building:{type:'horta',name:'horta de frutas',x:-2,z:4}};
+applyCareAction(browser,feedAction);
+const cron=structuredClone(base);
+advance(cron,rainyAt+2000);
+cron.thoughts=[{time:cron.time,message:'Reflexão salva pelo Cron.'}];
+assert.equal(replayCareActions(cron,[feedAction,buildingAction],rainyAt+1000),false);
+assert.equal(cron.savedAt,rainyAt+2000);
+assert.deepEqual(cron.buildings,[buildingAction.building]);
+assert.equal(cron.thoughts[0].message,'Reflexão salva pelo Cron.');
+assert.equal(cron.affinity,24);
+const responseLost=JSON.parse(JSON.stringify(cron));
+assert.equal(replayCareActions(responseLost,[feedAction,buildingAction],rainyAt+2500),false);
+assert.equal(responseLost.savedAt,rainyAt+2500);
+assert.equal(responseLost.affinity,24);
+assert.equal(responseLost.buildings.length,1);
+assert.equal(responseLost.journal.filter(message=>message==='Ganhei uma fruta de você.').length,1);
+const collision={...buildingAction,session:'other-browser',building:{...buildingAction.building,type:'toca'}};
+assert.equal(replayCareActions(responseLost,[collision],rainyAt+2500),true);
+assert.deepEqual(responseLost.buildings,[buildingAction.building]);
+
 const day=fresh(0);
 const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
 const seconds=advance(day,86400000,null,summary);
@@ -193,6 +293,9 @@ def main():
     if not report["reflectsOnPattern"]:
         raise SystemExit("O histórico não refletiu a mudança no padrão das visitas.")
     print("Pensamentos registraram o padrão, a contradição e o novo horário confirmado.")
+    print("A chuva mudou a escolha de abrigo, e as visitas ajustaram o peso das pistas dos pássaros.")
+    print("Reflexões usam conversas novas, preservam o diálogo e respeitam o intervalo entre chamadas.")
+    print("Ações locais sobrevivem ao conflito com o Cron e não se repetem após perder a resposta do servidor.")
     if report["seconds"] != 86400 or not all(report[key] > 0 for key in ("meals", "naps", "seeds")):
         raise SystemExit("A simulação de ausência de 24 horas falhou.")
     print("24 horas simuladas com refeições, cochilos e descobertas.")
