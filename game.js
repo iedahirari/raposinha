@@ -144,19 +144,57 @@ function box(list,x,y,z,w,h,d,colors,angle=0) {
   faces.forEach((face,i)=>list.push({vertices:face.map(index=>vertices[index]),color:colors[i%colors.length]}));
 }
 
-const grass=['#60754b','#667b4d','#6b8050','#718452'];
-const dirt=['#ac925e','#b39b68','#bb9e67'];
+const roundProfile=[[-1,0],[-.72,.69],[-.1,1],[.55,.82],[.88,.45],[1,0]];
+const rockProfile=[[-1,0],[-.87,.72],[-.27,1],[.58,.83],[.92,.46],[1,0]];
+const pineProfile=[[-1,0],[-.74,1],[-.42,.84],[1,0]];
+const woodProfile=[[-1,1],[.1,.75],[1,.48],[1,0]];
+const rings=new Map();
+
+function form(list,x,y,z,w,h,d,colors,angle=0,profile=roundProfile,sides=9,lean=0) {
+  if(!rings.has(sides)) rings.set(sides,Array.from({length:sides},(_,i)=>{
+    const t=i*2*Math.PI/sides;
+    return [Math.cos(t),Math.sin(t)];
+  }));
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const vertices=profile.map(([height,radius])=>rings.get(sides).map(([a,b])=>{
+    const dx=a*w*.5*radius+height*lean,dz=b*d*.5*radius;
+    return [x+dx*c+dz*s,y+height*h*.5,z-dx*s+dz*c];
+  }));
+  for(let row=1;row<vertices.length;row++) {
+    for(let i=0;i<sides;i++) {
+      const next=(i+1)%sides,lower=vertices[row-1],upper=vertices[row];
+      const shape=[lower[i],upper[i],upper[next],lower[next]];
+      if(profile[row-1][1]===0) shape.pop();
+      if(profile[row][1]===0) shape.splice(2,1);
+      const [a,b,c]=shape;
+      const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2];
+      const vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+      const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+      const normal=[nx,ny,nz];
+      const light=(-nx*.52+ny*.77-nz*.37)/(Math.hypot(...normal)||1);
+      const shade=Math.min(colors.length-1,Math.max(0,Math.floor((light*.5+.5)*colors.length)));
+      list.push({vertices:shape,color:colors[shade],normal});
+    }
+  }
+}
+
+const grass=['#759256','#7c9b5a','#82a15e','#89a664'];
 for(let x=-mapRadius;x<mapRadius;x++) for(let z=-mapRadius;z<mapRadius;z++) {
   const patch=Math.sin(x*.37+z*.31)+Math.cos(z*.62-x*.22);
-  const variant=Math.min(3,Math.floor(patch+2));
-  const centerX=x+.5,centerZ=z+.5;
-  const approach=centerX<.35 && centerZ>-8 &&
-    Math.abs(centerX-(centerZ*.72+Math.sin(centerZ*.38)))<.9;
-  const denTrail=centerX>=0 && centerX<5.8 && Math.abs(centerZ+centerX*.78)<.85;
-  const trail=approach||denTrail;
-  const color=trail?dirt[Math.abs(x+z)%3]:grass[variant];
+  const color=grass[Math.min(3,Math.floor(patch+2))];
   terrain.push({color,layer:0,vertices:[[x,0,z],[x+1,0,z],[x+1,0,z+1],[x,0,z+1]]});
 }
+const path=[[-6.2,-8],[-5.3,-6.5],[-4,-4.8],[-2.6,-3.4],[-1.6,-1.7],[-.4,-.8],[1,-1],[2.3,-1.8],[3.5,-2.7],[5,-4]];
+const edges=path.map(([x,z],i)=>{
+  const a=path[Math.max(0,i-1)],b=path[Math.min(path.length-1,i+1)];
+  const dx=b[0]-a[0],dz=b[1]-a[1],width=(.83+.14*Math.sin(i*1.7))/Math.hypot(dx,dz);
+  return [[x-dz*width,.002,z+dx*width],[x+dz*width,.002,z-dx*width]];
+});
+for(let i=1;i<edges.length;i++) {
+  terrain.push({color:i%3===0?'#baa183':'#c2a889',layer:.5,
+    vertices:[edges[i-1][0],edges[i-1][1],edges[i][1],edges[i][0]]});
+}
+
 function shadow(list,x,z,radiusX,radiusZ) {
   const vertices=[];
   for(let i=0;i<8;i++) {
@@ -165,47 +203,72 @@ function shadow(list,x,z,radiusX,radiusZ) {
   }
   list.push({vertices,color:'rgba(37,47,34,.30)',layer:1});
 }
-const bark=['#73543f','#513e36','#654837','#8b6344','#a88157'];
-const canopy=['#466549','#30483d','#365746','#597650','#77915d'];
-function tree(x,z,scale) {
-  shadow(terrain,x+.4,z+.3,1.25*scale,.78*scale);
-  box(terrain,x,1.13*scale,z,.74*scale,2.26*scale,.74*scale,bark);
-  box(terrain,x,2.50*scale,z,2.35*scale,1.28*scale,1.85*scale,canopy);
-  box(terrain,x-.35*scale,3.19*scale,z+.08*scale,1.55*scale,.60*scale,1.48*scale,canopy);
-  box(terrain,x+.63*scale,2.70*scale,z-.25*scale,1.43*scale,.77*scale,.96*scale,canopy);
+const bark=['#473c32','#685440','#876c4f','#a58a64'];
+const canopy=['#284d3f','#3b6950','#568159','#79a568','#a2b97a'];
+const limestone=['#4e5553','#686e66','#858879','#a3a58e','#c0baa0'];
+const moss=['#466746','#648751','#87a960','#a4be76'];
+function rock(list,x,z,w,h,d,angle) {
+  form(list,x,h*.47,z,w,h,d,limestone,angle,rockProfile,6,.08);
+  form(list,x,h*.83,z,w*.74,h*.32,d*.81,moss,angle,rockProfile,6,.05);
 }
-trees.forEach(([x,z],i)=>tree(x,z,i===2?1.45:.85+(i%3)*.12));
-for(const [x,z] of [[-14.7,-9],[-10,14.7],[14.7,-11],[14.7,11],[-14.7,8]]) tree(x,z,1.3);
-const limestone=['#9caaa0','#667c78','#788986','#b4bdad','#c5cbb0'];
-for(const [x,z,w,h] of [[9,-4,.83,.47],[9.45,-4.35,.64,.75],[8.6,-4.4,.50,.25]]) {
-  box(terrain,x,h/2,z,w,h,w,limestone);
+function tree(x,z,scale,angle) {
+  shadow(terrain,x+.4,z+.3,1.25*scale,.78*scale);
+  form(terrain,x,1.48*scale,z,.63*scale,2.96*scale,.63*scale,bark,angle,woodProfile,6,.08);
+  for(let i=0;i<3;i++) {
+    const width=(2.55-i*.65)*scale;
+    form(terrain,x+.12*i, (2.26+i*.65)*scale,z-.13*i,width,
+      (1.48-i*.07)*scale,width*.84,canopy,angle+i*.31,pineProfile,6,.11);
+  }
+}
+trees.forEach(([x,z],i)=>tree(x,z,i===2?1.48:.88+(i%3)*.16,i*.51));
+for(const [x,z] of [[-14.7,-9],[-10,14.7],[14.7,-11],[14.7,11],[-14.7,8],[4,14.8]]) tree(x,z,1.35,x*.42);
+for(const [x,z,w,h,d] of [[9,-4,1.6,1.1,1.25],[9.65,-4.35,.96,.7,.81],[8.34,-4.4,.76,.49,.72],
+  [-4.95,-6.3,.63,.34,.48],[2.5,-.82,.45,.28,.49],[-2.1,-.28,.57,.38,.5],[7.3,-6.7,1.21,.86,.99],
+  [-7.5,-3.4,1.6,1.27,1.24],[-8.2,-3.7,1.1,.78,1.08],
+  [6,15.4,4.8,3.5,2.8],[8.8,15.5,4.3,4.5,3],[11.6,15.5,3.7,2.8,3],[14.3,15.6,4.5,4.4,3]]) rock(terrain,x,z,w,h,d,x*.8);
+for(const [x,z] of [[-3.85,-3.2],[-2.15,-3.8],[-1.83,-.36],[1.45,-.23],[2.05,-1.08],
+  [3.1,-3.14],[4.1,-2.03],[-5,-2.3],[-5.8,2.8],[6.8,4.4],[8.2,-4.5]]) {
+  for(let i=0;i<5;i++) {
+    const angle=i*2.4+x;
+    const dx=Math.cos(angle)*.22,dz=Math.sin(angle)*.22;
+    terrain.push({color:moss[i%3+1],vertices:[[x+dx-.06,.01,z+dz],[x+dx+.06,.01,z+dz],
+      [x+dx*2.15,.22+(i%3)*.08,z+dz*2.15]]});
+  }
 }
 
 function structure(list,{x,z,type,name}) {
   shadow(list,x+.3,z+.15,1.1,.8);
   if(type==='toca') {
     const stone=name==='rocha abrigada';
-    const walls=stone?['#737e7a','#9da9a1']:['#956044','#b47d55'];
+    if(stone) {
+      rock(list,x-.73,z,.59,1.19,1.56,.14);
+      rock(list,x+.73,z,.60,1.18,1.57,-.27);
+      form(list,x,1.34,z,2.14,.68,1.8,limestone,.10,rockProfile,8);
+      form(list,x-.12,1.57,z,1.62,.34,1.3,moss,.13,rockProfile,7);
+      return;
+    }
+    const walls=['#956044','#b47d55'];
     box(list,x-.7,.58,z,.36,1.16,1.42,walls);
     box(list,x+.7,.58,z,.36,1.16,1.42,walls);
-    box(list,x,1.25,z,1.95,.36,1.8,stone?limestone:['#60483b','#594439','#75523e','#9e7550','#b78b56']);
-    box(list,x,.045,z-.78,1.14,.09,.37,stone?limestone:bark);
-    if(!stone) box(list,x,1.47,z,1.66,.14,1.67,canopy);
+    box(list,x,1.25,z,1.95,.36,1.8,['#60483b','#594439','#75523e','#9e7550','#b78b56']);
+    box(list,x,.045,z-.78,1.14,.09,.37,bark);
+    box(list,x,1.47,z,1.66,.14,1.67,canopy);
   } else {
     box(list,x,.10,z,1.7,.20,1.45,bark);
     box(list,x,.21,z,1.42,.035,1.22,['#684e35']);
     for(const edge of [-.68,.68]) box(list,x,.23,z+edge,1.72,.13,.10,bark);
     for(const offset of [-.5,0,.5]) {
-      box(list,x+offset,.37,z,.42,.41,.74,['#426836','#608642']);
-      box(list,x+offset,.59,z,.19,.19,.2,['#cf884f','#995f3d','#ac6e44','#e6b86d','#f4cf8a']);
+      form(list,x+offset,.35,z,.47,.38,.77,canopy,offset,roundProfile,6);
+      form(list,x+offset,.55,z-.1,.21,.21,.22,['#995f3d','#ac6e44','#cf884f','#e6b86d','#f4cf8a'],offset,roundProfile,6);
     }
   }
 }
 wildlife.forEach(s=>structure(terrain,s));
 
-const stone=['#74878a','#54666d','#617479','#90a4a2','#a7b6af'];
-const copper=['#b8724d','#844b37','#a16143','#d38b5d','#e7ae78'];
-const cream=['#c9c5aa','#a6a98f','#bbbda1','#e3dac0','#f0e3c5'];
+const stone=['#465759','#607476','#7d9290','#a3afa0','#c3c9b4'];
+const copper=['#894d39','#a36646','#bd7a50','#d49a68','#e5b480'];
+const cream=['#a6a98f','#bbbda1','#c9c5aa','#e3dac0','#f0e3c5'];
+const earProfile=[[-1,.34],[-.66,1],[.06,.71],[1,0]];
 const dark=['#273a39'];
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function fox(list) {
@@ -218,27 +281,28 @@ function fox(list) {
   const wag=greeting&&!reducedMotion.matches?Math.sin(time/73)*.45:0;
   const c=Math.cos(visual.angle),s=Math.sin(visual.angle);
   shadow(list,visual.x,visual.z,.53,.44);
-  function part(x,y,z,w,h,d,color,turn=0) {
-    box(list,visual.x+x*c+z*s,y+hop,visual.z-x*s+z*c,w,h,d,color,visual.angle+turn);
+  function part(x,y,z,w,h,d,color,turn=0,profile=roundProfile,sides=8,lean=0) {
+    form(list,visual.x+x*c+z*s,y+hop,visual.z-x*s+z*c,w,h,d,color,visual.angle+turn,profile,sides,lean);
   }
-  part(0,sleeping ? .25 : .44,0,.56,.39,.96,stone);
-  part(0,.60-headDown,.44,.52,.43,.49,stone);
-  part(0,.47-headDown,.74,.35,.19,.47,cream);
-  part(0,.49-headDown,.99,.15,.12,.09,dark);
-  for(const x of [-.19,.19]) {
-    const earTurn=(x<0?-1:1)*(greeting ? .36 : .11);
-    part(x,.89-headDown,.45,.16,sleeping ? .18 : .31,.16,copper,earTurn);
-    part(x,.93-headDown,.54,.083,sleeping ? .075 : .17,.036,cream,earTurn);
-    part(Math.sign(x)*.252,.65-headDown,.60,.026,sleeping ? .022 : .081,.10,dark);
-    for(const z of [-.29,.26]) part(x,sleeping ? .07 : .15,z,.15,sleeping ? .13 : .29,.19,stone);
+  part(0,sleeping ? .26 : .43,0,.65,.56,.99,stone);
+  part(0,.62-headDown,.38,.64,.56,.60,stone);
+  part(0,.50-headDown,.68,.39,.25,.42,cream);
+  part(0,.52-headDown,.90,.14,.12,.12,dark);
+  for(const x of [-.21,.21]) {
+    const side=Math.sign(x);
+    const earTurn=side*(greeting ? .36 : .11);
+    part(x,.97-headDown,.40,.24,sleeping ? .20 : .41,.18,copper,earTurn,earProfile,5,side*.059);
+    part(x,.97-headDown,.484,.13,sleeping ? .11 : .24,.06,cream,earTurn,earProfile,5,side*.045);
+    part(side*.255,.67-headDown,.60,.116,sleeping ? .027 : .13,.10,dark);
+    for(const z of [-.29,.26]) part(x,sleeping ? .075 : .14,z,.19,sleeping ? .13 : .28,.24,stone);
   }
   if(sleeping) {
     part(.32,.16,-.28,.22,.20,.65,copper,-.55);
     part(.32,.19,.04,.21,.18,.25,cream,.2);
   } else {
-    part(-wag*.25,.43,-.65,.25,.26,.56,stone,wag);
-    part(-wag*.47,.41,-.92,.20,.21,.36,copper,wag);
-    part(-wag*.62,.40,-1.10,.17,.17,.17,cream,wag);
+    part(-wag*.26,.43,-.69,.32,.34,.69,copper,wag);
+    part(-wag*.47,.42,-.92,.27,.28,.45,copper,wag);
+    part(-wag*.62,.43,-1.09,.20,.21,.26,cream,wag);
   }
 }
 
@@ -252,8 +316,8 @@ function draw() {
   }
   ctx.setTransform(scale,0,0,scale,0,0);
   const sky=ctx.createLinearGradient(0,0,0,height);
-  sky.addColorStop(0,'#789fa6');
-  sky.addColorStop(.7,'#c4d1bd');
+  sky.addColorStop(0,'#76b6c2');
+  sky.addColorStop(.67,'#c4dfd4');
   sky.addColorStop(1,'#f4d6a0');
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
@@ -261,7 +325,7 @@ function draw() {
   state.buildings.forEach(s=>structure(scene,s));
   seedSpots.forEach(([x,z],index)=>{
     if(state.seedReady[index]<=state.time)
-      box(scene,x,.09,z,.16,.18,.16,['#98663b','#d19955','#d8ae68']);
+      form(scene,x,.10,z,.15,.20,.15,['#98663b','#d19955','#f5ce83'],0,rockProfile,5);
   });
   fox(scene);
   const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
@@ -269,6 +333,10 @@ function draw() {
   const focal=height*.86;
   const projected=[];
   for(const face of scene) {
+    if(face.normal) {
+      const [x,y,z]=face.vertices[0], [nx,ny,nz]=face.normal;
+      if((player.x-x)*nx+(1.58-y)*ny+(player.z-z)*nz<=0) continue;
+    }
     const camera=face.vertices.map(([x,y,z])=>{
       x-=player.x;
       z-=player.z;
