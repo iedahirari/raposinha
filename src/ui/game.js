@@ -117,11 +117,19 @@ function cameraView() {
   };
 }
 
-function groundAt(event) {
+// Ponto do toque/clique em coordenadas do canvas, desfazendo o giro de 90° do celular em pé.
+function canvasPoint(event) {
+  if(document.documentElement.hasAttribute('data-rotated'))
+    return {x:event.clientY,y:canvas.clientHeight-event.clientX};
   const bounds=canvas.getBoundingClientRect();
+  return {x:event.clientX-bounds.left,y:event.clientY-bounds.top};
+}
+
+function groundAt(event) {
+  const {x,y}=canvasPoint(event);
   const view=cameraView();
-  const horizontal=(event.clientX-bounds.left-bounds.width/2)/view.focal;
-  const vertical=(bounds.height/2-event.clientY+bounds.top)/view.focal;
+  const horizontal=(x-canvas.clientWidth/2)/view.focal;
+  const vertical=(canvas.clientHeight/2-y)/view.focal;
   const {cp,sp}=view;
   if(view.perspective) {
     const downward=sp+vertical*cp;
@@ -264,11 +272,45 @@ canvas.addEventListener('click',event=>{
   camera.z=point.z;
 });
 
+const zoomBy=factor=>{camera.zoom=Math.max(.72,Math.min(1.8,camera.zoom*factor));};
 canvas.addEventListener('wheel',event=>{
   if(event.ctrlKey||event.metaKey) return;
   event.preventDefault();
-  camera.zoom=Math.max(.72,Math.min(1.8,camera.zoom*Math.exp(-event.deltaY*.0015)));
+  zoomBy(Math.exp(-event.deltaY*.0015));
 },{passive:false});
+
+// Pinça com dois dedos ajusta o zoom (a distância entre os dedos não muda com o giro da tela).
+const touches=new Map();
+let pinch=0;
+const spread=()=>{const [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+canvas.addEventListener('pointerdown',event=>{
+  if(event.pointerType!=='touch') return;
+  touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(touches.size===2) pinch=spread();
+});
+canvas.addEventListener('pointermove',event=>{
+  if(!touches.has(event.pointerId)) return;
+  touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(touches.size!==2||!pinch) return;
+  const now=spread();
+  if(now>0) zoomBy(now/pinch);
+  pinch=now;
+});
+for(const type of ['pointerup','pointercancel','pointerleave']) canvas.addEventListener(type,event=>{
+  touches.delete(event.pointerId);
+  if(touches.size<2) pinch=0;
+});
+
+// No celular, o primeiro toque pede tela cheia e trava em paisagem onde o navegador deixa (Android).
+// No iPhone, que não permite travar, o giro feito pelo CSS continua valendo.
+const coarse=matchMedia('(pointer: coarse)');
+document.addEventListener('pointerdown',()=>{
+  if(!coarse.matches||!document.documentElement.hasAttribute('data-rotated')) return;
+  if(!document.fullscreenEnabled||document.fullscreenElement||!screen.orientation?.lock) return;
+  document.documentElement.requestFullscreen({navigationUI:'hide'})
+    .then(()=>screen.orientation.lock('landscape'))
+    .catch(()=>{});
+},{passive:true});
 document.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>keys.clear());
 document.addEventListener('keydown',event=>{

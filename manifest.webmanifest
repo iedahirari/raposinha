@@ -1,0 +1,9 @@
+{
+  "name": "Raposa de Pedra",
+  "short_name": "Raposinha",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#a8c2be",
+  "theme_color": "#202d26"
+}

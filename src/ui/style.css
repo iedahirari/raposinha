@@ -6,12 +6,49 @@
   --ink: #202d26;
   --muted: #d6daca;
   --amber: #e6b86d;
+  /* Distância das bordas, já somando o recorte da câmera/notch. */
+  --gap: 1.25rem;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+/* Girado 90° no sentido horário: a borda esquerda do jogo é o topo físico do aparelho. */
+:root[data-rotated] {
+  --safe-t: env(safe-area-inset-right, 0px);
+  --safe-r: env(safe-area-inset-bottom, 0px);
+  --safe-b: env(safe-area-inset-left, 0px);
+  --safe-l: env(safe-area-inset-top, 0px);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-body { margin: 0; }
-#game { position: relative; min-height: 100dvh; }
-canvas { display: block; width: 100%; height: 100dvh; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #a8c2be; }
+#game {
+  --top: calc(var(--gap) + var(--safe-t));
+  --right: calc(var(--gap) + var(--safe-r));
+  --bottom: calc(var(--gap) + var(--safe-b));
+  --left: calc(var(--gap) + var(--safe-l));
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  width: 100dvw;
+  height: 100dvh;
+  overflow: hidden;
+  container-type: size;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Celular em pé: o jogo inteiro vira paisagem sozinho. */
+:root[data-rotated] #game {
+  width: 100vh;
+  height: 100vw;
+  width: 100dvh;
+  height: 100dvw;
+  transform-origin: top left;
+  transform: rotate(90deg) translateY(-100%);
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .field-notes, #notice {
   background: var(--ink);
   border: 1px solid #75816d;
@@ -19,13 +56,12 @@ canvas { display: block; width: 100%; height: 100dvh; }
 }
 .field-notes {
   position: absolute;
-  inset: 1.25rem auto auto 1.25rem;
-  width: min(21rem, calc(100% - 2.5rem));
+  width: min(21rem, calc(100cqw - var(--left) - var(--right)));
   padding: 1rem 1.15rem;
-  max-height: 56dvh;
+  max-height: calc(100cqh - var(--top) - var(--bottom) - 3.3rem);
   overflow: auto;
 }
-h1 { font: 700 clamp(1.3rem, 3vw, 1.85rem)/1.08 Georgia, serif; margin: 0; }
+h1 { font: 700 clamp(1.3rem, 3cqw, 1.85rem)/1.08 Georgia, serif; margin: 0; }
 p { margin: .55rem 0; }
 #action { color: var(--amber); font-weight: 650; }
 .care-panel {
@@ -88,7 +124,7 @@ button:disabled { cursor: wait; }
   padding: .5rem .8rem;
   margin: 0;
 }
-#notice { top: 1.25rem; left: auto; right: 1.25rem; transform: none; max-width: min(26rem, calc(100% - 2.5rem)); }
+#notice { left: auto; right: var(--right); transform: none; max-width: min(26rem, calc(100cqw - var(--left) - var(--right))); }
 kbd {
   display: inline-block;
   padding: .12rem .33rem;
@@ -96,9 +132,6 @@ kbd {
   color: #252b23;
   background: #e4dcc4;
   font: 700 .82em system-ui, sans-serif;
-}
-@media (max-width: 760px) {
-  #notice { top: auto; bottom: 10.4rem; }
 }
 
 .panel-filters, .panel-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -124,6 +157,14 @@ kbd {
   width: min(42rem, calc(100% - 2rem));
   max-height: 84dvh;
   padding: 1.15rem;
+  overflow: auto;
+}
+/* O caderninho fica na camada do topo, fora do #game, e precisa girar junto. */
+:root[data-rotated] #notebook {
+  width: min(42rem, calc(100dvh - 2rem));
+  max-width: none;
+  max-height: calc(100dvw - 2rem - env(safe-area-inset-top, 0px));
+  transform: rotate(90deg);
 }
 #notebook::backdrop { background: #172b2277; }
 .notebook-heading { display: flex; justify-content: space-between; align-items: center; gap: .55rem; }
@@ -140,8 +181,8 @@ kbd {
 
 #keyboard-help {
   position: absolute;
-  right: 1.25rem;
-  bottom: 1.25rem;
+  right: var(--right);
+  bottom: var(--bottom);
   padding: 0;
   border: 0;
 }
@@ -166,8 +207,8 @@ kbd {
   position: absolute;
   right: 0;
   bottom: calc(100% + .55rem);
-  width: min(21rem, calc(100vw - 2.5rem));
-  max-height: 65dvh;
+  width: min(21rem, calc(100cqw - var(--left) - var(--right)));
+  max-height: calc(100cqh - var(--top) - var(--bottom) - 3.2rem);
   overflow: auto;
   padding: .85rem;
 }
@@ -186,9 +227,9 @@ kbd {
 
 #forest-chat {
   position: absolute;
-  right: 1.25rem;
-  bottom: 4.55rem;
-  width: min(20rem, calc(100% - 2.5rem));
+  right: var(--right);
+  bottom: calc(var(--bottom) + 3.3rem);
+  width: min(20rem, calc(100cqw - var(--left) - var(--right)));
   padding: 0;
   border: 1px solid #75816d;
   border-radius: .8rem;
@@ -202,7 +243,7 @@ kbd {
   margin: 0;
   padding: .6rem .75rem .75rem;
   list-style: none;
-  max-height: min(34dvh, 18rem);
+  max-height: min(34cqh, 18rem);
   overflow: auto;
   overscroll-behavior: contain;
   border-top: 1px solid #75816d;
@@ -224,7 +265,7 @@ kbd {
   border-radius: .65rem .65rem .15rem .65rem;
   background: #4a3e34;
 }
-@media (max-width: 760px) {
+@container (max-width: 760px) or (max-height: 520px) {
   #game:has(#fox-panel:not([hidden])) #forest-chat,
   #game:has(#keyboard-help[open]) #forest-chat { visibility: hidden; }
 }
@@ -236,19 +277,19 @@ kbd {
   min-height: 2.6rem;
   font-size: 1.3rem;
 }
-#fox-menu { position: absolute; bottom: 1.25rem; left: 1.25rem; }
+#fox-menu { position: absolute; bottom: var(--bottom); left: var(--left); }
 #fox-menu[aria-expanded="true"] { background: var(--amber); }
-.field-notes { inset: auto auto 4.55rem 1.25rem; }
+.field-notes { inset: auto auto calc(var(--bottom) + 3.3rem) var(--left); }
 #fox-activities { padding-left: 1.2rem; font-size: .88rem; }
-.notebook-dock { position: absolute; top: 1.25rem; right: 1.25rem; display: flex; gap: .4rem; }
-#notice { top: 4.5rem; }
+.notebook-dock { position: absolute; top: var(--top); right: var(--right); display: flex; gap: .4rem; }
+#notice { top: calc(var(--top) + 3.25rem); }
 .world-actions { margin-top: 0; }
 
 #suzano-weather {
   position: absolute;
-  top: 1.25rem;
-  left: 1.25rem;
-  max-width: calc(100% - 11rem);
+  top: var(--top);
+  left: var(--left);
+  max-width: calc(100cqw - var(--left) - var(--right) - 10rem);
   margin: 0;
   padding: .4rem .65rem;
   border-radius: .5rem;
@@ -269,3 +310,26 @@ kbd {
 
 @keyframes suzano-rain { to { mask-position: 0 80px; } }
 @media (prefers-reduced-motion: reduce) { #suzano-rain { animation: none; } }
+
+/* Telas baixas (celular deitado) e estreitas: tudo mais compacto. */
+@container (max-height: 520px) {
+  #game { --gap: .6rem; }
+  .dock-icon { min-width: 2.5rem; min-height: 2.3rem; font-size: 1.15rem; }
+  .field-notes { padding: .7rem .85rem; font-size: .92rem; max-height: calc(100cqh - var(--top) - var(--bottom) - 3rem); bottom: calc(var(--bottom) + 3rem); }
+  .field-notes h1 { font-size: 1.2rem; }
+  .care-panel { padding: .5rem 0 .6rem; }
+  .care-panel h2 { margin-bottom: .45rem; }
+  .panel-filters { margin: .5rem 0; }
+  .panel-actions { margin-top: .6rem; }
+  #notice { top: calc(var(--top) + 2.9rem); font-size: .9rem; }
+  #suzano-weather { font-size: .78rem; padding: .3rem .55rem; }
+}
+@container (max-width: 480px) {
+  #game { --gap: .6rem; }
+  .profile-grid { grid-template-columns: minmax(0,1fr); }
+}
+/* Toque: botões com área confortável para o dedo. */
+@media (pointer: coarse) {
+  #forest-chat { bottom: var(--bottom); }
+  .panel-filters button, .panel-actions button, #notebook nav button { min-height: 2.5rem; padding: .45rem .75rem; }
+}
