@@ -32,8 +32,60 @@ export function shareCompany(state,index) {
   const previous=state.social.friends[index];
   if(previous&&state.time-previous.last<45) return false;
   const meetings=(previous?.meetings??0)+1;
-  state.social.friends[index]={meetings,last:state.time,atShore:previous?.atShore??false};
+  state.social.friends[index]={...previous,meetings,last:state.time,atShore:previous?.atShore??false};
   state.social.company=Math.min(100,state.social.company+(meetings>=3?32:18));
   meet(animal,'fox',state.time);
   return meetings===3;
+}
+
+const newsLifetime=90;
+
+export function noticeFood(animals,buildings,stores,time) {
+  if(time%2!==0) return;
+  for(const animal of animals) {
+    if(animal.kind!=='bird') continue;
+    const pose=faunaPose(animal,time);
+    const garden=buildings.find(b=>b.type==='horta'&&distance(pose,b)<=2.1);
+    if(!garden) continue;
+    const id=`horta:${garden.x}:${garden.z}`;
+    if((stores[id]??0)>time) {
+      if(animal.foodNews?.id===id) delete animal.foodNews;
+    } else if(animal.foodNews?.id!==id||time-animal.foodNews.seen>=20) {
+      animal.foodNews={id,garden,seen:time};
+    }
+  }
+}
+
+export function foodHint(state,id) {
+  const news=state.foodTips?.[id];
+  return news&&state.time-news.seen<newsLifetime?news:null;
+}
+
+export function talkToFox(state,index) {
+  const animal=state.animals[index];
+  const friend=state.social.friends[index];
+  if(state.time<(friend.nextTalk??0)) return null;
+  const asking=state.hunger>=35;
+  const news=animal.foodNews;
+  const fresh=news&&state.time-news.seen<newsLifetime;
+  if(fresh&&!foodHint(state,news.id)) {
+    state.foodTips??={};
+    state.foodTips[news.id]={seen:news.seen,from:index};
+    state.memory[news.id]??={...news.garden,uses:0};
+    friend.nextTalk=state.time+60;
+    const reply=`“Vi frutas em ${news.garden.name} há pouco.”`;
+    return asking?`Perguntei ao pássaro onde tinha comida. Ele respondeu: ${reply}`:
+      `O pássaro me chamou para avisar: ${reply}`;
+  }
+  if(asking&&animal.kind==='bird'&&!fresh) {
+    friend.nextTalk=state.time+90;
+    return 'Perguntei ao pássaro se tinha visto comida. Ele respondeu: “Ainda não vi frutas por aqui hoje.”';
+  }
+  if(!friend.nextTalk) {
+    friend.nextTalk=state.time+60;
+    const greeting={frog:'“Oi! Gosto de ficar perto da água.”',bird:'“Oi! Posso te avisar se vir frutas quando eu voar.”',
+      fish:'“Oi! Daqui da água eu vejo você passar pela margem.”'};
+    return `Cumprimentei ${friendName(animal)}. Ele respondeu: ${greeting[animal.kind]}`;
+  }
+  return null;
 }

@@ -1,4 +1,4 @@
-import {friendName,shareCompany,socializeFauna} from './social.mjs';
+import {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox} from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
@@ -149,6 +149,7 @@ function choose(state,player,grid,water) {
     const kind=b.type==='toca'?'sleep':'eat';
     const need=kind==='eat'?state.hunger:100-state.energy;
     const memory=kind==='eat'?foodMemory(state,id):null;
+    const tip=kind==='eat'?foodHint(state,id):null;
     if(need<42 || memory?.blocked) continue;
     const prediction=kind==='eat'?predictFruit(state,id):undefined;
     const forecastScore=prediction?Math.min(1,prediction.visits/6)*(prediction.probability-.5)*24:0;
@@ -156,9 +157,9 @@ function choose(state,player,grid,water) {
     const testing=pattern?.disrupted&&pattern.recent.length<2;
     const reliable=pattern?.recent.length===2&&pattern.recent.every(visit=>visit.outcome==='frutas');
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
-    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,test:testing?pattern.disrupted:undefined,
+    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,tip,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?16:0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
     candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
@@ -225,6 +226,7 @@ function finish(state,task,buildings,summary) {
       const prediction=task.reason?.prediction;
       const empty=task.kind==='eat'&&(state.stores[task.id]??0)>state.time;
       if(task.kind==='eat') {
+        if(state.foodTips) delete state.foodTips[task.id];
         const found=!empty;
         learnFruit(state,task.id,found);
         reflectOnVisit(state,task,existing.name,found);
@@ -353,7 +355,8 @@ function think(state,task,water) {
   // Repeating a routine doesn't produce a new observation.
   if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água'&&!task.reason?.question&&!task.reason?.wantsCompany)) return;
   const ideas={
-    eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
+    eat:()=>task.reason?.tip?'O pássaro viu frutas em '+task.b.name+'. Vou conferir se ainda tem.':
+      empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
       null,
     sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
@@ -393,6 +396,7 @@ export function tick(state,player=null,summary=null,timestamp) {
   state.animals??=newFauna(state.time,state.rng);
   stepFauna(state.animals,state.time,state,grid.water,buildings);
   socializeFauna(state.animals,state.time,grid.water);
+  noticeFood(state.animals,buildings,state.stores,state.time);
   state.social??={company:55,friends:{}};
   state.social.company=Math.max(0,state.social.company-.045);
   let task=state.activity;
@@ -423,6 +427,11 @@ export function tick(state,player=null,summary=null,timestamp) {
       record(state,encounterNotes[animal.kind],'encontro',summary);
       const becameFriends=shareCompany(state,task.animalIndex);
       if(place===shoreId) state.social.friends[task.animalIndex].atShore=true;
+      const conversation=talkToFox(state,task.animalIndex);
+      if(conversation) {
+        addThought(state,conversation,{place,companion:task.animalIndex});
+        record(state,conversation,'conversa',summary);
+      }
       if(becameFriends) {
         const message=`Passei um tempo com ${friendName(animal)} em três encontros. Agora me sinto em casa perto dele.`;
         addThought(state,message,{place,companion:task.animalIndex});
