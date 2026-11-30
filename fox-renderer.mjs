@@ -3,7 +3,7 @@ export async function loadWorldRenderer() {
   const loader=new GLTFLoader();
   const [{scene:model},{scene:clearing}]=await Promise.all([
     loader.loadAsync(new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href),
-    loader.loadAsync(new URL('./assets/clareira.glb?v=floresta-2',import.meta.url).href)
+    loader.loadAsync(new URL('./assets/clareira.glb?v=fauna-1',import.meta.url).href)
   ]);
   const root=model.getObjectByName('FoxRoot');
   const head=model.getObjectByName('HeadPivot');
@@ -44,6 +44,39 @@ export async function loadWorldRenderer() {
   }
   clearing.getObjectByName('Clareira').traverse(lighting);
   model.traverse(lighting);
+  const frog=clearing.getObjectByName('SapoModelo');
+  const bird=clearing.getObjectByName('PassaroModelo');
+  const fish=clearing.getObjectByName('PeixeModelo');
+  if(!frog||!bird||!fish) throw Error('Animais da clareira ausentes.');
+  const flock=[bird,bird.clone(),bird.clone()];
+  const school=[fish,fish.clone(),fish.clone()];
+  scene.add(frog,...flock,...school);
+  for(const animal of [frog,...flock,...school]) animal.traverse(lighting);
+  const wings=flock.map(member=>[member.getObjectByName('AsaEsq'),member.getObjectByName('AsaDir')]);
+  function moveWildlife(time,water,pond,still) {
+    const seconds=still?0:time/1000;
+    frog.visible=water;
+    const beat=(seconds%5.8)/.72;
+    const hop=beat<1&&!still?Math.sin(beat*Math.PI):0;
+    const sway=Math.sin(seconds*Math.PI/5.8);
+    frog.position.set(pond.x-2.45+sway*.22,hop*.32,pond.z+.78+sway*.15);
+    frog.rotation.y=.75+sway*.4;
+    school.forEach((member,index)=>{
+      const angle=seconds*.56+index*2.08;
+      member.visible=water;
+      member.position.set(pond.x+Math.cos(angle)*1.28,.059,pond.z+Math.sin(angle)*.86);
+      member.rotation.y=Math.atan2(-Math.sin(angle)*1.28,Math.cos(angle)*.86);
+    });
+    flock.forEach((member,index)=>{
+      const angle=seconds*.28+index*.48;
+      member.position.set(.8+Math.cos(angle)*5.8,3.2+index*.22+Math.sin(angle*2)*.34,
+        1.8+Math.sin(angle)*4.3);
+      member.rotation.y=Math.atan2(-Math.sin(angle)*5.8,Math.cos(angle)*4.3);
+      const flap=still?0:Math.sin(seconds*18+index*.9)*.48;
+      if(wings[index][0]) wings[index][0].rotation.z=flap;
+      if(wings[index][1]) wings[index][1].rotation.z=-flap;
+    });
+  }
   const objects=new Map();
   function place(id,kind,x,z) {
     if(!objects.has(id)) {
@@ -71,6 +104,7 @@ export async function loadWorldRenderer() {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
+    moveWildlife(time,water,pond,reducedMotion.matches);
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
     const active=new Set();
@@ -129,6 +163,7 @@ export async function loadWorldRenderer() {
     const px=Math.max(1,Math.round(width*maxScale)),py=Math.max(1,Math.round(height*maxScale));
     if(renderer.domElement.width!==px||renderer.domElement.height!==py) renderer.setSize(px,py,false);
     const camera=view.perspective?perspective:overhead;
+    scene.fog.density=view.perspective?.032:0;
     const setback=view.perspective?0:35;
     camera.position.set(view.x-sy*view.cp*setback,view.y-view.sp*setback,view.z-cy*view.cp*setback);
     camera.lookAt(view.x+sy*view.cp,view.y+view.sp,view.z+cy*view.cp);

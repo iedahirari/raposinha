@@ -50,6 +50,12 @@ petal = surface("Flores claras",(.96,.71,.46))
 lilac = surface("Flores lilás",(.59,.37,.69))
 fruit = surface("Fruta madura",(.83,.19,.046),.43)
 seed = surface("Semente",(.92,.53,.14),.5)
+frog_green = surface("Sapo de folha",(.18,.49,.11),.59)
+belly = surface("Barriga clara",(.75,.78,.42))
+bird_blue = surface("Pena azul",(.09,.34,.53),.6)
+bird_wing = surface("Pena escura",(.05,.21,.32))
+fish_orange = surface("Escamas cobre",(.94,.33,.075),.31)
+black = surface("Olhos",(.017,.027,.025),.4)
 
 def group(name):
     obj = bpy.data.objects.new(name,None)
@@ -86,7 +92,8 @@ def sphere(name,x,y,z,dimensions,mat,parent,detail=1):
 def cube(name,x,y,z,dimensions,mat,parent):
     bpy.ops.mesh.primitive_cube_add(size=1,location=(x,-z,y))
     obj=add(bpy.context.object,name,mat,parent)
-    obj.scale=dimensions
+    width,height,depth=dimensions
+    obj.scale=(width,depth,height)
     return obj
 
 def cone(name,x,y,z,r1,r2,height,mat,parent,sides=7):
@@ -120,6 +127,9 @@ garden_fruit=group("FrutasModelo")
 den=group("TocaModelo")
 shelter=group("AbrigoModelo")
 seed_model=group("SementeModelo")
+frog_model=group("SapoModelo")
+bird_model=group("PassaroModelo")
+fish_model=group("PeixeModelo")
 
 # Faces grandes com manchas sutis mantêm o chão legível na câmera baixa.
 for i in range(len(grass)):
@@ -144,12 +154,13 @@ def rock(x,z,w,h,d,parent):
     sphere("Musgo",x-.09,h*.83,z+.05,(w*.82,h*.24,d*.88),leaf[3],parent)
 
 def tree(x,z,h,parent):
-    cone("Tronco",x,h*.30,z,.29,.11,h*.60,bark,parent,9)
-    for dx,dz,tilt in [(-.42,.06,-.59),(.43,.12,.56),(.04,-.39,0)]:
-        branch=cone("Galho",x+dx*.52,h*.51,z+dz*.55,.112,.036,h*.30,bark,parent)
-        branch.rotation_euler.y=tilt
-        if dz<0:
-            branch.rotation_euler.x=.45
+    cone("Tronco",x,h*.325,z,.32,.095,h*.67,bark,parent,9)
+    for dx,dz,level in [(-.66,.21,.68),(.66,.32,.70),(.10,-.73,.72)]:
+        start=Vector((x,-z,h*.39))
+        end=Vector((x+dx,-z-dz,h*level))
+        center=(start+end)*.5
+        branch=cone("Galho",center.x,center.z,-center.y,.125,.038,(end-start).length,bark,parent)
+        branch.rotation_euler=(end-start).to_track_quat('Z','Y').to_euler()
     for i,(dx,dz,level,scale) in enumerate([
         (-.52,.06,.64,.27),(.55,.10,.68,.26),(.09,-.52,.70,.25),
         (-.18,.29,.83,.29),(.33,-.19,.89,.28),(.0,.07,.99,.23)
@@ -259,6 +270,36 @@ sphere("Teto de rocha",0,1.25,0,(1.07,.37,.91),stone_light,shelter)
 sphere("Tapete de musgo",-.13,1.53,.04,(.72,.17,.62),leaf[3],shelter)
 sphere("Semente",0,.07,0,(.093,.091,.086),seed,seed_model,2)
 
+def smooth_sphere(name,x,y,z,dimensions,mat,parent):
+    obj=sphere(name,x,y,z,dimensions,mat,parent,2)
+    for face in obj.data.polygons:
+        face.use_smooth=True
+    return obj
+
+smooth_sphere("Corpo do sapo",0,.127,0,(.22,.13,.25),frog_green,frog_model)
+smooth_sphere("Barriga do sapo",0,.104,.12,(.166,.088,.142),belly,frog_model)
+for side in (-1,1):
+    smooth_sphere("Pata do sapo",side*.163,.07,-.06,(.102,.075,.154),frog_green,frog_model)
+    smooth_sphere("Globo do sapo",side*.122,.234,.10,(.087,.087,.085),frog_green,frog_model)
+    smooth_sphere("Olho do sapo",side*.122,.248,.162,(.041,.047,.029),black,frog_model)
+
+smooth_sphere("Corpo do pássaro",0,0,0,(.118,.12,.235),bird_blue,bird_model)
+smooth_sphere("Cabeça do pássaro",0,.04,.143,(.097,.098,.115),bird_blue,bird_model)
+smooth_sphere("Peito do pássaro",0,-.045,.105,(.099,.087,.144),belly,bird_model)
+smooth_sphere("Bico",0,.036,.248,(.044,.030,.070),seed,bird_model)
+for side,label in [(-1,'AsaEsq'),(1,'AsaDir')]:
+    wing=smooth_sphere(label,side*.17,0,-.065,(.193,.042,.112),bird_wing,bird_model)
+    wing.rotation_euler.z=side*.28
+    smooth_sphere("Olho do pássaro",side*.074,.064,.183,(.027,.026,.025),black,bird_model)
+
+smooth_sphere("Corpo do peixe",0,0,0,(.067,.055,.156),fish_orange,fish_model)
+smooth_sphere("Faixa do peixe",0,.023,.015,(.065,.043,.055),belly,fish_model)
+mesh("Nadadeira caudal",[(-.078,.055,-.24),(.078,.055,-.24),(0,.005,-.13),
+                       (-.078,-.035,-.24),(.078,-.035,-.24)],
+     [(0,1,2),(3,2,4),(0,2,3),(1,4,2)],fish_orange,fish_model)
+for side in (-1,1):
+    smooth_sphere("Olho do peixe",side*.046,.024,.108,(.019,.018,.020),black,fish_model)
+
 # Merge same-material props within each group to keep browser draw calls small.
 def batch(parent):
     groups={}
@@ -288,6 +329,10 @@ if "--" in sys.argv and len(sys.argv[sys.argv.index("--")+1:])>1:
     blend_path=sys.argv[sys.argv.index("--")+2]
     garden.location = garden_fruit.location = (-5,-2,0)
     shelter.location = (5,4,0)
+    # Display a few animals in the editable scene as well.
+    frog_model.location=(2.54,-3.85,0)
+    bird_model.location=(1.7,1.8,3.8)
+    fish_model.location=(3.6,-3.25,.06)
     for obj in (den,seed_model):
         obj.hide_set(True)
         for child in obj.children_recursive:
