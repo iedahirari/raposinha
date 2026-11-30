@@ -1,10 +1,21 @@
-# Raposa de Pedra
+# 🦊 Raposa de Pedra
 
-Protótipo de um jogo de bichinho virtual em primeira pessoa. A raposinha de pedra explora a clareira, fareja sementes, procura comida, dorme e às vezes segue o jogador. Tocas e hortas podem ser posicionadas no mundo.
+**Uma raposinha curiosa. Uma clareira de blocos. Uma rotina que ela mesma inventa.**
 
-## Jogar no PC
+Raposa de Pedra é um protótipo de bichinho virtual em primeira pessoa. Você explora a clareira, planta uma horta e monta um abrigo. A raposinha aprende onde encontrar comida, fareja sementes e pode vir te cumprimentar por conta própria.
 
-Na pasta do projeto, rode `python3 -m http.server 8000` e abra http://localhost:8000 no navegador.
+**[Jogar no navegador do PC](https://raposa-de-pedra.spunkystrawberry5.chatgpt.site)** · A versão hospedada usa acesso privado pelo ChatGPT Sites.
+
+![Captura da clareira em primeira pessoa, com árvores de blocos e o painel da raposinha](docs/clareira.jpg)
+
+## A vida na clareira
+
+- **Autonomia.** Fome, energia, curiosidade e afinidade influenciam o que a raposinha decide fazer.
+- **Memória.** Ela lembra dos lugares onde comeu e descansou. Usa rotas A* para contornar árvores e construções.
+- **Companhia.** Alimentar e brincar fortalece o vínculo. Ela pode se aproximar por iniciativa própria.
+- **Diário.** Ao voltar, veja quantas vezes ela comeu, dormiu e encontrou sementes. A simulação cobre até 24 horas de ausência, e o progresso fica salvo no mesmo navegador.
+
+## Controles no PC
 
 | Controle | Ação |
 | --- | --- |
@@ -13,6 +24,18 @@ Na pasta do projeto, rode `python3 -m http.server 8000` e abra http://localhost:
 | E / F | Alimentar / brincar perto da raposinha |
 | Esc | Liberar o cursor |
 
-A raposinha decide o que fazer com base nas necessidades, nas descobertas e na afinidade. Ela aprende onde encontrar comida e descanso e usa A* para contornar obstáculos. A clareira e o diário ficam salvos no navegador. Ao voltar, o jogo simula até 24 horas de ausência. O projeto é estático e pode ser hospedado pelo GitHub Pages a partir da raiz da branch principal.
+## Rodar localmente
 
-O jogo usa JavaScript com módulos ES, HTML e CSS. A simulação roda localmente e o retorno após um período de ausência pode usar um Web Worker.
+Clone o repositório e inicie um servidor HTTP na pasta do projeto.
+
+```sh
+git clone https://github.com/iedahirari/raposinha.git
+cd raposinha
+python3 -m http.server 8000
+```
+
+Abra [localhost:8000](http://localhost:8000) e clique em **Entrar na clareira**.
+
+## Como funciona
+
+**JavaScript**, **HTML** e **CSS**. O Canvas desenha a clareira, a IA por utilidade escolhe ações e o Web Worker calcula o tempo de ausência. O jogo roda no navegador, com salvamento local. Para hospedar no GitHub Pages, use a branch `main` e a pasta `/ (root)`.
