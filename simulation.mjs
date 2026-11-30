@@ -21,7 +21,7 @@ export function fresh(now) {
 }
 
 const seedDiscovery='Farejei e encontrei uma semente na clareira.';
-const discoveryTypes=new Set(['semente','lugar']);
+const discoveryTypes=new Set(['semente','lugar','encontro']);
 const isKnowledge=event=>discoveryTypes.has(event.type)||event.type==='aprendizado';
 
 const legacyEncounters={
@@ -228,15 +228,27 @@ function finish(state,task,buildings,summary) {
   state.activity=null;
 }
 
+const encounterNotes={
+  frog:'Parei perto do sapinho e acompanhei seus movimentos na beira do lago.',
+  bird:'Parei perto de um pássaro pousado e fiquei olhando por um instante.',
+  fish:'Na margem do lago, parei para acompanhar um peixe nadando perto de mim.'
+};
+
+function contactPose(state,animal,water) {
+  if(!water&&animal.kind!=='bird') return null;
+  const pose=faunaPose(animal,state.time);
+  const reach=.8+state.curiosity*.009;
+  return pose.y<=.5&&distance(state,pose)<=reach?pose:null;
+}
+
 function observeFauna(state,water) {
   if(state.time<(state.observeAfter??0)) return false;
-  for(const animal of state.animals) {
-    if(!water&&animal.kind!=='bird') continue;
-    const pose=faunaPose(animal,state.time);
-    if(pose.y>1.15||distance(state,pose)>(animal.kind==='bird'?2.4:1.8)) continue;
+  for(const [index,animal] of state.animals.entries()) {
+    const pose=contactPose(state,animal,water);
+    if(!pose) continue;
     state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
     state.action='Observando a clareira';
-    state.activity={kind:'observe',until:state.time+2};
+    state.activity={kind:'observe',animalIndex:index,until:state.time+1.5};
     state.observeAfter=state.time+45;
     return true;
   }
@@ -296,6 +308,16 @@ export function tick(state,player=null,summary=null) {
   state.energy=clamp(state.energy-.23);
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
+  if(task?.kind==='observe') {
+    const animal=state.animals[task.animalIndex];
+    const pose=!urgent&&animal&&contactPose(state,animal,grid.water);
+    if(pose) {
+      state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
+      if(state.time<task.until) return;
+      record(state,encounterNotes[animal.kind],'encontro',summary);
+    }
+    state.activity=task=null;
+  }
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
   if(!urgent && state.hunger<68 && state.energy>30 && observeFauna(state,grid.water)) return;
   if(task?.until>state.time && !urgent) return;
