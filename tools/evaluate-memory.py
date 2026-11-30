@@ -7,7 +7,7 @@ import subprocess
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
-import {learnFruit,predictFruit} from './forecast.mjs?v=rede-adaptativa-1';
+import {learnFruit,predictFruit} from './forecast.mjs';
 import {fresh,tick,advance,upgrade} from './simulation.mjs';
 import {perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
@@ -132,7 +132,7 @@ for(let visit=0;visit<400;visit++) {
   }
 }
 const grown=upgrade(JSON.parse(JSON.stringify(growing)));
-const growsWhenNeeded=grown.fruitModels[oldId].hidden.length===12&&
+const growsWhenNeeded=grown.fruitModels[oldId].hidden.length>12&&
   stable.fruitModels[oldId].hidden.length===6&&preservesPrediction&&
   predictFruit(grown,oldId).probability===predictFruit(growing,oldId).probability;
 
@@ -189,7 +189,7 @@ def main():
     print(f"Rede ajustou o padrão nas duas hortas em {report['daysToReverse']} ciclos de teste e preservou os pesos.")
     if not report["growsWhenNeeded"]:
         raise SystemExit("Falha no crescimento seletivo ou na preservação da previsão.")
-    print("A rede difícil cresceu até 12 neurônios. O padrão simples ficou em 6.")
+    print("A rede difícil passou de 12 neurônios. O padrão simples ficou em 6.")
     if not report["reflectsOnPattern"]:
         raise SystemExit("O histórico não refletiu a mudança no padrão das visitas.")
     print("Pensamentos registraram o padrão, a contradição e o novo horário confirmado.")

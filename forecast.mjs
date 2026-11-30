@@ -1,10 +1,8 @@
 const phases=['amanhecer','dia','entardecer','noite'];
 const rate=.35;
 const windowSize=12;
-const maxUnits=12;
 
 function adaptCapacity(model,error) {
-  if(model.hidden.length>=maxUnits) return;
   const recent=model.errors??=[];
   recent.push(Math.abs(error));
   if(recent.length<windowSize*2) return;

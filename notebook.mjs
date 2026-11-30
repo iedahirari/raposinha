@@ -79,7 +79,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
       content.append(element('p',`Sementes encontradas · ${state.seeds}`));
       content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
     } else if(page==='learning') {
-      if(largestModel) content.append(element('p',`Rede de previsão · até ${largestModel} neurônios por horta`));
+      if(largestModel) content.append(element('p',`Maior rede de previsão · ${largestModel} neurônios`));
       const visits=new Map();
       for(const place of learned) {
         const use=place.type==='toca'?'dormir':'encontrar frutas';
