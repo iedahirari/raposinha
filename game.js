@@ -1,3 +1,4 @@
+import {cloudConfigured,openCloud} from './cloud.mjs?v=progresso-1';
 import {daylightAt} from './perception.mjs?v=percepcao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
@@ -25,6 +26,10 @@ try {
   const saved=JSON.parse(localStorage.getItem(saveKey));
   if(saved && Number.isFinite(saved.savedAt) && Array.isArray(saved.buildings)) state=upgrade(saved);
 } catch {}
+let cloud,revision=null,owner=false,busy=false,publishing=false;
+let localSave=false;
+try {localSave=Number.isFinite(JSON.parse(localStorage.getItem(saveKey))?.savedAt);} catch {}
+const canCare=()=>!cloudConfigured||owner&&revision!==null&&!busy;
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
 const notebook=makeNotebook(()=>state,()=>returning,()=>keys.clear());
@@ -39,7 +44,7 @@ function announce(message) {
 
 function catchUp() {
   const now=Date.now();
-  if(returning || now-state.savedAt<15000) return;
+  if(!canCare() || returning || now-state.savedAt<15000) return;
   returning=true;
   keys.clear();
   notebook.refresh();
@@ -150,6 +155,7 @@ for(const button of filters) button.onclick=()=>{
 };
 
 function save() {
+  if(!canCare()) return;
   try {
     localStorage.setItem(saveKey,JSON.stringify(state));
   } catch {
@@ -199,7 +205,7 @@ function selectBuild(type) {
 }
 
 function care(playing) {
-  if(returning) return;
+  if(!canCare()||returning) return;
   reward(state,playing);
   announce(playing?'A raposinha deu um pulinho.':'A raposinha comeu uma fruta.');
   updateStatus();
@@ -208,13 +214,13 @@ function care(playing) {
 
 feed.onclick=()=>care(false);
 play.onclick=()=>care(true);
-for(const button of buildButtons) button.onclick=()=>{if(!returning) selectBuild(button.dataset.build);};
+for(const button of buildButtons) button.onclick=()=>{if(canCare()&&!returning) selectBuild(button.dataset.build);};
 canvas.addEventListener('click',event=>{
   if(returning) return;
   const point=groundAt(event);
   if(!point) return;
   const buildings=[...wildlife,...state.buildings];
-  if(buildType) {
+  if(canCare()&&buildType) {
     const x=Math.round(point.x),z=Math.round(point.z);
     const spot={x,z};
     if(!walkable(x,z)||(hasPond(buildings)&&!hasPond([spot]))||distance(state,spot)<1.2||
@@ -242,15 +248,15 @@ canvas.addEventListener('wheel',event=>{
 document.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>keys.clear());
 document.addEventListener('keydown',event=>{
-  if(notebook.isOpen() || returning || event.altKey || event.ctrlKey || event.metaKey) return;
+  if(notebook.isOpen() || event.target.closest?.('input, textarea, select') || returning || event.altKey || event.ctrlKey || event.metaKey) return;
   if(directions[event.code]) {
     event.preventDefault();
     keys.add(event.code);
   }
   if(event.repeat) return;
   if(event.code==='KeyC') toggleCamera();
-  if(event.code==='Digit1') selectBuild('toca');
-  if(event.code==='Digit2') selectBuild('horta');
+  if(canCare()&&event.code==='Digit1') selectBuild('toca');
+  if(canCare()&&event.code==='Digit2') selectBuild('horta');
   if(event.code==='KeyE') care(false);
   if(event.code==='KeyF') care(true);
   if(event.code==='Escape') {
@@ -627,7 +633,7 @@ function frame(time) {
   if(!returning && !document.hidden) moveCamera(dt);
   const now=Date.now();
   if(!document.hidden) catchUp();
-  if(!returning && !document.hidden && advance(state,now)) updateStatus();
+  if(canCare() && !returning && !document.hidden && advance(state,now)) updateStatus();
   const blend=1-Math.exp(-dt*9);
   visual.x+=(state.x-visual.x)*blend;
   visual.z+=(state.z-visual.z)*blend;
@@ -637,9 +643,9 @@ function frame(time) {
     save();
     lastSave=now;
   }
-  feed.disabled=returning;
-  play.disabled=returning;
-  for(const button of buildButtons) button.disabled=returning;
+  feed.disabled=returning||!canCare();
+  play.disabled=returning||!canCare();
+  for(const button of buildButtons) button.disabled=returning||!canCare();
   draw();
   requestAnimationFrame(frame);
 }
@@ -653,7 +659,113 @@ document.addEventListener('visibilitychange',()=>{
     saveBeforeLeaving();
   } else catchUp();
 });
+async function startCloud() {
+  document.querySelector('#cloud-panel').hidden=false;
+  const status=document.querySelector('#cloud-status');
+  const login=document.querySelector('#cloud-login');
+  const form=document.querySelector('#cloud-form');
+  const publishButton=document.querySelector('#cloud-publish');
+  const logout=document.querySelector('#cloud-logout');
+  status.textContent='Buscando a raposinha compartilhada…';
+  // Keep this browser's save separate until the owner imports it.
+  const localState=state;
+  state=fresh(Date.now());
+
+  async function refresh() {
+    const snapshot=await cloud.read();
+    if(snapshot&&snapshot.revision!==revision) {
+      state=upgrade(snapshot.state);
+      revision=snapshot.revision;
+      updateStatus();
+    }
+    login.hidden=owner;
+    logout.hidden=!owner;
+    publishButton.hidden=!owner||revision!==null||!localSave;
+    status.textContent=revision===null?
+      (owner&&!localSave?'Abra o jogo no navegador que guarda o progresso original.':'Aguardando a primeira publicação do progresso.'):
+      owner?'Você pode cuidar da raposinha.':'Modo visitante · progresso compartilhado.';
+  }
+
+  async function publish(snapshot,expectedRevision) {
+    if(publishing) return;
+    publishing=true;
+    try {
+      const next=await cloud.publish(snapshot,expectedRevision);
+      if(next===null) {
+        revision=null;
+        await refresh();
+        status.textContent='Outro aparelho atualizou a raposinha. Carreguei a versão mais recente.';
+      } else {
+        revision=next;
+      }
+    } catch(error) {
+      if(error.code==='23505') await refresh();
+      status.textContent='Não consegui publicar agora. Confira a conexão e a conta.';
+    } finally {
+      publishing=false;
+    }
+  }
+
+  try {
+    cloud=await openCloud();
+    owner=await cloud.isOwner();
+    await refresh();
+  } catch {
+    status.textContent='O progresso compartilhado está indisponível.';
+    return;
+  }
+
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    const data=new FormData(form);
+    busy=true;
+    try {
+      await cloud.signIn(data.get('email'),data.get('password'));
+      owner=await cloud.isOwner();
+      await refresh();
+      if(!owner) status.textContent='Essa conta tem acesso de visitante.';
+    } catch {
+      status.textContent='Não consegui entrar. Confira o e-mail e a senha.';
+    } finally {
+      form.reset();
+      busy=false;
+    }
+  };
+  logout.onclick=async ()=>{
+    if(publishing) return;
+    try {
+      await cloud.signOut();
+      location.reload();
+    } catch {
+      status.textContent='Não consegui sair. Tente novamente.';
+    }
+  };
+  publishButton.onclick=async ()=>{
+    if(busy||!owner||revision!==null||!localSave) return;
+    busy=true;
+    try {
+      await publish(localState,null);
+      if(revision!==null) {
+        revision=null;
+        await refresh();
+      }
+    } finally {
+      busy=false;
+    }
+  };
+  setInterval(async ()=>{
+    if(document.hidden||busy||returning||publishing) return;
+    try {
+      if(canCare()) await publish(state,revision);
+      else await refresh();
+    } catch {
+      status.textContent='A conexão com o progresso compartilhado foi interrompida.';
+    }
+  },15000);
+}
+
 updateStatus();
 catchUp();
 if(!returning) save();
+if(cloudConfigured) startCloud();
 requestAnimationFrame(frame);

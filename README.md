@@ -67,3 +67,22 @@ O projeto simula percepção, memória e decisão. Os testes verificam como esse
 - **Escolha com contexto.** Referência para comparar alternativas pelo que se sabe da situação e pelo que se aprende após escolher. [Li e colegas, *A Contextual-Bandit Approach to Personalized News Article Recommendation*](https://arxiv.org/abs/1004.4008)
 - **Confiança nas previsões.** Referência para tratar a saída da rede como estimativa. O caderninho usa linguagem de expectativa e o teste verifica se a previsão se adapta a uma mudança de horário. [Guo e colegas, *On Calibration of Modern Neural Networks*](https://proceedings.mlr.press/v70/guo17a.html)
 - **Treino e armazenamento no navegador.** Referência de ferramentas para fases futuras. A rede atual roda em JavaScript e salva junto com o jogo. [TensorFlow.js](https://www.tensorflow.org/js/guide/save_load)
+
+## Progresso público no Supabase
+
+Com a nuvem configurada, o GitHub Pages exibe um único progresso. Visitantes podem mover a câmera e ler o caderninho. A conta responsável pode cuidar da raposinha e publicar atualizações. O salvamento público inclui o grafo, o diário, o estado do mundo e os pesos das redes. O login fica separado do progresso.
+
+1. No Supabase, execute [o esquema](supabase/schema.sql) no SQL Editor. Em **Authentication → Users**, crie a conta responsável. Mantenha o cadastro público desativado se só essa conta for necessária.
+2. Copie o UUID da conta responsável e execute no SQL Editor:
+
+   ```sql
+   insert into private.fox_owner (user_id)
+   values ('00000000-0000-0000-0000-000000000000');
+   ```
+
+   Substitua o UUID de exemplo pelo UUID da conta.
+
+3. Em [supabase-config.mjs](supabase-config.mjs), preencha a URL do projeto e a chave pública **Publishable** disponíveis em **Connect**. Use somente a chave pública no repositório. Publique a configuração no GitHub Pages.
+4. No navegador onde a raposinha já está salva, abra o jogo publicado e use **Entrar como responsável → Publicar salvamento deste navegador**. Abra o link em uma janela anônima para conferir a visão de visitante.
+
+A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Quando a pessoa responsável volta, o navegador simula a ausência. A configuração vazia mantém o modo local.
