@@ -1,19 +1,20 @@
 # 🦊 Raposa de Pedra
 
-**Uma raposinha curiosa. Uma clareira de blocos. Uma rotina que ela mesma inventa.**
+**Um projeto experimental de inteligência artificial para uma raposinha que aprende a viver por conta própria.**
 
-Raposa de Pedra é um protótipo de bichinho virtual com câmera de observação. Você explora a clareira, planta uma horta e monta um abrigo. A raposinha aprende onde encontrar comida, fareja sementes e pode vir te cumprimentar por conta própria.
+A clareira é um ambiente interativo para observar e testar a autonomia da Raposa de Pedra. O objetivo do projeto é investigar como ela pode aprender com o que vive, formar preferências, criar novas rotinas e tomar decisões próprias dentro desse mundo. Você pode cuidar dela e mudar o ambiente para observar como ela reage.
 
-**[Jogar no navegador do PC](https://iedahirari.github.io/raposinha/)**
+**[Abrir o protótipo no navegador](https://iedahirari.github.io/raposinha/)**
 
-![Captura da clareira com câmera de observação, com árvores de blocos e o painel da raposinha](docs/clareira.jpg)
+## O que a raposinha já faz
 
-## A vida na clareira
+- **Decide por conta própria.** Fome, energia, curiosidade e afinidade influenciam sua rotina. Ela procura abrigo, fareja sementes e pode voltar à margem do lago que descobriu.
+- **Aprende com a experiência.** Um grafo de memória registra onde ela encontrou frutas, onde descansou e quais hortas estavam vazias. Essas lembranças influenciam a próxima decisão. Ela usa rotas A* para contornar obstáculos.
+- **Registra o motivo das escolhas.** Os pensamentos no caderninho são escritos a partir das decisões e experiências da simulação. Você também pode consultar descobertas, aprendizados e atividades de até 24 horas de ausência, simuladas ao reabrir o protótipo.
 
-- **Autonomia.** Fome, energia, curiosidade e afinidade influenciam o que a raposinha decide fazer.
-- **Memória.** Ela lembra dos lugares onde comeu e descansou. Usa rotas A* para contornar árvores e construções.
-- **Companhia.** Alimentar e brincar fortalece o vínculo. Ela pode se aproximar por iniciativa própria.
-- **Caderninho.** Abra o menu separado para ler pensamentos, descobertas, aprendizados e as atividades das últimas cinco ausências registradas. A simulação cobre até 24 horas de ausência, e o progresso fica salvo no mesmo navegador.
+## O que queremos investigar
+
+Como a raposinha pode combinar experiências de lugares diferentes, desenvolver hábitos próprios e mudar de estratégia quando o mundo muda. Queremos que seja possível observar esse desenvolvimento ao longo do tempo e entender quais lembranças levaram a cada nova escolha.
 
 ## Controles no PC
 
@@ -23,7 +24,7 @@ Raposa de Pedra é um protótipo de bichinho virtual com câmera de observação
 | C | Alternar entre vista de cima e vista baixa |
 | Roda do mouse | Aproximar ou afastar a câmera |
 | 1 / 2 ou botões na tela | Selecionar toca / horta e clicar no chão |
-| E / F ou botões de cuidado | Alimentar / brincar perto da raposinha |
+| E / F ou botões de cuidado | Alimentar / brincar com a raposinha |
 | Esc | Fechar o menu de atalhos ou cancelar construção |
 
 ## Rodar localmente
