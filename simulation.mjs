@@ -4,7 +4,7 @@ import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
-import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs';
+import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
 export const stepSeconds=.5;
@@ -146,12 +146,14 @@ export function reward(state,play) {
 
 function choose(state,player,grid,water) {
   const candidates=[];
+  const day=state.perception.phase==='dia';
+  const active=['entardecer','noite'].includes(state.perception.phase);
   for(const [id,b] of Object.entries(state.memory)) {
     const kind=b.type==='toca'?'sleep':'eat';
     const need=kind==='eat'?state.hunger:100-state.energy;
     const memory=kind==='eat'?foodMemory(state,id):null;
     const tip=kind==='eat'?foodHint(state,id):null;
-    if(need<42 || memory?.blocked) continue;
+    if(need<(kind==='sleep'&&day?30:42) || memory?.blocked) continue;
     const prediction=kind==='eat'?predictFruit(state,id):undefined;
     const forecastScore=prediction?Math.min(1,prediction.visits/6)*(prediction.probability-.5)*24:0;
     const pattern=kind==='eat'?fruitPattern(state,id,prediction.phase):undefined;
@@ -160,7 +162,22 @@ function choose(state,player,grid,water) {
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
     candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,tip,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?16:0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+      score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?16:0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+  }
+  if(day&&state.energy<76&&state.hunger<55&&state.time>=(state.restAfter??0)) {
+    for(const [x,z] of trees) {
+      const to={x:x+1,z};
+      const gap=distance(state,to);
+      if(gap>5||!walkable(to.x,to.z,[...wildlife,...state.buildings],water)) continue;
+      candidates.push({kind:'shade',to,score:72-state.energy*.25-gap*2});
+    }
+  }
+  const cue=state.rustle;
+  if(active&&cue&&state.time<cue.until&&state.hunger<80&&state.energy>30&&distance(state,cue)<=6) {
+    const id=`capim:${cue.x}:${cue.z}`;
+    const last=state.memoryGraph?.[id]?.[0];
+    candidates.push({kind:'stalk',id,to:{x:cue.x,z:cue.z},cue,
+      score:61+state.curiosity*.12+(last?.outcome==='fruta caída'?10:0)});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
     candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
@@ -204,6 +221,14 @@ function choose(state,player,grid,water) {
   for(let attempt=0;attempt<4;attempt++) {
     const to={x:random(state)*25-12.5,z:random(state)*25-12.5};
     exploration.push({kind:'explore',to,knownTrail:hasOwnTrail(state,to)});
+  }
+  if(active) {
+    const trail=(state.traces??[]).find(trace=>state.time-trace.time>18&&state.time-trace.time<150&&
+      distance(state,{x:Number(trace.cell.split(':')[0])+.5,z:Number(trace.cell.split(':')[1])+.5})>2);
+    if(trail) {
+      const [x,z]=trail.cell.split(':').map(Number);
+      candidates.push({kind:'patrol',to:{x:x+.5,z:z+.5}});
+    }
   }
   exploration.sort((a,b)=>novelty(state,b.to)-novelty(state,a.to)||
     (state.perception.ownTrail?Number(a.knownTrail)-Number(b.knownTrail):0));
@@ -261,8 +286,13 @@ function finish(state,task,buildings,summary) {
       if(summary) summary.naps++;
       return;
     }
-  } else if(task.kind==='explore' && state.energy<65 && state.hunger<65) {
-    state.activity={kind:'rest',until:state.time+4};
+  } else if(task.kind==='stalk'&&state.rustle?.until===task.cue?.until&&state.time<task.cue.until) {
+    state.activity={kind:'pounce',cue:task.cue,id:task.id,until:state.time+.65};
+    state.action='Dando um bote';
+    return;
+  } else if(task.kind==='shade'||task.kind==='explore'&&state.energy<65&&state.hunger<65) {
+    state.activity={kind:'rest',until:state.time+(task.kind==='shade'?8:4)};
+    state.restAfter=state.time+45;
     state.action='Descansando';
     return;
   } else if(task.kind==='shore') {
@@ -389,6 +419,9 @@ function think(state,task,water) {
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
+    shade:()=> 'Ainda está claro. Vou descansar num canto protegido pelas árvores.',
+    patrol:()=> 'A luz baixou. Vou conferir uma trilha por onde já passei.',
+    stalk:()=> 'Algo mexeu no capim. Vou escutar e me aproximar devagar.',
     investigate:()=> 'Percebi movimento por perto. Quero chegar devagar e descobrir quem está ali.',
     greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
     explore:()=>state.perception.ownTrail&&!task.knownTrail?'Reconheço meu cheiro aqui. Vou farejar outro canto.':
@@ -401,6 +434,7 @@ function think(state,task,water) {
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
+  shade:'Procurando sombra',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
   greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
@@ -429,9 +463,19 @@ export function tick(state,player=null,summary=null,timestamp) {
       }
     }
   }
+  const active=['entardecer','noite'].includes(state.perception.phase);
+  if(state.rustle?.until<=state.time) delete state.rustle;
+  if(active&&!state.rustle&&state.time>=(state.rustleAfter??0)) {
+    state.rustleAfter=state.time+38;
+    const nearby=seedSpots.filter(([x,z])=>distance(state,{x,z})<=6&&walkable(x,z,buildings,grid.water));
+    if(nearby.length) {
+      const [x,z]=nearby[Math.floor(random(state)*nearby.length)];
+      state.rustle={x,z,until:state.time+18,fruit:random(state)<.38};
+    }
+  }
   let task=state.activity;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
-    state.energy=clamp(state.energy+3);
+    state.energy=clamp(state.energy+(state.perception.phase==='dia'?1.7:3));
     return;
   }
   state.energy=clamp(state.energy-.23);
@@ -445,6 +489,33 @@ export function tick(state,player=null,summary=null,timestamp) {
   rememberStep(state);
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
+  if(task?.kind==='rest'&&task.until>state.time&&!urgent) {
+    state.energy=clamp(state.energy+1.05);
+  }
+  if(task?.kind==='stalk'&&state.rustle?.until!==task.cue?.until) {
+    addThought(state,'O capim parou de mexer. Perdi a pista e vou seguir meu caminho.',{outcome:'pista perdida'});
+    state.activity=task=null;
+  }
+  if(task?.kind==='pounce') {
+    if(state.time<task.until) return;
+    const cue=state.rustle;
+    if(cue?.until===task.cue.until) {
+      const outcome=cue.fruit?'fruta caída':'folha';
+      remember(state,task.id,outcome,{intention:'investigar o capim'});
+      delete state.rustle;
+      if(cue.fruit) {
+        state.hunger=clamp(state.hunger-28);
+        if(summary) summary.meals++;
+        record(state,'Encontrei e comi uma fruta caída no capim.','refeição',summary);
+        addThought(state,'Era uma fruta caída no capim! Vale a pena farejar aqui de novo.',{place:task.id,outcome});
+        state.activity={kind:'chew',until:state.time+1.5};
+        state.action='Comendo';
+        return;
+      }
+      addThought(state,'Era uma folha. O capim pode se mexer mesmo sem ter um bichinho ali.',{place:task.id,outcome});
+    }
+    state.activity=task=null;
+  }
   if(task?.kind==='observe') {
     const animal=state.animals[task.animalIndex];
     const pose=!urgent&&animal&&contactPose(state,animal,grid.water,task.interested);
@@ -489,7 +560,7 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
   if(!urgent && state.hunger<68 && state.energy>30 &&
     (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
-      !['eat','sleep'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
+      !['eat','sleep','stalk'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
@@ -499,7 +570,7 @@ export function tick(state,player=null,summary=null,timestamp) {
     if(task) {
       think(state,task,grid.water);
       if(task.kind==='investigate') state.seekAnimalAfter=state.time+25;
-      if(task.kind==='sniff'&&!urgent) task.alertUntil=state.time+1.5;
+      if(['sniff','stalk'].includes(task.kind)&&!urgent) task.alertUntil=state.time+1.5;
     }
   }
   state.activity=task;
@@ -523,7 +594,7 @@ export function tick(state,player=null,summary=null,timestamp) {
     else finish(state,task,buildings,summary);
     return;
   }
-  const remaining=distance(state,target), fraction=Math.min(1,(running?.72:.47)/remaining);
+  const remaining=distance(state,target), fraction=Math.min(1,(running?.72:task.kind==='stalk'?.24:.47)/remaining);
   const dx=target.x-state.x,dz=target.z-state.z;
   state.angle=Math.atan2(dx,dz);
   state.x+=dx*fraction;

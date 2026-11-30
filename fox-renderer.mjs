@@ -70,6 +70,11 @@ export async function loadWorldRenderer() {
       }
     });
   }
+  const rustlingLeaf=new T.Mesh(new T.SphereGeometry(.13,10,6),
+    new T.MeshStandardMaterial({color:0x9db450,roughness:.92}));
+  rustlingLeaf.scale.set(1,.18,.56);
+  rustlingLeaf.visible=false;
+  scene.add(rustlingLeaf);
   const objects=new Map();
   function place(id,kind,x,z) {
     if(!objects.has(id)) {
@@ -117,6 +122,13 @@ export async function loadWorldRenderer() {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
+    const cue=state.rustle;
+    rustlingLeaf.visible=Boolean(cue);
+    if(cue) {
+      const sway=reducedMotion.matches?0:Math.sin(time/160);
+      rustlingLeaf.position.set(cue.x+sway*.13,.09+Math.abs(sway)*.05,cue.z);
+      rustlingLeaf.rotation.set(.18,sway*.6,.24);
+    }
     const fauna=faunaForFrame(state,time,water,places,readOnly);
     moveWildlife(fauna.animals,fauna.time,water,reducedMotion.matches);
     sun.intensity=1.1+daylight*.9;
@@ -152,13 +164,17 @@ export async function loadWorldRenderer() {
     const lying=sleeping||resting;
     const watching=state.action==='Observando o lago';
     const watchingAnimal=state.action==='Observando a clareira';
-    const sniffing=state.action==='Farejando';
+    const stalking=state.action==='Espreitando no capim';
+    const sniffing=state.action==='Farejando'||stalking;
+    const jump=state.action==='Dando um bote'&&!reducedMotion.matches?
+      Math.sin(Math.PI*T.MathUtils.clamp(1-((state.activity?.until??state.time)-state.time
+        -Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)))/.65,0,1))*.45:0;
     const alert=state.action==='Em alerta';
     const running=state.action==='Correndo para buscar frutas';
     const swing=moving&&!lying?(running?.67:.38):0;
-    model.position.set(visual.x,0,visual.z);
+    model.position.set(visual.x,jump,visual.z);
     model.rotation.y=visual.angle;
-    root.position.y=smooth(root.position.y,lying?-.33:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);
+    root.position.y=smooth(root.position.y,lying?-.33:stalking?-.14:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);
     root.scale.z=smooth(root.scale.z,alert?1.09:1);
     head.position.y=smooth(head.position.y,neck-(lying?.16:sniffing?.22:0)+(alert?.09:0));
     head.rotation.x=smooth(head.rotation.x,sniffing?.62:sleeping?.28:watching?.16:watchingAnimal?.09:alert?-.17:0);
