@@ -168,9 +168,15 @@ function choose(state,player,grid,water) {
   });
   if(water && (state.perception.hearsWater||state.shore) && state.time>=(state.shore?.next??8)) {
     const memory=shoreMemory(state);
-    candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score,
+    const phase=state.perception.phase;
+    const past=state.memoryGraph?.[shoreId]??[];
+    const previous=past.find(visit=>visit.outcome==='água'&&visit.phase&&visit.phase!==phase);
+    const checked=state.shoreChecks?.[phase]||past.some(visit=>visit.outcome==='água'&&visit.phase===phase);
+    const question=previous&&!checked&&state.energy>32&&state.hunger<65?
+      {phase,previousPhase:previous.phase,time:previous.time}:undefined;
+    candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score+(question?state.curiosity*.24:0),
       reason:{need:state.curiosity,place:shoreId,evidence:memory.evidence,
-        phase:state.perception.phase,hearsWater:state.perception.hearsWater}});
+        phase:state.perception.phase,hearsWater:state.perception.hearsWater,question}});
   }
   candidates.sort((a,b)=>b.score-a.score);
   const exploration=[];
@@ -238,9 +244,10 @@ function finish(state,task,buildings,summary) {
     return;
   } else if(task.kind==='shore') {
     if(!state.shore) record(state,'Descobri a margem do lago. A água faz um barulho baixinho.','lugar',summary);
-    remember(state,shoreId,'água',{intention:'shore'});
+    const question=task.reason?.question;
+    if(!question) remember(state,shoreId,'água',{intention:'shore'});
     state.shore={visits:(state.shore?.visits??0)+1,next:state.time+85};
-    state.activity={kind:'linger',until:state.time+4};
+    state.activity={kind:'linger',until:state.time+4,question};
     state.action='Observando o lago';
     return;
   } else if(task.kind==='sniff') {
@@ -322,13 +329,15 @@ function think(state,task,water) {
   const empty=task.reason?.reconsidered?.name;
   const test=task.reason?.test;
   // Repeating a routine doesn't produce a new observation.
-  if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água')) return;
+  if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água'&&!task.reason?.question)) return;
   const ideas={
     eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
       null,
     sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
-    shore:()=>evidence?.outcome==='encontro'?`Lembro de ter observado um bichinho na margem nesse período (${task.reason.phase}). Vou olhar de novo.`:
+    shore:()=>task.reason?.question?
+      `Ouvi a água ${phaseLabel[task.reason.question.previousPhase]}. Será que consigo ouvi-la ${phaseLabel[task.reason.question.phase]} também? Vou até a margem.`:
+      evidence?.outcome==='encontro'?`Lembro de ter observado um bichinho na margem nesse período (${task.reason.phase}). Vou olhar de novo.`:
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
@@ -379,6 +388,22 @@ export function tick(state,player=null,summary=null) {
       remember(state,place,'encontro',{animal:animal.kind,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
+    }
+    state.activity=task=null;
+  }
+  if(task?.kind==='linger'&&task.question) {
+    const {phase}=task.question;
+    if(!urgent&&grid.water&&state.perception.phase===phase) {
+      if(state.time<task.until) return;
+      const heard=state.perception.hearsWater;
+      const outcome=heard?'água':'escuta sem água';
+      remember(state,shoreId,outcome,{intention:'investigar',question:task.question});
+      state.shoreChecks??={};
+      state.shoreChecks[phase]={time:state.time,outcome};
+      addThought(state,heard?
+        `Parei na margem e ouvi a água ${phaseLabel[phase]} também. Quero comparar com outros horários.`:
+        `Fiquei escutando na margem ${phaseLabel[phase]}, mas dessa vez não ouvi a água.`,
+        {place:shoreId,phase,outcome,question:task.question});
     }
     state.activity=task=null;
   }
