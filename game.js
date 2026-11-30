@@ -1,7 +1,7 @@
-import {loadWorldRenderer} from './fox-renderer.mjs?v=sapinho-2';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {makeNotebook} from './notebook.mjs?v=descobertas-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=descobertas-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=fauna-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -52,7 +52,7 @@ function catchUp() {
 
     const entries=result.summary.entries??[];
     state.absences=[{...result.summary,entries,seconds:result.seconds,at:now},...(state.absences??[])].slice(0,5);
-    const highlight=entries.find(event=>event.type==='semente'||event.type==='lugar')??entries[0];
+    const highlight=entries.find(event=>['animal','semente','lugar'].includes(event.type))??entries[0];
     announce(highlight?.message ?? 'Veja no caderninho o resumo da sua ausência.');
     updateStatus();
     save();
@@ -63,7 +63,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=descobertas-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=fauna-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});

@@ -1,3 +1,4 @@
+import {faunaPose} from './fauna.mjs?v=fauna-1';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
   const loader=new GLTFLoader();
@@ -53,31 +54,20 @@ export async function loadWorldRenderer() {
   scene.add(frog,...flock,...school);
   for(const animal of [frog,...flock,...school]) animal.traverse(lighting);
   const wings=flock.map(member=>[member.getObjectByName('AsaEsq'),member.getObjectByName('AsaDir')]);
-  function moveWildlife(time,water,pond,still) {
-    const seconds=still?0:time/1000;
-    frog.visible=water;
-    const cycle=seconds%12;
-    const toBank=T.MathUtils.clamp((cycle-4.7)/.7,0,1);
-    const toLeaf=T.MathUtils.clamp((cycle-10.3)/.7,0,1);
-    const bank=toBank-toLeaf;
-    const hop=(Math.sin(toBank*Math.PI)+Math.sin(toLeaf*Math.PI))*.23;
-    frog.position.set(T.MathUtils.lerp(2.65,1.53,bank),.071*(1-bank)+hop,
-      T.MathUtils.lerp(3.42,3.86,bank));
-    frog.rotation.y=-2.25-bank*.35;
-    school.forEach((member,index)=>{
-      const angle=seconds*.56+index*2.08;
-      member.visible=water;
-      member.position.set(pond.x+Math.cos(angle)*1.28,.059,pond.z+Math.sin(angle)*.86);
-      member.rotation.y=Math.atan2(-Math.sin(angle)*1.28,Math.cos(angle)*.86);
-    });
-    flock.forEach((member,index)=>{
-      const angle=seconds*.28+index*.48;
-      member.position.set(.8+Math.cos(angle)*5.8,3.2+index*.22+Math.sin(angle*2)*.34,
-        1.8+Math.sin(angle)*4.3);
-      member.rotation.y=Math.atan2(-Math.sin(angle)*5.8,Math.cos(angle)*4.3);
-      const flap=still?0:Math.sin(seconds*18+index*.9)*.48;
-      if(wings[index][0]) wings[index][0].rotation.z=flap;
-      if(wings[index][1]) wings[index][1].rotation.z=-flap;
+  const animals=[frog,...flock,...school];
+  function moveWildlife(states,time,water,still) {
+    states.forEach((animal,index)=>{
+      const model=animals[index];
+      const pose=faunaPose(animal,time,still);
+      model.visible=water||animal.kind==='bird';
+      model.position.set(pose.x,pose.y,pose.z);
+      model.rotation.y=pose.angle;
+      if(animal.kind==='bird') {
+        const [left,right]=wings[index-1];
+        const flap=!still&&pose.moving?Math.sin(time*20+index)*.48:.18;
+        if(left) left.rotation.z=flap;
+        if(right) right.rotation.z=-flap;
+      }
     });
   }
   const objects=new Map();
@@ -107,7 +97,7 @@ export async function loadWorldRenderer() {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
-    moveWildlife(time,water,pond,reducedMotion.matches);
+    moveWildlife(state.animals,state.time+Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)),water,reducedMotion.matches);
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
     const active=new Set();
@@ -140,6 +130,7 @@ export async function loadWorldRenderer() {
     const resting=state.action==='Descansando';
     const lying=sleeping||resting;
     const watching=state.action==='Observando o lago';
+    const watchingAnimal=state.action==='Observando os bichinhos';
     const sniffing=state.action==='Farejando';
     const alert=state.action==='Em alerta';
     const running=state.action==='Correndo para buscar frutas';
@@ -149,11 +140,11 @@ export async function loadWorldRenderer() {
     root.position.y=smooth(root.position.y,lying?-.33:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);
     root.scale.z=smooth(root.scale.z,alert?1.09:1);
     head.position.y=smooth(head.position.y,neck-(lying?.16:sniffing?.22:0)+(alert?.09:0));
-    head.rotation.x=smooth(head.rotation.x,sniffing?.62:sleeping?.28:watching?.16:alert?-.17:0);
+    head.rotation.x=smooth(head.rotation.x,sniffing?.62:sleeping?.28:watching?.16:watchingAnimal?.09:alert?-.17:0);
     const lakeHeading=Math.atan2(pond.x-visual.x,pond.z-visual.z)-visual.angle;
     const look=T.MathUtils.clamp(Math.atan2(Math.sin(lakeHeading),Math.cos(lakeHeading)),-.85,.85);
     head.rotation.y=smooth(head.rotation.y,watching?look:sleeping?.36:0);
-    head.rotation.z=smooth(head.rotation.z,watching?-.24:0);
+    head.rotation.z=smooth(head.rotation.z,watching?-.24:watchingAnimal?-.12:0);
     tail.rotation.y=smooth(tail.rotation.y,sleeping?.46:reducedMotion.matches?0:Math.sin(time/550)*.10);
     legs.forEach((leg,index)=>{
       const stride=lying?(index<2?-.88:.98):swing*Math.sin(phase+(index===0||index===3?0:Math.PI));

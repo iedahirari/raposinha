@@ -1,3 +1,4 @@
+import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-1';
 import {foodMemory,lastEmptyGarden,remember} from './memory.mjs?v=memoria-1';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
@@ -20,7 +21,7 @@ export function fresh(now) {
 }
 
 const seedDiscovery='Farejei e encontrei uma semente na clareira.';
-const discoveryTypes=new Set(['semente','lugar']);
+const discoveryTypes=new Set(['semente','lugar','animal']);
 const isKnowledge=event=>discoveryTypes.has(event.type)||event.type==='aprendizado';
 
 function uniqueKnowledge(events,seen=new Set()) {
@@ -42,7 +43,7 @@ export function upgrade(saved) {
   const knowledge=new Set([...history.filter(isKnowledge).map(event=>event.message),
     ...absences.flatMap(absence=>absence.learned??[])]);
   const seen=new Set();
-  return {...state,knowledge:[...new Set([...(state.knowledge??[]),...knowledge])],
+  return {...state,animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]),...knowledge])],
     discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
     events:uniqueKnowledge(state.events),
     journal:state.journal.filter((message,index,journal)=>!knowledge.has(message)||journal.indexOf(message)===index),
@@ -215,6 +216,36 @@ function finish(state,task,buildings,summary) {
   state.activity=null;
 }
 
+const encounters={
+  frog:['Conheci o sapinho. Ele pula entre a margem e a vitória-régia.','Vou ficar quietinha para observar o sapinho.'],
+  bird:['Conheci os pássaros. Eles voam pela clareira e pousam para descansar.','Vou parar um pouquinho para observar os pássaros.'],
+  fish:['Conheci os peixes. Eles nadam pertinho da margem do lago.','Vi peixes na água! Vou observar daqui da margem.']
+};
+
+function observeFauna(state,water,summary) {
+  for(const animal of state.animals) {
+    if(!water&&animal.kind!=='bird') continue;
+    const [message,thought]=encounters[animal.kind];
+    if(state.knowledge.includes(message)) continue;
+    const pose=faunaPose(animal,state.time);
+    if(pose.y>1.15||distance(state,pose)>(animal.kind==='bird'?2.4:1.8)) continue;
+    record(state,message,'animal',summary);
+    addThought(state,thought);
+    state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
+    state.action='Observando os bichinhos';
+    state.activity={kind:'observe',until:state.time+2};
+    return true;
+  }
+  return false;
+}
+
+function addThought(state,message) {
+  state.thoughts??=[];
+  if(state.thoughts[0]?.message===message) return;
+  state.thoughts.unshift({time:state.time,message});
+  if(state.thoughts.length>10) state.thoughts.pop();
+}
+
 function think(state,task,water) {
   const learned=task.id && state.memory[task.id]?.uses;
   const empty=task.kind==='eat'?lastEmptyGarden(state,task.id):null;
@@ -233,11 +264,7 @@ function think(state,task,water) {
     explore:()=>water && state.shore?'Já conheço a margem. Agora quero explorar outro canto.':
       'Quero conhecer melhor a clareira. Vou explorar outro canto.'
   };
-  const message=ideas[task.kind]();
-  state.thoughts??=[];
-  if(state.thoughts[0]?.message===message) return;
-  state.thoughts.unshift({time:state.time,message});
-  if(state.thoughts.length>10) state.thoughts.pop();
+  addThought(state,ideas[task.kind]());
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
@@ -255,6 +282,8 @@ export function tick(state,player=null,summary=null) {
     grid={layout,cells:makeGrid(buildings),water};
     grids.set(state,grid);
   }
+  state.animals??=newFauna(state.time,state.rng);
+  stepFauna(state.animals,state.time,state,grid.water);
   let task=state.activity;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
     state.energy=clamp(state.energy+3);
@@ -263,6 +292,8 @@ export function tick(state,player=null,summary=null) {
   state.energy=clamp(state.energy-.23);
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
+  if(task?.until>state.time && !urgent && task.kind!=='linger') return;
+  if(!urgent && state.hunger<68 && state.energy>30 && observeFauna(state,grid.water,summary)) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
