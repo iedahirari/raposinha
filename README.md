@@ -2,7 +2,7 @@
 
 **Um projeto experimental de inteligência artificial para uma raposinha que aprende a viver por conta própria.**
 
-A clareira é um ambiente interativo para observar e testar a autonomia da Raposa de Pedra. O objetivo do projeto é investigar como ela pode aprender com o que vive, formar preferências, criar novas rotinas e tomar decisões próprias dentro desse mundo. Você pode cuidar dela e mudar o ambiente para observar como ela reage.
+A clareira é um ambiente interativo para observar e testar a autonomia da Raposa de Pedra. O objetivo do projeto é investigar como ela pode aprender com o que vive, formar preferências, criar novas rotinas e tomar decisões próprias, como uma raposinha aprendendo a viver na floresta. Você pode cuidar dela e mudar o ambiente para observar como ela reage.
 
 **[Abrir o protótipo no navegador](https://iedahirari.github.io/raposinha/)**
 
@@ -14,7 +14,7 @@ A clareira é um ambiente interativo para observar e testar a autonomia da Rapos
 
 ## O que queremos investigar
 
-Como a raposinha pode combinar experiências de lugares diferentes, desenvolver hábitos próprios e mudar de estratégia quando o mundo muda. Queremos que seja possível observar esse desenvolvimento ao longo do tempo e entender quais lembranças levaram a cada nova escolha.
+Queremos ampliar o grafo de memória e ligá-lo à IA de decisão para relacionar lugares, necessidades e experiências. A ideia é que a raposinha consiga combinar lembranças, formular novas intenções e agir por conta própria. Por exemplo, se a horta habitual ficar vazia várias vezes, ela pode decidir explorar outro canto da floresta e incorporar o que descobrir à sua rotina. O caderninho permitirá acompanhar esse desenvolvimento e entender quais experiências influenciaram cada escolha.
 
 ## Controles no PC
 
