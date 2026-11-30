@@ -1,7 +1,6 @@
-import {distance,pond} from './navigation.mjs?v=clareira-2';
+import {distance,inPond,pond,walkable} from './navigation.mjs?v=clareira-2';
 
 const leaf={x:2.65,y:.071,z:3.42};
-const bank={x:1.53,y:0,z:3.86};
 const perches=[
   {x:2.18,y:.26,z:4.65},
   {x:-3.4,y:.20,z:2.35},
@@ -25,49 +24,85 @@ function random(animal) {
   return animal.seed/4294967296;
 }
 
-export function stepFauna(animals,time,fox,water) {
-  for(const animal of animals) {
-    if(!water&&animal.kind!=='bird') continue;
-    const startled=animal.kind==='frog'&&animal.to.x===bank.x&&time>=animal.arrive&&
-      distance(fox,bank)<.95&&fox.action!=='Dormindo';
-    if(time<animal.next&&!startled) continue;
-    const choice=random(animal);
-    let to,duration,pause;
-    if(animal.kind==='frog') {
-      to=animal.to.x===leaf.x?bank:leaf;
-      duration=1;
-      pause=4+choice*9;
-      if(to===bank&&distance(fox,bank)<1.3) {
-        animal.next=time+pause;
-        continue;
-      }
-    } else if(animal.kind==='bird') {
-      const options=perches.filter(point=>point.x!==animal.to.x);
-      to=options[Math.floor(choice*options.length)];
-      duration=2.8+distance(animal.to,to)*.25;
-      pause=3+random(animal)*7;
+function lakePoint(angle,radius,y) {
+  return {x:pond.x+Math.cos(angle)*pond.rx*radius,y,z:pond.z+Math.sin(angle)*pond.rz*radius};
+}
+
+function pickDestination(animal,fox,buildings,startled) {
+  const {kind,to,recent=[]}=animal;
+  const candidates=[];
+  for(let i=0;i<9;i++) {
+    const angle=random(animal)*Math.PI*2;
+    let point;
+    if(kind==='fish') {
+      point=lakePoint(angle,.16+random(animal)*.71,.044+random(animal)*.019);
+    } else if(kind==='frog') {
+      const habitat=random(animal);
+      point=i===0?leaf:habitat<.32?lakePoint(angle,.55+random(animal)*.28,.045):
+        lakePoint(angle,1.22+random(animal)*.31,0);
     } else {
-      to=pointInLake(choice*Math.PI*2);
-      duration=1.6+distance(animal.to,to)*1.8;
-      pause=.4+random(animal)*2;
+      const range=1.6+random(animal)*7;
+      point={x:to.x+Math.cos(angle)*range,y:.02,z:to.z+Math.sin(angle)*range};
+      if(i===0) point=perches[Math.floor(random(animal)*perches.length)];
     }
-    animal.from=animal.to;
-    animal.to=to;
+    const gap=distance(point,to);
+    if(gap<.38||kind==='frog'&&gap>2.65) continue;
+    if(kind!=='fish'&&!inPond(point.x,point.z)&&!walkable(point.x,point.z,buildings,true)) continue;
+    if(kind==='bird'&&inPond(point.x,point.z)) continue;
+    const safe=distance(point,fox);
+    if(startled&&safe<=distance(to,fox)) continue;
+    const familiar=recent.some(visited=>distance(point,visited)<.65);
+    const score=random(animal)*2-Number(familiar)*1.25+
+      (startled?Math.min(safe,4):Math.min(safe,2)*.25);
+    candidates.push({point,score});
+  }
+  return candidates.sort((a,b)=>b.score-a.score)[0]?.point;
+}
+
+export function stepFauna(animals,time,fox,water,buildings=[]) {
+  for(const animal of animals) {
+    const {kind,to}=animal;
+    if(!water&&kind!=='bird'||time<animal.arrive) continue;
+    const startled=fox.action!=='Dormindo'&&distance(to,fox)<
+      (kind==='bird'?1.45:kind==='frog'?1.05:1.25);
+    if(time<animal.next&&!startled) continue;
+    const energy=animal.energy??1;
+    const willRest=!startled&&(energy<.25||random(animal)<.19);
+    const target=willRest?null:pickDestination(animal,fox,buildings,startled);
+    if(!target) {
+      animal.energy=Math.min(1,energy+.4);
+      animal.next=time+(kind==='fish'?1:3)+random(animal)*4;
+      continue;
+    }
+    const length=distance(to,target);
+    const speed=(kind==='bird'?1.5:kind==='frog'?1.65:.48)*(.82+random(animal)*.47);
+    const duration=Math.max(.75,length/speed);
+    animal.recent=[to,...(animal.recent??[])].slice(0,3);
+    animal.energy=Math.max(0,energy-(kind==='fish'?.09:.17));
+    animal.from=to;
+    animal.to=target;
     animal.start=time;
     animal.arrive=time+duration;
-    animal.next=animal.arrive+pause;
-    animal.angle=animal.kind==='frog'?(to===bank?-2.55:-2.25):
-      Math.atan2(to.x-animal.from.x,to.z-animal.from.z);
+    animal.next=animal.arrive+(kind==='fish'?.2:1.1)+random(animal)*(kind==='fish'?2.2:4.5);
+    animal.angle=Math.atan2(target.x-to.x,target.z-to.z);
+    animal.arc=kind==='bird'?2.6+random(animal)*1.6:kind==='frog'?
+      (target.y===.045&&to.y===.045?0:.18+Math.min(length,2)*.09):0;
+    animal.control=kind==='fish'?lakePoint(random(animal)*Math.PI*2,.18+random(animal)*.54,.05):null;
   }
 }
 
 export function faunaPose(animal,time,still=false) {
   const progress=animal.arrive===animal.start?1:Math.max(0,Math.min(1,
     (time-animal.start)/(animal.arrive-animal.start)));
-  const {from,to,kind}=animal;
-  const lerp=(a,b)=>a+(b-a)*progress;
-  const arc=still||progress===1?0:Math.sin(progress*Math.PI);
-  return {x:lerp(from.x,to.x),z:lerp(from.z,to.z),y:lerp(from.y,to.y)+arc*
-    (kind==='bird'?2.65:kind==='frog'?.23:0),angle:animal.angle,
-    moving:progress<1};
+  const {from,to,kind,control}=animal;
+  const remaining=1-progress;
+  const position=axis=>control?
+    remaining**2*from[axis]+2*remaining*progress*control[axis]+progress**2*to[axis]:
+    from[axis]+(to[axis]-from[axis])*progress;
+  const arc=still||progress===1?0:Math.sin(progress*Math.PI)*
+    (animal.arc??(kind==='bird'?2.65:kind==='frog'?.23:0));
+  const angle=control?Math.atan2(
+    remaining*(control.x-from.x)+progress*(to.x-control.x),
+    remaining*(control.z-from.z)+progress*(to.z-control.z)):animal.angle;
+  return {x:position('x'),z:position('z'),y:position('y')+arc,angle,moving:progress<1};
 }

@@ -1,4 +1,4 @@
-import {faunaPose} from './fauna.mjs?v=fauna-1';
+import {faunaPose} from './fauna.mjs?v=fauna-livre-1';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
   const loader=new GLTFLoader();

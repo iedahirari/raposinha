@@ -1,4 +1,4 @@
-import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-1';
+import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
 import {foodMemory,lastEmptyGarden,remember} from './memory.mjs?v=memoria-1';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
@@ -299,7 +299,7 @@ export function tick(state,player=null,summary=null) {
     grids.set(state,grid);
   }
   state.animals??=newFauna(state.time,state.rng);
-  stepFauna(state.animals,state.time,state,grid.water);
+  stepFauna(state.animals,state.time,state,grid.water,buildings);
   let task=state.activity;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
     state.energy=clamp(state.energy+3);
