@@ -7,8 +7,8 @@ import subprocess
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
-import {fresh,tick,advance} from './simulation.mjs';
-import {remember} from './memory.mjs?v=memoria-1';
+import {fresh,tick,advance,upgrade} from './simulation.mjs';
+import {remember,shoreId,shoreMemory} from './memory.mjs?v=grafo-2';
 
 const favorite={type:'horta',name:'horta favorita',x:-2,z:0};
 const alternate={type:'horta',name:'horta nova',x:0,z:0};
@@ -35,10 +35,33 @@ for(let seed=1;seed<=100;seed++) {
   runs.push({choosesReady,sawEmpty,ateElsewhere,explained});
 }
 
+const baseline=fresh(42);
+Object.assign(baseline,{x:-1,z:1,time:100,hunger:70,energy:95,buildings:[favorite,alternate]});
+baseline.memory[oldId]={...favorite,uses:0};
+baseline.memory[newId]={...alternate,uses:0};
+const learnedChoice=[oldId,newId].every(id=>{
+  const state=structuredClone(baseline);
+  for(let visit=0;visit<4;visit++) remember(state,id,'frutas');
+  const restored=upgrade(JSON.parse(JSON.stringify(state)));
+  tick(restored);
+  return restored.activity?.id===id&&restored.thoughts[0].reason.evidence.outcome==='frutas';
+});
+
+const shore=fresh(42);
+Object.assign(shore,{x:1.48,z:3.6});
+for(let i=0;i<4;i++) tick(shore);
+const earnedEncounter=shore.memoryGraph?.[shoreId]?.[0]?.animal==='frog'&&shoreMemory(shore).score>0;
+const interrupted=fresh(42);
+Object.assign(interrupted,{x:1.48,z:3.6});
+tick(interrupted);
+interrupted.x=-9;
+tick(interrupted);
+const contactRequired=earnedEncounter&&!interrupted.memoryGraph?.[shoreId];
+
 const day=fresh(0);
 const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
 const seconds=advance(day,86400000,null,summary);
-console.log(JSON.stringify({runs,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
+console.log(JSON.stringify({runs,learnedChoice,contactRequired,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
 """
 
 
@@ -57,6 +80,9 @@ def main():
         print(f"{key}: {passed}/{len(runs)}")
         if passed != len(runs):
             raise SystemExit(1)
+    if not report["learnedChoice"] or not report["contactRequired"]:
+        raise SystemExit("A lembrança não orientou a escolha ou o contato não foi validado.")
+    print("Memória alterou o destino após salvar. Só o contato concluído entrou no grafo.")
     if report["seconds"] != 86400 or not all(report[key] > 0 for key in ("meals", "naps", "seeds")):
         raise SystemExit("A simulação de ausência de 24 horas falhou.")
     print("24 horas simuladas com refeições, cochilos e descobertas.")

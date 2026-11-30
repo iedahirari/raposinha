@@ -1,5 +1,5 @@
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
-import {foodMemory,lastEmptyGarden,remember} from './memory.mjs?v=memoria-1';
+import {foodMemory,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=grafo-2';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
 
@@ -141,7 +141,9 @@ function choose(state,player,grid,water) {
     const need=kind==='eat'?state.hunger:100-state.energy;
     const memory=kind==='eat'?foodMemory(state,id):null;
     if(need<42 || memory?.blocked) continue;
-    candidates.push({kind,id,b,to:access(b),
+    const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
+    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,
+      reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
       score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)-distance(state,b)*1.45});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
@@ -152,7 +154,9 @@ function choose(state,player,grid,water) {
       candidates.push({kind:'sniff',id,to:{x,z},score:40+state.curiosity*.3});
   });
   if(water && state.time>=(state.shore?.next??8)) {
-    candidates.push({kind:'shore',to:{x:2,z:4},score:34});
+    const memory=shoreMemory(state);
+    candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score,
+      reason:{need:state.curiosity,place:shoreId,evidence:memory.evidence}});
   }
   candidates.sort((a,b)=>b.score-a.score);
   for(let attempt=0;attempt<4;attempt++) {
@@ -175,12 +179,13 @@ function finish(state,task,buildings,summary) {
       record(state,`Procurei por ${task.b.name}, mas o lugar mudou.`);
     } else {
       if(task.kind==='eat' && (state.stores[task.id]??0)>state.time) {
-        remember(state,task.id,'vazia');
+        remember(state,task.id,'vazia',{intention:'eat',expected:task.reason?.evidence?.outcome});
         record(state,`Encontrei a horta sem frutas: ${existing.name}. Vou procurar em outro lugar.`,'horta vazia',summary);
         state.activity=null;
         return;
       }
-      remember(state,task.id,task.kind==='eat'?'frutas':'descanso');
+      remember(state,task.id,task.kind==='eat'?'frutas':'descanso',
+        {intention:task.kind,expected:task.reason?.evidence?.outcome});
       const learned=++state.memory[task.id].uses===1;
       if(learned) {
         const purpose=task.kind==='eat'?'encontrar frutas':'dormir';
@@ -207,6 +212,7 @@ function finish(state,task,buildings,summary) {
     return;
   } else if(task.kind==='shore') {
     if(!state.shore) record(state,'Descobri a margem do lago. A água faz um barulho baixinho.','lugar',summary);
+    remember(state,shoreId,'água',{intention:'shore'});
     state.shore={visits:(state.shore?.visits??0)+1,next:state.time+85};
     state.activity={kind:'linger',until:state.time+4};
     state.action='Observando o lago';
@@ -255,32 +261,32 @@ function observeFauna(state,water) {
   return false;
 }
 
-function addThought(state,message) {
+function addThought(state,message,reason) {
   state.thoughts??=[];
-  if(state.thoughts[0]?.message===message) return;
-  state.thoughts.unshift({time:state.time,message});
+  if(state.thoughts[0]?.message===message&&JSON.stringify(state.thoughts[0].reason)===JSON.stringify(reason)) return;
+  state.thoughts.unshift({time:state.time,message,reason});
   if(state.thoughts.length>10) state.thoughts.pop();
 }
 
 function think(state,task,water) {
-  const learned=task.id && state.memory[task.id]?.uses;
-  const empty=task.kind==='eat'?lastEmptyGarden(state,task.id):null;
+  const evidence=task.reason?.evidence;
+  const empty=task.reason?.reconsidered?.name;
   const ideas={
-    eat:()=>state.hunger>=85?
-      (empty?`Estou com muita fome. Encontrei ${empty} sem frutas. Vou correr até outro lugar: ${task.b.name}.`:
-        `Estou com muita fome. Vou correr até este lugar: ${task.b.name}.`):empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
-      (learned||foodMemory(state,task.id).foundFruit)?`Estou com fome. Já encontrei frutas no local: ${task.b.name}.`:
+    eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
+      evidence?.outcome==='frutas'?`Lembro de ter encontrado frutas aqui: ${task.b.name}. Vou tentar de novo.`:
+      evidence?.outcome==='vazia'?`Na última visita não achei frutas em ${task.b.name}. Já faz um tempo, vou conferir.`:
       `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
-    sleep:()=>learned?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
+    sleep:()=>evidence?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
       `Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
-    shore:()=>state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
+    shore:()=>evidence?.outcome==='encontro'?'Lembro de ter observado um bichinho na margem. Vou ver o que encontro hoje.':
+      evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
     greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
     explore:()=>water && state.shore?'Já conheço a margem. Agora quero explorar outro canto.':
       'Quero conhecer melhor a clareira. Vou explorar outro canto.'
   };
-  addThought(state,ideas[task.kind]());
+  addThought(state,ideas[task.kind](),task.reason);
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
@@ -314,12 +320,15 @@ export function tick(state,player=null,summary=null) {
     if(pose) {
       state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
       if(state.time<task.until) return;
+      const place=distance(state,{x:2,z:4})<=2?shoreId:`clareira:${Math.round(state.x/3)}:${Math.round(state.z/3)}`;
+      remember(state,place,'encontro',{animal:animal.kind,intention:'observe'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
     }
     state.activity=task=null;
   }
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
-  if(!urgent && state.hunger<68 && state.energy>30 && observeFauna(state,grid.water)) return;
+  if(!urgent && state.hunger<68 && state.energy>30 &&
+    !['eat','sleep'].includes(task?.kind) && observeFauna(state,grid.water)) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;

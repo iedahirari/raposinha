@@ -1,4 +1,4 @@
-import {advance} from './simulation.mjs?v=fauna-livre-1';
+import {advance} from './simulation.mjs?v=grafo-2';
 
 self.onmessage=({data:{state,now}})=>{
   const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
