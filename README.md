@@ -13,7 +13,7 @@ Raposa de Pedra é um protótipo de bichinho virtual com câmera de cima. Você 
 - **Autonomia.** Fome, energia, curiosidade e afinidade influenciam o que a raposinha decide fazer.
 - **Memória.** Ela lembra dos lugares onde comeu e descansou. Usa rotas A* para contornar árvores e construções.
 - **Companhia.** Alimentar e brincar fortalece o vínculo. Ela pode se aproximar por iniciativa própria.
-- **Diário.** Ao voltar, veja quantas vezes ela comeu, dormiu e encontrou sementes. A simulação cobre até 24 horas de ausência, e o progresso fica salvo no mesmo navegador.
+- **Caderninho.** Abra o menu separado para ler pensamentos, descobertas, aprendizados e as atividades das últimas cinco ausências registradas. A simulação cobre até 24 horas de ausência, e o progresso fica salvo no mesmo navegador.
 
 ## Controles no PC
 

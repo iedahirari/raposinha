@@ -1,17 +1,15 @@
+import {makeNotebook} from './notebook.mjs';
 import {makeGrid,route} from './navigation.mjs';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
 const notice=document.querySelector('#notice');
-const journal=document.querySelector('#journal');
-const progress=document.querySelector('#progress');
 const satiety=document.querySelector('#satiety');
 const satietyStatus=document.querySelector('#satiety-status');
 const energy=document.querySelector('#energy');
 const energyStatus=document.querySelector('#energy-status');
 const action=document.querySelector('#action');
-const returnNote=document.querySelector('#return');
 const nearby=document.querySelector('#nearby');
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const feed=document.querySelector('#feed');
@@ -24,6 +22,7 @@ try {
 } catch {}
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
+const notebook=makeNotebook(()=>state,()=>returning,()=>{keys.clear();steps=[];});
 
 let noticeTimer;
 function announce(message) {
@@ -39,6 +38,7 @@ function catchUp() {
   returning=true;
   steps=[];
   keys.clear();
+  notebook.refresh();
   announce('Descobrindo o que a raposinha fez enquanto você estava fora…');
   let worker;
   function finish(result) {
@@ -47,16 +47,15 @@ function catchUp() {
     Object.assign(visual,{x:state.x,z:state.z,angle:state.angle});
     returning=false;
 
-    const {meals,naps,seeds}=result.summary;
-    const highlight=state.events.find(event=>event.time>state.time-result.seconds && event.type==='semente')
-      ?? state.events.find(event=>event.time>state.time-result.seconds);
-    returnNote.textContent=`Enquanto você estava fora · Refeições: ${meals} · Cochilos: ${naps} · Sementes: ${seeds}`;
-    announce(highlight?.message ?? 'Veja no diário o resumo da sua ausência.');
+    const entries=result.summary.entries??[];
+    state.absences=[{...result.summary,entries,seconds:result.seconds,at:now},...(state.absences??[])].slice(0,5);
+    const highlight=entries.find(event=>event.type==='semente'||event.type==='lugar')??entries[0];
+    announce(highlight?.message ?? 'Veja no caderninho o resumo da sua ausência.');
     updateStatus();
     save();
   }
   function fallback() {
-    const summary={meals:0,naps:0,seeds:0};
+    const summary={meals:0,naps:0,seeds:0,entries:[]};
     const seconds=advance(state,now,null,summary);
     finish({state,summary,seconds});
   }
@@ -114,22 +113,13 @@ function updateNeed(meter,status,value,active,copy,unit) {
 
 const foodCopy={good:'Saciada',low:'Com fome',urgent:'Muita fome'};
 const energyCopy={good:'Descansada',low:'Cansada',urgent:'Exausta'};
-let journalSignature='';
 function updateStatus() {
   action.textContent=state.action;
   const foodAction=['Comendo','Procurando frutas'].includes(state.action)?state.action:null;
   const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
   updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
   updateNeed(energy,energyStatus,state.energy,restAction,energyCopy,'');
-  progress.textContent=`${state.seeds} sementes · Afinidade ${state.affinity}%`;
-  const signature=JSON.stringify(state.journal);
-  if(signature===journalSignature) return;
-  journalSignature=signature;
-  journal.replaceChildren(...state.journal.map(message=>{
-    const item=document.createElement('li');
-    item.textContent=message;
-    return item;
-  }));
+  notebook.refresh();
 }
 
 function selectBuild(type) {
@@ -186,7 +176,7 @@ canvas.addEventListener('wheel',event=>{
 document.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>{keys.clear();steps=[];});
 document.addEventListener('keydown',event=>{
-  if(returning || event.altKey || event.ctrlKey || event.metaKey) return;
+  if(notebook.isOpen() || returning || event.altKey || event.ctrlKey || event.metaKey) return;
   if(directions[event.code]) {
     event.preventDefault();
     keys.add(event.code);

@@ -24,10 +24,20 @@ export function upgrade(saved) {
     events:[],stores:{},activity:null,greetAfter:0,seedReady:seedSpots.map(()=>0)};
 }
 
-export function record(state,message,type='interação') {
+export function record(state,message,type='interação',summary=null) {
+  const event={time:state.time,type,message};
+  if(summary?.entries) {
+    summary.entries.unshift(event);
+    if(summary.entries.length>12) summary.entries.pop();
+  }
+  if(type==='semente'||type==='lugar') {
+    state.discoveries??=state.events.filter(event=>event.type==='semente'||event.type==='lugar').slice(0,24);
+    state.discoveries.unshift(event);
+    if(state.discoveries.length>24) state.discoveries.pop();
+  }
   state.journal.unshift(message);
   state.journal.length=Math.min(state.journal.length,12);
-  state.events.unshift({time:state.time,type,message});
+  state.events.unshift(event);
   state.events.length=Math.min(state.events.length,40);
 }
 
@@ -36,10 +46,13 @@ function random(state) {
   return state.rng/4294967296;
 }
 
-function discover(state,buildings) {
+function discover(state,buildings,summary) {
   for(const b of buildings) {
     const id=key(b);
-    if(!state.memory[id] && distance(state,b)<=3.5) state.memory[id]={...b,uses:0};
+    if(!state.memory[id] && distance(state,b)<=3.5) {
+      state.memory[id]={...b,uses:0};
+      record(state,`Encontrei um lugar novo na clareira: ${b.name}.`,'lugar',summary);
+    }
   }
 }
 
@@ -92,11 +105,15 @@ function finish(state,task,buildings,summary) {
       delete state.memory[task.id];
       record(state,`Procurei por ${task.b.name}, mas o lugar mudou.`);
     } else {
-      state.memory[task.id].uses++;
+      const learned=++state.memory[task.id].uses===1;
+      if(learned) {
+        const purpose=task.kind==='eat'?'encontrar frutas':'dormir';
+        record(state,`Aprendi onde posso ${purpose}: ${existing.name}.`,'aprendizado',summary);
+      }
       if(task.kind==='eat') {
         state.hunger=8;
         state.stores[task.id]=state.time+35;
-        record(state,'Comi frutas no local: '+existing.name+'.','refeição');
+        record(state,'Comi frutas no local: '+existing.name+'.','refeição',summary);
         if(summary) summary.meals++;
         state.activity={kind:'chew',until:state.time+1.5};
         state.action='Comendo';
@@ -104,14 +121,14 @@ function finish(state,task,buildings,summary) {
       }
       state.activity={kind:'asleep'};
       state.action='Dormindo';
-      record(state,'Comecei a dormir no local: '+existing.name+'.','sono');
+      record(state,'Comecei a dormir no local: '+existing.name+'.','sono',summary);
       if(summary) summary.naps++;
       return;
     }
   } else if(task.kind==='sniff') {
     state.seeds++;
     state.seedReady[task.id]=state.time+300;
-    record(state,'Farejei e encontrei uma semente na clareira.','semente');
+    record(state,'Farejei e encontrei uma semente na clareira.','semente',summary);
     if(summary) summary.seeds++;
     state.activity={kind:'sniffing',until:state.time+2};
     return;
@@ -149,7 +166,7 @@ export function tick(state,player=null,summary=null) {
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
-  discover(state,buildings);
+  discover(state,buildings,summary);
   task??=choose(state,player,grid.cells);
   state.activity=task;
   state.action=task?labels[task.kind]:'Descansando';

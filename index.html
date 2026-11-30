@@ -24,13 +24,21 @@
         <meter id="energy" min="0" max="100" low="16" high="59" optimum="100"></meter>
       </div>
     </section>
-    <details>
-      <summary>Diário da raposinha</summary>
-      <p id="progress"></p>
-      <p id="return"></p>
-      <ol id="journal"></ol>
-    </details>
   </section>
+  <button id="open-notebook" type="button" aria-haspopup="dialog">Caderninho</button>
+  <dialog id="notebook" aria-labelledby="notebook-title">
+    <header class="notebook-heading">
+      <h2 id="notebook-title">Caderninho da raposinha</h2>
+      <form method="dialog"><button type="submit" aria-label="Fechar caderninho">Fechar</button></form>
+    </header>
+    <nav aria-label="Páginas do caderninho">
+      <button type="button" data-page="thoughts" aria-pressed="true">Pensamentos</button>
+      <button type="button" data-page="discoveries" aria-pressed="false">Descobertas</button>
+      <button type="button" data-page="learning" aria-pressed="false">Aprendizados</button>
+      <button type="button" data-page="away" aria-pressed="false">Enquanto você estava fora</button>
+    </nav>
+    <section id="notebook-page" class="notebook-page"></section>
+  </dialog>
   <p id="notice" role="status" hidden></p>
   <div id="nearby" aria-label="Cuidar da raposinha" hidden>
     <button id="feed" type="button"><kbd>E</kbd> Alimentar</button>

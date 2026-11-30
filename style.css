@@ -113,3 +113,39 @@ kbd {
   #notice { top: auto; bottom: 10.4rem; }
   #nearby { bottom: 7rem; }
 }
+
+#open-notebook {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  color: #2b211b;
+  background: var(--amber);
+  border-color: #553f31;
+  font-weight: 700;
+}
+#notebook {
+  color-scheme: light;
+  color: #352a20;
+  background: #f6edd9;
+  border: 2px solid #9a795a;
+  border-radius: .85rem;
+  box-shadow: 0 .8rem 3rem #172b2280;
+  width: min(42rem, calc(100% - 2rem));
+  max-height: 84dvh;
+  padding: 1.15rem;
+}
+#notebook::backdrop { background: #172b2277; }
+.notebook-heading { display: flex; justify-content: space-between; align-items: center; gap: .55rem; }
+.notebook-heading h2, .notebook-page h3 { font-family: Georgia, serif; margin: 0; }
+.notebook-heading h2 { font-size: clamp(1.25rem, 4vw, 1.85rem); }
+#notebook nav { display: flex; flex-wrap: wrap; gap: .4rem; margin: .85rem 0; }
+#notebook nav button { background: #eee0c5; color: #442f22; border-color: #a58a6c; }
+#notebook nav button[aria-pressed="true"] { background: #4a5e49; color: #fff4dd; border-color: #4a5e49; }
+#notebook :focus-visible { outline-color: #654225; }
+.notebook-page { border-top: 1px solid #c4ad8d; padding-top: .85rem; }
+.notebook-page blockquote { font: italic 1.25rem/1.45 Georgia, serif; margin: .7rem 0; }
+.notebook-page ul { padding-left: 1.25rem; }
+.notebook-page details { color: inherit; border-color: #c4ad8d; margin-top: .65rem; }
+@media (max-width: 900px) {
+  #open-notebook { bottom: 6.7rem; }
+}

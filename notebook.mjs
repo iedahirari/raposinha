@@ -1,0 +1,98 @@
+const thoughts={
+  'Explorando':'Vou dar uma volta e ver o que encontro na clareira.',
+  'Farejando':'Tem alguma coisa escondida por aqui. Vou seguir o cheiro.',
+  'Procurando frutas':'Estou com fome. Vou procurar um lugar onde já encontrei frutas.',
+  'Comendo':'Essas frutas estavam gostosas!',
+  'Procurando abrigo':'Estou cansada. Acho que está na hora de procurar um abrigo.',
+  'Dormindo':'Quando eu acordar, quero explorar mais um pouco.',
+  'Brincando':'É bom brincar quando você está por perto.',
+  'Cumprimentando você':'Que bom que você chegou. Vou dar um oi!',
+  'Indo te cumprimentar':'Olha quem está ali! Vou chegar mais perto.',
+  'Descansando':'Vou ficar por aqui e descansar um pouco.'
+};
+const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Diário de atividades'};
+const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
+
+function element(tag,text) {
+  const node=document.createElement(tag);
+  if(text) node.textContent=text;
+  return node;
+}
+
+function list(items) {
+  const node=element('ul');
+  for(const item of items) node.append(element('li',item));
+  return node;
+}
+
+function elapsed(seconds) {
+  const minutes=Math.floor(seconds/60);
+  if(!minutes) return `${Math.floor(seconds)} s`;
+  const hours=Math.floor(minutes/60);
+  return hours?`${hours} h ${minutes%60} min`:`${minutes} min`;
+}
+
+export function makeNotebook(getState,isReturning,stopPlayer) {
+  const dialog=document.querySelector('#notebook');
+  const content=document.querySelector('#notebook-page');
+  const buttons=[...dialog.querySelectorAll('[data-page]')];
+  let page='thoughts',renderedPage,signature='';
+
+  function refresh() {
+    if(!dialog.open) return;
+    const state=getState();
+    const returning=isReturning();
+    const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar'].includes(event.type));
+    const learned=Object.values(state.memory).filter(place=>place.uses>0);
+    const values={thoughts:[state.action,state.affinity,state.journal],discoveries:[state.seeds,discoveries],
+      learning:learned,away:[state.absences,returning]};
+    const latest=JSON.stringify([page,values[page]]);
+    if(latest===signature) return;
+    signature=latest;
+    const openDetails=renderedPage===page?[...content.querySelectorAll('details')].map(node=>node.open):[];
+    renderedPage=page;
+    content.replaceChildren(element('h3',titles[page]));
+    if(page==='thoughts') {
+      content.append(element('blockquote',thoughts[state.action]??thoughts.Explorando));
+      content.append(element('p',`Afinidade com você · ${state.affinity}%`));
+      const recent=element('details');
+      recent.open=openDetails[0]??false;
+      recent.append(element('summary','Atividades recentes'),list(state.journal));
+      content.append(recent);
+    } else if(page==='discoveries') {
+      content.append(element('p',`Sementes encontradas · ${state.seeds}`));
+      content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
+    } else if(page==='learning') {
+      content.append(learned.length?list(learned.map(place=>{
+        const use=place.type==='toca'?'dormir':'encontrar frutas';
+        return `Aprendi que posso ${use} aqui: ${place.name}. Visitas úteis: ${place.uses}.`;
+      })):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
+    } else {
+      if(returning) content.append(element('p','Reunindo as atividades da sua ausência…'));
+      const absences=state.absences??[];
+      if(!absences.length && !returning) content.append(element('p','Ao voltar depois de ficar fora, você poderá ler o que fiz na clareira.'));
+      for(const [index,absence] of absences.entries()) {
+        const session=element('details');
+        session.open=openDetails[index]??(index===0);
+        session.append(element('summary',`${date.format(absence.at)} · ${elapsed(absence.seconds)} simulados`));
+        session.append(element('p',`Refeições: ${absence.meals} · Cochilos: ${absence.naps} · Sementes: ${absence.seeds}`));
+        if(absence.entries.length) session.append(list(absence.entries.map(event=>event.message)));
+        else session.append(element('p','Passeei pela clareira nesse período.'));
+        content.append(session);
+      }
+    }
+  }
+
+  document.querySelector('#open-notebook').onclick=()=>{
+    stopPlayer();
+    dialog.showModal();
+    signature='';
+    refresh();
+  };
+  for(const button of buttons) button.onclick=()=>{
+    page=button.dataset.page;
+    for(const option of buttons) option.setAttribute('aria-pressed',String(option===button));
+    refresh();
+  };
+  return {refresh,isOpen:()=>dialog.open};
+}
