@@ -1,7 +1,7 @@
 import {loadWorldRenderer} from './fox-renderer.mjs?v=sapinho-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
-import {makeNotebook} from './notebook.mjs?v=memoria-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=toca-1';
+import {makeNotebook} from './notebook.mjs?v=descobertas-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=descobertas-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -63,7 +63,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=toca-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=descobertas-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});

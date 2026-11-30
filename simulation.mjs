@@ -19,7 +19,44 @@ export function fresh(now) {
     action:'Explorando',buildings:[],journal:['Acordei na clareira.']});
 }
 
+const seedDiscovery='Farejei e encontrei uma semente na clareira.';
+const discoveryTypes=new Set(['semente','lugar']);
+const isKnowledge=event=>discoveryTypes.has(event.type)||event.type==='aprendizado';
+
+function uniqueKnowledge(events,seen=new Set()) {
+  return events.filter(event=>{
+    if(!isKnowledge(event)) return true;
+    if(seen.has(event.message)) return false;
+    seen.add(event.message);
+    return true;
+  });
+}
+
 export function upgrade(saved) {
+  const state=upgradeWorld(saved);
+  const absences=state.absences??[];
+  const history=[...state.events,...(state.discoveries??[]),...absences.flatMap(absence=>absence.entries)];
+  if(state.seeds>0&&!history.some(event=>event.type==='semente')) {
+    history.push({time:0,type:'semente',message:seedDiscovery});
+  }
+  const knowledge=new Set([...history.filter(isKnowledge).map(event=>event.message),
+    ...absences.flatMap(absence=>absence.learned??[])]);
+  const seen=new Set();
+  return {...state,knowledge:[...new Set([...(state.knowledge??[]),...knowledge])],
+    discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
+    events:uniqueKnowledge(state.events),
+    journal:state.journal.filter((message,index,journal)=>!knowledge.has(message)||journal.indexOf(message)===index),
+    absences:absences.slice().reverse().map(absence=>{
+      const learned=(absence.learned??[]).filter(message=>{
+        if(seen.has(message)) return false;
+        seen.add(message);
+        return true;
+      });
+      return {...absence,learned,entries:uniqueKnowledge(absence.entries,seen)};
+    }).reverse()};
+}
+
+function upgradeWorld(saved) {
   if(saved.version===3) return saved;
   if(saved.version===2) {
     const rename=text=>text.replaceAll('rocha abrigada',home.name);
@@ -39,16 +76,16 @@ export function upgrade(saved) {
 
 export function record(state,message,type='interação',summary=null) {
   const event={time:state.time,type,message};
+  if(isKnowledge(event)) {
+    if(state.knowledge.includes(message)) return;
+    state.knowledge.push(message);
+  }
   if(type==='aprendizado' && summary?.learned) summary.learned.push(message);
-  if(summary?.entries) {
+  else if(summary?.entries) {
     summary.entries.unshift(event);
     if(summary.entries.length>12) summary.entries.pop();
   }
-  if(type==='semente'||type==='lugar') {
-    state.discoveries??=state.events.filter(event=>event.type==='semente'||event.type==='lugar').slice(0,24);
-    state.discoveries.unshift(event);
-    if(state.discoveries.length>24) state.discoveries.pop();
-  }
+  if(discoveryTypes.has(type)) state.discoveries.unshift(event);
   state.journal.unshift(message);
   state.journal.length=Math.min(state.journal.length,12);
   state.events.unshift(event);
@@ -164,7 +201,7 @@ function finish(state,task,buildings,summary) {
   } else if(task.kind==='sniff') {
     state.seeds++;
     state.seedReady[task.id]=state.time+300;
-    record(state,'Farejei e encontrei uma semente na clareira.','semente',summary);
+    record(state,seedDiscovery,'semente',summary);
     if(summary) summary.seeds++;
     state.activity={kind:'sniffing',until:state.time+2};
     return;

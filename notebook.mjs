@@ -69,17 +69,20 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
       content.append(element('p',`Sementes encontradas · ${state.seeds}`));
       content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
     } else if(page==='learning') {
-      const notes=learned.map(place=>{
+      const visits=new Map();
+      for(const place of learned) {
         const use=place.type==='toca'?'dormir':'encontrar frutas';
-        return `Aprendi que posso ${use} aqui: ${place.name}. Visitas úteis: ${place.uses}.`;
-      });
+        const note=`Aprendi que posso ${use} aqui: ${place.name}.`;
+        visits.set(note,(visits.get(note)??0)+place.uses);
+      }
+      const notes=[...visits].map(([note,count])=>`${note} Visitas úteis: ${count}.`);
       for(const [id,edges] of Object.entries(state.memoryGraph??{})) {
         if(state.memory[id]&&edges[0]?.outcome==='vazia') {
           notes.push(`Na última visita, não encontrei frutas no local: ${state.memory[id].name}.`);
         }
       }
       if(state.shore) notes.push(`Aprendi o caminho até a margem do lago. Visitas: ${state.shore.visits}.`);
-      content.append(notes.length?list(notes):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
+      content.append(notes.length?list(new Set(notes)):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…'));
       const absences=state.absences??[];
@@ -93,7 +96,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
           session.append(element('h4','O que aprendi'),list(absence.learned));
         }
         if(absence.entries.length) session.append(list(absence.entries.map(event=>event.message)));
-        else session.append(element('p','Passeei pela clareira nesse período.'));
+        else if(!absence.learned?.length) session.append(element('p','Passeei pela clareira nesse período.'));
         content.append(session);
       }
     }
