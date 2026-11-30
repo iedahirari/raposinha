@@ -90,7 +90,7 @@ export function stepFauna(animals,time,fox,water,buildings=[]) {
     if(!water&&kind!=='bird'||time<animal.arrive) continue;
     const familiar=animal.acquaintances?.fox?.visits??0;
     const startled=fox.action!=='Dormindo'&&distance(to,fox)<
-      (kind==='bird'?1.45:kind==='frog'?1.05:1.25)*(familiar>=3?.5:1);
+      (kind==='bird'?1.45:kind==='frog'?1.05:1.25)*(familiar>=3||['Investigando um movimento','Observando a clareira'].includes(fox.action)? .5 : 1);
     if(time<animal.next&&!startled) continue;
     animal.model??=newModel();
     closeDecision(animal,time,animals,startled);

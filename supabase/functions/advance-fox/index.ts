@@ -1,4 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.98.0';
+import {fetchSuzanoWeather} from '../../../suzano.mjs';
 import {runUnattended} from './progress.mjs';
 
 Deno.serve(async request=>{
@@ -20,7 +21,14 @@ Deno.serve(async request=>{
   }
   if(!data) return Response.json({advanced:false,reason:'waiting-for-first-save'});
 
-  const state=runUnattended(data.state,Date.now());
+  const now=Date.now();
+  if(now-data.state.savedAt<60_000) return Response.json({advanced:false,reason:'recent-save'});
+  if(now-data.state.savedAt<=60*60_000) {
+    try {data.state.suzanoWeather=await fetchSuzanoWeather();} catch {
+      console.warn('Current Suzano weather unavailable');
+    }
+  }
+  const state=runUnattended(data.state,now);
   if(!state) return Response.json({advanced:false,reason:'recent-save'});
   const result=await table().update({state,revision:data.revision+1})
     .eq('id',1).eq('revision',data.revision).select('revision').maybeSingle();

@@ -25,7 +25,7 @@ export function fresh(now) {
 }
 
 const seedDiscovery='Farejei e encontrei uma semente na clareira.';
-const discoveryTypes=new Set(['semente','lugar','encontro']);
+const discoveryTypes=new Set(['semente','lugar','encontro','clima']);
 const isKnowledge=event=>discoveryTypes.has(event.type)||event.type==='aprendizado';
 
 const legacyEncounters={
@@ -181,6 +181,22 @@ function choose(state,player,grid,water) {
       reason:{need:state.curiosity,place:shoreId,evidence:memory.evidence,
         phase:state.perception.phase,hearsWater:state.perception.hearsWater,question,wantsCompany}});
   }
+  if(state.hunger<60&&state.energy>35&&state.time>=(state.seekAnimalAfter??0)) {
+    for(const [animalIndex,animal] of state.animals.entries()) {
+      if(!water&&animal.kind!=='bird') continue;
+      const pose=faunaPose(animal,state.time);
+      const gap=distance(state,pose);
+      const range=animal.kind==='fish'?2.5*state.perception.light:3.4;
+      if(pose.y>.55||gap<1.25||gap>range) continue;
+      const fraction=(gap-.95)/gap;
+      const to={x:state.x+(pose.x-state.x)*fraction,z:state.z+(pose.z-state.z)*fraction};
+      if(walkable(to.x,to.z,[...wildlife,...state.buildings],water)) {
+        const meetings=state.social?.friends[animalIndex]?.meetings??0;
+        candidates.push({kind:'investigate',animalIndex,to,score:45+state.curiosity*.25-gap*3+
+          (meetings<3?8:0)+(100-(state.social?.company??55))*.11});
+      }
+    }
+  }
   candidates.sort((a,b)=>b.score-a.score);
   const exploration=[];
   for(let attempt=0;attempt<4;attempt++) {
@@ -276,22 +292,25 @@ const encounterNotes={
   fish:'Na margem do lago, parei para acompanhar um peixe nadando perto de mim.'
 };
 
-function contactPose(state,animal,water) {
+function contactPose(state,animal,water,interested=false) {
   if(!water&&animal.kind!=='bird') return null;
   const pose=faunaPose(animal,state.time);
-  return animalCue(state,pose)?pose:null;
+  const heard=interested&&animal.kind!=='fish'&&pose.y<=.5&&distance(state,pose)<=1.25;
+  return animalCue(state,pose)||heard?pose:null;
 }
 
-function observeFauna(state,water) {
-  if(state.time<(state.observeAfter??0)) return false;
+function observeFauna(state,water,preferred) {
+  const interested=preferred!==undefined;
+  if(!interested&&state.time<(state.observeAfter??0)) return false;
   for(const [index,animal] of state.animals.entries()) {
-    const pose=contactPose(state,animal,water);
+    if(interested&&index!==preferred) continue;
+    const pose=contactPose(state,animal,water,interested);
     if(!pose) continue;
     state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
     state.action='Observando a clareira';
-    state.activity={kind:'observe',animalIndex:index,until:state.time+1.5};
+    state.activity={kind:'observe',animalIndex:index,interested,until:state.time+1.5};
     state.observeAfter=state.time+45;
-    addThought(state,'Vi algo se mexer perto de mim. Vou parar e olhar melhor.',
+    if(!interested) addThought(state,'Vi algo se mexer perto de mim. Vou parar e olhar melhor.',
       {phase:state.perception.phase,sense:'visão'});
     return true;
   }
@@ -345,6 +364,7 @@ function think(state,task,water) {
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
+    investigate:()=> 'Percebi movimento por perto. Quero chegar devagar e descobrir quem está ali.',
     greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
     explore:()=>state.perception.ownTrail&&!task.knownTrail?'Reconheço meu cheiro aqui. Vou farejar outro canto.':
       state.perception.phase==='noite'?'Está escuro. Vou farejar o caminho enquanto exploro.':
@@ -356,7 +376,7 @@ function think(state,task,water) {
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
-  greet:'Indo te cumprimentar',sniff:'Farejando',shore:'Indo à margem do lago'};
+  greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
   state.hunger=clamp(state.hunger+.32);
@@ -382,12 +402,18 @@ export function tick(state,player=null,summary=null,timestamp) {
   }
   state.energy=clamp(state.energy-.23);
   state.perception=perceive(state,grid.water,timestamp);
+  if(state.perception.rain&&!state.rainExperience) {
+    state.rainExperience={time:state.time,phase:state.perception.phase};
+    const thought='O céu está pingando! Será que o chão muda de cheiro quando chove? Quero farejar quando passar.';
+    addThought(state,thought,{sense:'chuva',phase:state.perception.phase});
+    record(state,'Percebi a chuva pela primeira vez e fiquei curiosa com os cheiros da clareira.','clima',summary);
+  }
   rememberStep(state);
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
   if(task?.kind==='observe') {
     const animal=state.animals[task.animalIndex];
-    const pose=!urgent&&animal&&contactPose(state,animal,grid.water);
+    const pose=!urgent&&animal&&contactPose(state,animal,grid.water,task.interested);
     if(pose) {
       state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
       if(state.time<task.until) return;
@@ -423,7 +449,8 @@ export function tick(state,player=null,summary=null,timestamp) {
   }
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
   if(!urgent && state.hunger<68 && state.energy>30 &&
-    !['eat','sleep'].includes(task?.kind) && observeFauna(state,grid.water)) return;
+    (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
+      !['eat','sleep'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
@@ -432,6 +459,7 @@ export function tick(state,player=null,summary=null,timestamp) {
     task=choose(state,player,grid.cells,grid.water);
     if(task) {
       think(state,task,grid.water);
+      if(task.kind==='investigate') state.seekAnimalAfter=state.time+25;
       if(task.kind==='sniff'&&!urgent) task.alertUntil=state.time+1.5;
     }
   }

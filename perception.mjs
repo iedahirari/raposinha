@@ -21,8 +21,9 @@ export function perceive(state,water,timestamp) {
   const cell=traceCell(state);
   const ownTrail=cell!==state.traceCell&&hasOwnTrail(state,state);
   const weather=state.suzanoWeather;
-  const cloud=weather&&Number.isFinite(timestamp)&&Math.abs(timestamp-weather.observedAt)<=3600000?weather.cloud:0;
-  return {phase,light:light*(1-cloud*.32),ownTrail,hearsWater:water&&distance(state,pond)<=5.5};
+  const recent=weather&&Number.isFinite(timestamp)&&Math.abs(timestamp-weather.observedAt)<=3600000;
+  const cloud=recent?weather.cloud:0;
+  return {phase,light:light*(1-cloud*.32),ownTrail,rain:recent?weather.rain:undefined,hearsWater:water&&distance(state,pond)<=5.5};
 }
 
 export function rememberStep(state) {
