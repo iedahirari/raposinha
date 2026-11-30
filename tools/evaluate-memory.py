@@ -7,10 +7,10 @@ import subprocess
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
-import {learnFruit,predictFruit} from './forecast.mjs';
-import {fresh,tick,advance,upgrade} from './simulation.mjs';
-import {perceive,rememberStep} from './perception.mjs?v=percepcao-1';
-import {remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
+import {learnFruit,predictFruit} from './src/sim/forecast.mjs';
+import {fresh,tick,advance,upgrade} from './src/sim/simulation.mjs';
+import {perceive,rememberStep} from './src/sim/perception.mjs?v=percepcao-1';
+import {remember,shoreId,shoreMemory} from './src/sim/memory.mjs?v=percepcao-1';
 
 const favorite={type:'horta',name:'horta favorita',x:-2,z:0};
 const alternate={type:'horta',name:'horta nova',x:0,z:0};

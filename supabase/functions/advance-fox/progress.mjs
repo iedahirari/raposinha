@@ -1,4 +1,4 @@
-import {advance,upgrade} from '../../../simulation.mjs';
+import {advance,upgrade} from '../../../src/sim/simulation.mjs';
 
 const minute=60_000;
 const maxBatch=10*minute;

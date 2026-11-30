@@ -1,10 +1,10 @@
-import {faunaPose,stepFauna} from './fauna.mjs';
+import {faunaPose,stepFauna} from '../sim/fauna.mjs';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
   const loader=new GLTFLoader();
   const [{scene:model},{scene:clearing}]=await Promise.all([
-    loader.loadAsync(new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href),
-    loader.loadAsync(new URL('./assets/clareira.glb?v=sapinho-2',import.meta.url).href)
+    loader.loadAsync(new URL('../../preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href),
+    loader.loadAsync(new URL('../../assets/clareira.glb?v=sapinho-2',import.meta.url).href)
   ]);
   const root=model.getObjectByName('FoxRoot');
   const head=model.getObjectByName('HeadPivot');

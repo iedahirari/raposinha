@@ -1,5 +1,5 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.98.0';
-import {fetchSuzanoWeather} from '../../../suzano.mjs';
+import {fetchSuzanoWeather} from '../../../src/sim/suzano.mjs';
 import {runUnattended} from './progress.mjs';
 
 Deno.serve(async request=>{

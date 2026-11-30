@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,upgrade,advance,tick,stepSeconds,walkable} from '../simulation.mjs';
+import {fresh,upgrade,advance,tick,stepSeconds,walkable} from '../src/sim/simulation.mjs';
 
 const hour=3_600_000;
 const snapshot=state=>JSON.parse(JSON.stringify(state));

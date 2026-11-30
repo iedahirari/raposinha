@@ -6,9 +6,8 @@ function adaptCapacity(model,error) {
   const recent=model.errors??=[];
   recent.push(Math.abs(error));
   if(recent.length<windowSize*2) return;
-  const mean=values=>values.reduce((total,value)=>total+value,0)/values.length;
-  const previous=mean(recent.slice(0,windowSize));
-  const current=mean(recent.slice(windowSize));
+  const previous=mean(recent,0,windowSize);
+  const current=mean(recent,windowSize,recent.length);
   if(current>=.42&&previous-current<.035) {
     const unit=model.hidden.length;
     const weights=Array.from({length:model.hidden[0].length},
@@ -21,8 +20,17 @@ function adaptCapacity(model,error) {
     recent.splice(0,windowSize);
   }
 }
+function mean(values,from,to) {
+  let total=0;
+  for(let index=from;index<to;index++) total+=values[index];
+  return total/(to-from);
+}
 const sigmoid=value=>1/(1+Math.exp(-value));
-const dot=(weights,values)=>weights.reduce((sum,weight,index)=>sum+weight*values[index],0);
+function dot(weights,values) {
+  let sum=0;
+  for(let index=0;index<weights.length;index++) sum+=weights[index]*values[index];
+  return sum;
+}
 
 function inputs(state,place,phase) {
   const recent=(state.memoryGraph?.[place]??[]).slice(0,4);
@@ -38,10 +46,18 @@ export function newModel() {
   return {hidden,output:Array(7).fill(0),visits:0};
 }
 
+// The network has no size cap: adaptCapacity keeps adding hidden units
+// whenever learning stalls, so every loop below follows model.hidden.length.
 function forward(model,features) {
-  const hidden=model.hidden.map(weights=>Math.tanh(dot(weights,features)));
-  const probability=sigmoid(dot(model.output,[...hidden,1]));
-  return {hidden,probability};
+  const units=model.hidden.length, output=model.output;
+  const hidden=new Array(units);
+  let sum=0;
+  for(let unit=0;unit<units;unit++) {
+    hidden[unit]=Math.tanh(dot(model.hidden[unit],features));
+    sum+=output[unit]*hidden[unit];
+  }
+  sum+=output[units];
+  return {hidden,probability:sigmoid(sum)};
 }
 
 export function predictFruit(state,place,phase=state.perception?.phase) {
@@ -63,9 +79,10 @@ export function learnFruit(state,place,found) {
 export function train(model,features,reward) {
   const {hidden,probability}=forward(model,features);
   const error=reward-probability;
-  for(const [index,weights] of model.hidden.entries()) {
+  for(let index=0;index<hidden.length;index++) {
+    const weights=model.hidden[index];
     const gradient=error*model.output[index]*(1-hidden[index]**2);
-    for(const [feature,value] of features.entries()) weights[feature]+=rate*gradient*value;
+    for(let feature=0;feature<features.length;feature++) weights[feature]+=rate*gradient*features[feature];
     model.output[index]+=rate*error*hidden[index];
   }
   model.output[hidden.length]+=rate*error;

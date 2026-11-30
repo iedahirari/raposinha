@@ -82,7 +82,7 @@ Com a nuvem configurada, o GitHub Pages exibe um único progresso. Visitantes po
 
    Substitua o UUID de exemplo pelo UUID da conta.
 
-3. Em [supabase-config.mjs](supabase-config.mjs), preencha a URL do projeto e a chave pública **Publishable** disponíveis em **Connect**. Use somente a chave pública no repositório. Publique a configuração no GitHub Pages.
+3. Em [src/cloud/supabase-config.mjs](src/cloud/supabase-config.mjs), preencha a URL do projeto e a chave pública **Publishable** disponíveis em **Connect**. Use somente a chave pública no repositório. Publique a configuração no GitHub Pages.
 4. No navegador onde a raposinha já está salva, abra o jogo publicado e use **Entrar como responsável → Publicar salvamento deste navegador**. Abra o link em uma janela anônima para conferir a visão de visitante.
 
 A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Quando a pessoa responsável volta, o navegador simula a ausência. O navegador mantém a sessão em memória e lê salvamentos locais antigos apenas para a importação inicial. Novas gravações vão ao Supabase.
@@ -102,6 +102,25 @@ A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança 
 4. Depois de publicar o primeiro salvamento, feche o jogo e confira se a revisão e as atividades avançam ao longo dos próximos ciclos. O agendamento depende de o projeto Supabase estar ativo.
 
 Cada execução simula até dez minutos. Após uma interrupção do agendamento, os ciclos seguintes podem recuperar o atraso gradualmente.
+
+### Voz da raposinha (OpenAI)
+
+A Edge Function `fox-voice` dá voz à raposinha: quando chega um evento novo de `clima` ou `encontro`, ela faz uma pergunta, uma fala ou uma hipótese curta, usando só o que percebeu e o que lembra. A resposta segue um formato fixo (Structured Outputs) e é validada antes de aparecer nos pensamentos. Só a conta responsável faz esse pedido, então ninguém mais gasta seus créditos.
+
+1. Crie o segredo da OpenAI no projeto (o valor fica só no Supabase, nunca no navegador):
+
+   ```sh
+   supabase secrets set OPENAI_API_KEY=SUA_CHAVE --project-ref SEU_PROJECT_REF
+   ```
+
+   Opcional: `OPENAI_MODEL` troca o modelo (padrão `gpt-5-mini`).
+2. Publique a função mantendo a verificação de JWT ligada:
+
+   ```sh
+   supabase functions deploy fox-voice --project-ref SEU_PROJECT_REF
+   ```
+
+Sem o segredo, a função responde 503 e o jogo segue normalmente, só que sem a voz.
 
 ## Horário e clima da clareira
 

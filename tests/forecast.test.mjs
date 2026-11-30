@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {newModel,estimate,train} from '../forecast.mjs';
+import {newModel,estimate,train} from '../src/sim/forecast.mjs';
 
 const features=[1,0,0,1,0,.5,1];
 

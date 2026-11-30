@@ -31,6 +31,9 @@ export async function openCloud() {
         row().update(data).eq('id',1).eq('revision',revision);
       const saved=check(await query.select('revision').maybeSingle());
       return saved?.revision??null;
+    },
+    async ask(body) {
+      return check(await client.functions.invoke('fox-voice',{body}));
     }
   };
 }
