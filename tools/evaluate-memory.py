@@ -7,6 +7,7 @@ import subprocess
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCENARIOS = r"""
+import {learnFruit,predictFruit} from './forecast.mjs?v=previsao-1';
 import {fresh,tick,advance,upgrade} from './simulation.mjs';
 import {perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
@@ -23,11 +24,11 @@ for(let seed=1;seed<=100;seed++) {
 
   const control=structuredClone(state);
   tick(control);
-  const choosesReady=control.memoryGraph[oldId][0].outcome==='frutas' && control.hunger===8;
+  const choosesReady=control.memoryGraph[oldId][0].outcome==='frutas' && control.hunger===8 && control.fruitModels[oldId]?.visits===1;
 
   state.stores[oldId]=190;
   tick(state);
-  const sawEmpty=state.memoryGraph[oldId][0].outcome==='vazia' && state.hunger>85;
+  const sawEmpty=state.memoryGraph[oldId][0].outcome==='vazia' && state.hunger>85 && state.fruitModels[oldId]?.visits===1;
   const restored=JSON.parse(JSON.stringify(state));
   for(let tickNumber=0;tickNumber<60 && restored.hunger>20;tickNumber++) tick(restored);
   const ateElsewhere=restored.memoryGraph[newId]?.[0]?.outcome==='frutas' && restored.hunger<20;
@@ -82,10 +83,39 @@ trail.x-=2;
 trail.time+=3;
 const ownTrail=perceive(upgrade(JSON.parse(JSON.stringify(trail))),true).ownTrail;
 
+let experiment=fresh(42);
+function observeSchedule(inverted) {
+  for(const phase of ['amanhecer','noite']) {
+    experiment.time+=108;
+    experiment.perception={phase};
+    for(const id of [oldId,newId]) {
+      const found=(id===oldId)===(phase==='amanhecer')!==inverted;
+      learnFruit(experiment,id,found);
+      remember(experiment,id,found?'frutas':'vazia');
+    }
+  }
+}
+function matchesSchedule(inverted) {
+  return ['amanhecer','noite'].every(phase=>{
+    const old=predictFruit(experiment,oldId,phase).probability;
+    const next=predictFruit(experiment,newId,phase).probability;
+    return (phase==='amanhecer')!==inverted?old>next:next>old;
+  });
+}
+for(let day=0;day<20;day++) observeSchedule(false);
+const learnedSchedule=matchesSchedule(false);
+let daysToReverse=0;
+do {
+  observeSchedule(true);
+  daysToReverse++;
+} while(daysToReverse<20&&!matchesSchedule(true));
+experiment=upgrade(JSON.parse(JSON.stringify(experiment)));
+const retainedSchedule=matchesSchedule(true);
+
 const day=fresh(0);
 const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
 const seconds=advance(day,86400000,null,summary);
-console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
+console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,learnedSchedule,retainedSchedule,daysToReverse,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
 """
 
 
@@ -110,6 +140,9 @@ def main():
     if not all(report[key] for key in ("lightMatters", "timeMemory", "ownTrail")):
         raise SystemExit("A percepção da luz, a memória por período ou o rastro próprio falhou.")
     print("Dia e noite mudam a percepção. Lembrança por período e rastro próprio sobrevivem ao salvamento.")
+    if not report["learnedSchedule"] or not report["retainedSchedule"]:
+        raise SystemExit("A rede não aprendeu a inversão dos horários simulados.")
+    print(f"Rede ajustou o padrão nas duas hortas em {report['daysToReverse']} ciclos de teste e preservou os pesos.")
     if report["seconds"] != 86400 or not all(report[key] > 0 for key in ("meals", "naps", "seeds")):
         raise SystemExit("A simulação de ausência de 24 horas falhou.")
     print("24 horas simuladas com refeições, cochilos e descobertas.")

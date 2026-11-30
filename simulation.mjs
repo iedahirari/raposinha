@@ -1,3 +1,4 @@
+import {learnFruit,predictFruit} from './forecast.mjs?v=previsao-1';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
 import {foodMemory,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
@@ -143,10 +144,12 @@ function choose(state,player,grid,water) {
     const need=kind==='eat'?state.hunger:100-state.energy;
     const memory=kind==='eat'?foodMemory(state,id):null;
     if(need<42 || memory?.blocked) continue;
+    const prediction=kind==='eat'?predictFruit(state,id):undefined;
+    const forecastScore=prediction?Math.min(1,prediction.visits/6)*(prediction.probability-.5)*24:0;
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
-    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,
+    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)-distance(state,b)*1.45});
+      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore-distance(state,b)*1.45});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
     candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
@@ -183,16 +186,29 @@ function finish(state,task,buildings,summary) {
     if(!existing) {
       delete state.memory[task.id];
       if(state.memoryGraph) delete state.memoryGraph[task.id];
+      if(state.fruitModels) delete state.fruitModels[task.id];
       record(state,`Procurei por ${task.b.name}, mas o lugar mudou.`);
     } else {
-      if(task.kind==='eat' && (state.stores[task.id]??0)>state.time) {
-        remember(state,task.id,'vazia',{intention:'eat',expected:task.reason?.evidence?.outcome});
+      const prediction=task.reason?.prediction;
+      const empty=task.kind==='eat'&&(state.stores[task.id]??0)>state.time;
+      if(task.kind==='eat') {
+        const found=!empty;
+        learnFruit(state,task.id,found);
+        if(prediction?.visits>=6&&prediction.phase===state.perception.phase&&
+          (found?prediction.probability<.3:prediction.probability>.7)) {
+          const message=found?`Achei fruta em ${existing.name}. Pensei que estaria vazia.`:
+            `Eu esperava encontrar fruta em ${existing.name}, mas estava vazia.`;
+          addThought(state,message,{prediction,place:task.id,found});
+        }
+      }
+      if(empty) {
+        remember(state,task.id,'vazia',{intention:'eat',expected:task.reason?.evidence?.outcome,prediction});
         record(state,`Encontrei a horta sem frutas: ${existing.name}. Vou procurar em outro lugar.`,'horta vazia',summary);
         state.activity=null;
         return;
       }
       remember(state,task.id,task.kind==='eat'?'frutas':'descanso',
-        {intention:task.kind,expected:task.reason?.evidence?.outcome});
+        {intention:task.kind,expected:task.reason?.evidence?.outcome,prediction});
       const learned=++state.memory[task.id].uses===1;
       if(learned) {
         const purpose=task.kind==='eat'?'encontrar frutas':'dormir';
@@ -279,8 +295,11 @@ function addThought(state,message,reason) {
 function think(state,task,water) {
   const evidence=task.reason?.evidence;
   const empty=task.reason?.reconsidered?.name;
+  const prediction=task.reason?.prediction;
   const ideas={
     eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
+      prediction?.visits>=6&&prediction.probability>.7?`Pelas visitas que fiz, acho que encontro fruta em ${task.b.name} agora. Vou conferir.`:
+      prediction?.visits>=6&&prediction.probability<.4?`Talvez ${task.b.name} esteja sem fruta. Vou conferir mesmo assim.`:
       evidence?.outcome==='frutas'?`Lembro de ter encontrado frutas aqui: ${task.b.name}. Vou tentar de novo.`:
       evidence?.outcome==='vazia'?`Na última visita não achei frutas em ${task.b.name}. Já faz um tempo, vou conferir.`:
       `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,

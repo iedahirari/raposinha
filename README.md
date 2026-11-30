@@ -11,6 +11,7 @@ A clareira é um ambiente interativo para observar e testar a autonomia da Rapos
 - **Decide por conta própria.** Fome, energia, curiosidade e afinidade influenciam sua rotina. Ela procura abrigo, fareja sementes e pode voltar à margem do lago que descobriu.
 - **Aprende com a experiência.** Um grafo de memória registra onde ela encontrou frutas, onde descansou e quais hortas estavam vazias. Essas lembranças influenciam a próxima decisão. Ela usa rotas A* para contornar obstáculos.
 - **Percebe o ambiente.** A raposinha distingue a claridade da noite, reconhece rastros recentes que ela mesma deixou e enxerga a fauna a distâncias menores no escuro. O grafo associa observações confirmadas ao período do dia, e essas lembranças podem motivar uma volta à margem.
+- **Faz previsões.** Uma rede neural pequena por horta estima a disponibilidade de frutas usando o período e as visitas recentes. Ela aprende ao chegar a um lugar e encontrar frutas ou vê-lo vazio. A estimativa entra na escolha junto com fome, distância e memória. Os pesos ficam no salvamento local.
 - **Registra o motivo das escolhas.** Os pensamentos no caderninho são escritos a partir das decisões e experiências da simulação. Você também pode consultar descobertas, aprendizados e atividades de até 24 horas de ausência, simuladas ao reabrir o protótipo.
 
 ## O que queremos investigar
@@ -58,3 +59,11 @@ O projeto simula percepção, memória e decisão. Os testes verificam como esse
 - **Aprendizado de horário e lugar.** Inspiração para associar experiências ao período do dia. [Van der Zee e colegas](https://pubmed.ncbi.nlm.nih.gov/18514517/)
 - **Atividade de raposas-vermelhas.** Referência para a atividade ao entardecer e à noite e sua variação conforme o ambiente. [Estudo no *Journal of Zoology*](https://doi.org/10.1111/jzo.12294)
 - **Curiosidade e aprendizado.** Referência para orientar a exploração pela oportunidade de aprender. [Oudeyer, Kaplan e Hafner](https://infoscience.epfl.ch/entities/publication/35c38488-2f5f-47c8-b02d-6955cde0fa43/articledetails)
+
+
+### Redes neurais e previsão
+
+- **Modelos aprendidos do ambiente.** Inspiração para prever consequências de uma ação. Na clareira, a primeira previsão é a disponibilidade de frutas ao visitar uma horta. [Ha e Schmidhuber, *World Models*](https://arxiv.org/abs/1803.10122) · [Hafner e colegas, *Mastering diverse control tasks through world models*](https://doi.org/10.1038/s41586-025-08744-2)
+- **Escolha com contexto.** Referência para comparar alternativas pelo que se sabe da situação e pelo que se aprende após escolher. [Li e colegas, *A Contextual-Bandit Approach to Personalized News Article Recommendation*](https://arxiv.org/abs/1004.4008)
+- **Confiança nas previsões.** Referência para tratar a saída da rede como estimativa. O caderninho usa linguagem de expectativa e o teste verifica se a previsão se adapta a uma mudança de horário. [Guo e colegas, *On Calibration of Modern Neural Networks*](https://proceedings.mlr.press/v70/guo17a.html)
+- **Treino e armazenamento no navegador.** Referência de ferramentas para fases futuras. A rede atual roda em JavaScript e salva junto com o jogo. [TensorFlow.js](https://www.tensorflow.org/js/guide/save_load)
