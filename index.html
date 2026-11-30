@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Raposa de Pedra</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#a5d5cb;color:#fff;font:16px system-ui}canvas{display:block;width:100vw;height:100dvh}aside,footer,button{background:#172d27;color:#fff;border:1px solid #658675;border-radius:14px;padding:14px}aside,footer{position:absolute;margin:16px}aside{top:0;left:0;max-width:310px}h1{font-size:22px;margin:0}p{margin:8px 0}footer{bottom:0;left:0}button{cursor:pointer;font:inherit}button:focus-visible{outline:3px solid #ffce80}#start{position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);font-size:20px}#aim{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;text-shadow:0 1px 3px black}ol{padding-left:20px;margin:8px 0}
+</style>
+<canvas id="world" aria-label="Clareira da raposinha em primeira pessoa"></canvas>
+<aside><h1>Raposa de Pedra</h1><p id="needs"></p><p id="notice" role="status"></p><details><summary>Diário da raposinha</summary><ol id="journal"></ol></details></aside>
+<span id="aim" aria-hidden="true">+</span>
+<button id="start">Entrar na clareira</button>
+<footer>WASD · andar &nbsp; Mouse · olhar &nbsp; Esc · liberar o mouse<br>1 · colocar toca &nbsp; 2 · colocar horta &nbsp; E · alimentar &nbsp; F · brincar</footer>
+<script type="module" src="./game.js"></script>
+</html>
