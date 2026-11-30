@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Margem do lago · Raposa de Pedra</title>
+<style>
+  * {box-sizing:border-box}
+  body {margin:0;background:#b6c9b4;color:#f9edd4;font:1rem system-ui,sans-serif}
+  main {min-height:100dvh;position:relative}
+  canvas {display:block;width:100%;height:100dvh;touch-action:none;cursor:grab}
+  canvas:active {cursor:grabbing}
+  header,footer {position:absolute;left:clamp(.8rem,4vw,2.5rem);right:clamp(.8rem,4vw,2.5rem);pointer-events:none}
+  header {top:1.5rem}
+  footer {bottom:1.5rem;display:flex;align-items:end;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
+  h1 {font:700 clamp(1.75rem,4vw,3rem)/1.08 Georgia,serif;margin:0}
+  .card {width:fit-content;background:#263b30;border:1px solid #859280;border-radius:.75rem;padding:.75rem 1rem}
+  p {margin:.5rem 0 0}
+  button,a {pointer-events:auto;display:inline-block;color:#262f25;background:#ecd4a1;border:1px solid #746747;border-radius:.55rem;padding:.55rem .8rem;font:600 .9rem system-ui,sans-serif;cursor:pointer}
+  :focus-visible {outline:3px solid white;outline-offset:3px}
+  #feedback {position:absolute;top:45%;left:50%;transform:translateX(-50%);margin:0}
+</style>
+</head>
+<body>
+<main>
+  <canvas id="scene" aria-label="Margem do lago com a raposinha ao pôr do sol"></canvas>
+  <header><div class="card"><h1>Margem do lago</h1><p>Prévia 3D · Raposa de Pedra</p></div></header>
+  <p id="feedback" class="card" role="status">Carregando a clareira…</p>
+  <footer>
+    <div class="card">Arraste para olhar · Role para aproximar<br><p id="activity">A raposinha está observando a água.</p></div>
+    <button id="sniff" type="button" disabled>Ver a raposinha farejar</button>
+    <a href="../">Voltar ao jogo</a>
+  </footer>
+</main>
+<script type="module" src="./scene.js"></script>
+</body>
+</html>
