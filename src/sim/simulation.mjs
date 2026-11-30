@@ -164,11 +164,12 @@ function choose(state,player,grid,water) {
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
       score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?16:0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
   }
+  const obstacles=[...wildlife,...state.buildings];
   if(day&&state.energy<76&&state.hunger<55&&state.time>=(state.restAfter??0)) {
     for(const [x,z] of trees) {
       const to={x:x+1,z};
       const gap=distance(state,to);
-      if(gap>5||!walkable(to.x,to.z,[...wildlife,...state.buildings],water)) continue;
+      if(gap>5||!walkable(to.x,to.z,obstacles,water)) continue;
       candidates.push({kind:'shade',to,score:72-state.energy*.25-gap*2});
     }
   }
@@ -209,7 +210,7 @@ function choose(state,player,grid,water) {
       if(pose.y>.55||gap<1.25||gap>range) continue;
       const fraction=(gap-.95)/gap;
       const to={x:state.x+(pose.x-state.x)*fraction,z:state.z+(pose.z-state.z)*fraction};
-      if(walkable(to.x,to.z,[...wildlife,...state.buildings],water)) {
+      if(walkable(to.x,to.z,obstacles,water)) {
         const meetings=state.social?.friends[animalIndex]?.meetings??0;
         candidates.push({kind:'investigate',animalIndex,to,score:45+state.curiosity*.25-gap*3+
           (meetings<3?8:0)+(100-(state.social?.company??55))*.11});

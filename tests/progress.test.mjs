@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh} from '../simulation.mjs';
+import {fresh} from '../src/sim/simulation.mjs';
 import {runUnattended} from '../supabase/functions/advance-fox/progress.mjs';
 
 const minute=60_000;

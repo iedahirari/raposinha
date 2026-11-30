@@ -53,7 +53,7 @@ function closeDecision(animal,time,animals,startled) {
 
 function pickDestination(animal,fox,buildings,startled,animals,time) {
   const {kind,to,recent=[]}=animal;
-  const candidates=[];
+  let best;
   for(let i=0;i<9;i++) {
     const angle=random(animal)*Math.PI*2;
     let point;
@@ -80,9 +80,9 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     const learned=startled?0:(estimate(animal.model,inputs)-.5)*2.5;
     const score=random(animal)*2+learned+(startled?0:novelty(animal,point)*.7)+(!startled&&company?.8:0)-Number(familiar)*1.25+
       (startled?Math.min(safe,4):Math.min(safe,2)*.25);
-    candidates.push({point,score,inputs});
+    if(!best||score>best.score) best={point,score,inputs};
   }
-  return candidates.sort((a,b)=>b.score-a.score)[0];
+  return best;
 }
 
 export function stepFauna(animals,time,fox,water,buildings=[]) {

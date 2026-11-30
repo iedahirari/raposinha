@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {makeGrid,route,walkable,distance,inPond,pond,mapRadius} from '../navigation.mjs';
+import {makeGrid,route,walkable,distance,inPond,pond,mapRadius} from '../src/sim/navigation.mjs';
 
 test('a rota liga origem e destino só por pontos andáveis', () => {
   const grid=makeGrid([]);
