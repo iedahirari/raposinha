@@ -1,3 +1,4 @@
+import {friendName,shareCompany,socializeFauna} from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
@@ -56,7 +57,7 @@ export function upgrade(saved) {
     ...absences.flatMap(absence=>absence.learned??[]).filter(foxMessage)]);
   const seen=new Set();
   const thoughtMessages=new Set();
-  return {...state,identity,traces:state.traces??[],animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
+  return {...state,forestDiary:1,identity,traces:state.traces??[],animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
     action:state.action==='Observando os bichinhos'?'Observando a clareira':state.action,
     thoughts:state.thoughts?.filter(thought=>{
       if(!foxEvent(thought)||thoughtMessages.has(thought.message)) return false;
@@ -67,7 +68,7 @@ export function upgrade(saved) {
     events:uniqueKnowledge(state.events.filter(foxEvent)),
     journal:state.journal.filter((message,index,journal)=>foxMessage(message)&&
       (!knowledge.has(message)||journal.indexOf(message)===index)),
-    absences:absences.slice().reverse().map(absence=>{
+    absences:(state.forestDiary===1?absences:[]).slice().reverse().map(absence=>{
       const learned=(absence.learned??[]).filter(message=>{
         if(!foxMessage(message)||seen.has(message)) return false;
         seen.add(message);
@@ -172,11 +173,13 @@ function choose(state,player,grid,water) {
     const past=state.memoryGraph?.[shoreId]??[];
     const previous=past.find(visit=>visit.outcome==='água'&&visit.phase&&visit.phase!==phase);
     const checked=state.shoreChecks?.[phase]||past.some(visit=>visit.outcome==='água'&&visit.phase===phase);
+    const wantsCompany=state.social?.company<40&&
+      Object.values(state.social.friends).some(friend=>friend.meetings>=3&&friend.atShore);
     const question=previous&&!checked&&state.energy>32&&state.hunger<65?
       {phase,previousPhase:previous.phase,time:previous.time}:undefined;
-    candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score+(question?state.curiosity*.24:0),
+    candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score+(question?state.curiosity*.24:0)+(wantsCompany?19:0),
       reason:{need:state.curiosity,place:shoreId,evidence:memory.evidence,
-        phase:state.perception.phase,hearsWater:state.perception.hearsWater,question}});
+        phase:state.perception.phase,hearsWater:state.perception.hearsWater,question,wantsCompany}});
   }
   candidates.sort((a,b)=>b.score-a.score);
   const exploration=[];
@@ -329,13 +332,14 @@ function think(state,task,water) {
   const empty=task.reason?.reconsidered?.name;
   const test=task.reason?.test;
   // Repeating a routine doesn't produce a new observation.
-  if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água'&&!task.reason?.question)) return;
+  if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água'&&!task.reason?.question&&!task.reason?.wantsCompany)) return;
   const ideas={
     eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
       null,
     sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
-    shore:()=>task.reason?.question?
+    shore:()=>task.reason?.wantsCompany?'Estou com vontade de companhia. Vou ver se encontro alguém que conheço na margem.':
+      task.reason?.question?
       `Ouvi a água ${phaseLabel[task.reason.question.previousPhase]}. Será que consigo ouvi-la ${phaseLabel[task.reason.question.phase]} também? Vou até a margem.`:
       evidence?.outcome==='encontro'?`Lembro de ter observado um bichinho na margem nesse período (${task.reason.phase}). Vou olhar de novo.`:
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
@@ -368,6 +372,9 @@ export function tick(state,player=null,summary=null,timestamp) {
   }
   state.animals??=newFauna(state.time,state.rng);
   stepFauna(state.animals,state.time,state,grid.water,buildings);
+  socializeFauna(state.animals,state.time,grid.water);
+  state.social??={company:55,friends:{}};
+  state.social.company=Math.max(0,state.social.company-.045);
   let task=state.activity;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
     state.energy=clamp(state.energy+3);
@@ -388,6 +395,13 @@ export function tick(state,player=null,summary=null,timestamp) {
       remember(state,place,'encontro',{animal:animal.kind,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
+      const becameFriends=shareCompany(state,task.animalIndex);
+      if(place===shoreId) state.social.friends[task.animalIndex].atShore=true;
+      if(becameFriends) {
+        const message=`Passei um tempo com ${friendName(animal)} em três encontros. Agora me sinto em casa perto dele.`;
+        addThought(state,message,{place,companion:task.animalIndex});
+        record(state,message,'companhia',summary);
+      }
     }
     state.activity=task=null;
   }

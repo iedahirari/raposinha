@@ -52,7 +52,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species],discoveries:[state.seeds,discoveries],
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries],
       learning:[learned,state.shore,state.memoryGraph,largestModel],away:[state.absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
@@ -70,6 +70,8 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
         earlier.append(element('summary','Pensamentos anteriores'),list(state.thoughts.slice(1).map(thought=>thought.message)));
         content.append(earlier);
       }
+      if(state.social) content.append(element('p',state.social.company<40?
+        'Está com vontade de companhia.':'Está à vontade na clareira.'));
       content.append(element('p',`Afinidade com você · ${state.affinity}%`));
       const recent=element('details');
       recent.open=openDetails[state.thoughts?.length>1?1:0]??false;
