@@ -103,6 +103,25 @@ A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança 
 
 Cada execução simula até dez minutos. Após uma interrupção do agendamento, os ciclos seguintes podem recuperar o atraso gradualmente.
 
+### Voz da raposinha (OpenAI)
+
+A Edge Function `fox-voice` dá voz à raposinha: quando chega um evento novo de `clima` ou `encontro`, ela faz uma pergunta, uma fala ou uma hipótese curta, usando só o que percebeu e o que lembra. A resposta segue um formato fixo (Structured Outputs) e é validada antes de aparecer nos pensamentos. Só a conta responsável faz esse pedido, então ninguém mais gasta seus créditos.
+
+1. Crie o segredo da OpenAI no projeto (o valor fica só no Supabase, nunca no navegador):
+
+   ```sh
+   supabase secrets set OPENAI_API_KEY=SUA_CHAVE --project-ref SEU_PROJECT_REF
+   ```
+
+   Opcional: `OPENAI_MODEL` troca o modelo (padrão `gpt-5-mini`).
+2. Publique a função mantendo a verificação de JWT ligada:
+
+   ```sh
+   supabase functions deploy fox-voice --project-ref SEU_PROJECT_REF
+   ```
+
+Sem o segredo, a função responde 503 e o jogo segue normalmente, só que sem a voz.
+
 ## Horário e clima da clareira
 
 O horário exibido usa o fuso de Suzano, São Paulo (`America/Sao_Paulo`). A claridade segue uma estimativa da posição do sol na cidade. Temperatura, condições atuais, nuvens e precipitação vêm do modelo meteorológico do [Open-Meteo](https://open-meteo.com/).

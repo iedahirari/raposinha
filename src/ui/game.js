@@ -1,4 +1,5 @@
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=nuvem-1';
+import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=rotina-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
@@ -30,7 +31,7 @@ try {
     localSave=original;
   }
 } catch {}
-let cloud,revision=null,owner=false,busy=false,publishing=false,savePending=false;
+let cloud,revision=null,owner=false,busy=false,publishing=false,savePending=false,lastVoiceEvent=null,asking=false;
 let publishProgress;
 const canCare=()=>cloudConfigured&&owner&&revision!==null&&!busy;
 let returning=false;
@@ -192,7 +193,21 @@ function updateStatus() {
       return row;
     }));
   }
+  listen();
   notebook.refresh();
+}
+
+// The fox voices a thought only on new weather or meeting events, and only for its owner.
+async function listen(){
+  const e=state.events?.[0];
+  if(!e||e===lastVoiceEvent||!['clima','encontro'].includes(e.type)||!cloud||!owner||asking) return;
+  lastVoiceEvent=e; asking=true;
+  const memories=state.events.slice(0,12).map(m=>({id:`${m.type}@${m.time}`,text:m.message}));
+  const perception=`${e.message} Agora estou: ${state.action}.`;
+  try{
+    const voice=validateVoice(await cloud.ask({event:e.type,perception,memories}),memories);
+    if(voice) state.thoughts=[{time:e.time,message:voice.texto,reason:'voz'},...(state.thoughts??[])].slice(0,10);
+  }catch{}finally{asking=false;}
 }
 
 function selectBuild(type) {
@@ -719,14 +734,16 @@ async function startCloud() {
     try {
       const next=await cloud.publish(snapshot,expectedRevision);
       if(next===null) {
+        const previous=revision;
         revision=null;
-        await refresh();
+        // Keep the old revision if reading fails, so care does not stop.
+        try { await refresh(); } catch(error) { revision=previous; throw error; }
         status.textContent='Outro aparelho atualizou a raposinha. Carreguei a versão mais recente.';
       } else {
         revision=next;
       }
     } catch(error) {
-      if(error.code==='23505') await refresh();
+      if(error.code==='23505') { await refresh(); return; }
       status.textContent='Não consegui publicar agora. Confira a conexão e a conta.';
     } finally {
       publishing=false;
@@ -736,6 +753,7 @@ async function startCloud() {
   try {
     cloud=await openCloud();
     owner=await cloud.isOwner();
+    lastVoiceEvent=state.events?.[0];
     await refresh();
   } catch {
     status.textContent='O progresso compartilhado está indisponível.';
@@ -749,6 +767,7 @@ async function startCloud() {
     try {
       await cloud.signIn(data.get('email'),data.get('password'));
       owner=await cloud.isOwner();
+      lastVoiceEvent=state.events?.[0];
       await refresh();
       if(!owner) status.textContent='Essa conta tem acesso de visitante.';
     } catch {
