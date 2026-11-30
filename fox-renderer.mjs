@@ -3,7 +3,7 @@ export async function loadWorldRenderer() {
   const loader=new GLTFLoader();
   const [{scene:model},{scene:clearing}]=await Promise.all([
     loader.loadAsync(new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href),
-    loader.loadAsync(new URL('./assets/clareira.glb?v=sapinho-1',import.meta.url).href)
+    loader.loadAsync(new URL('./assets/clareira.glb?v=sapinho-2',import.meta.url).href)
   ]);
   const root=model.getObjectByName('FoxRoot');
   const head=model.getObjectByName('HeadPivot');
@@ -60,7 +60,7 @@ export async function loadWorldRenderer() {
     const toBank=T.MathUtils.clamp((cycle-4.7)/.7,0,1);
     const toLeaf=T.MathUtils.clamp((cycle-10.3)/.7,0,1);
     const bank=toBank-toLeaf;
-    const hop=(Math.sin(toBank*Math.PI)+Math.sin(toLeaf*Math.PI))*.36;
+    const hop=(Math.sin(toBank*Math.PI)+Math.sin(toLeaf*Math.PI))*.23;
     frog.position.set(T.MathUtils.lerp(2.65,1.53,bank),.071*(1-bank)+hop,
       T.MathUtils.lerp(3.42,3.86,bank));
     frog.rotation.y=-2.25-bank*.35;

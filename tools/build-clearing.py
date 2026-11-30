@@ -293,31 +293,42 @@ def smooth_sphere(name,x,y,z,dimensions,mat,parent):
         face.use_smooth=True
     return obj
 
-smooth_sphere("Corpo do sapo",0,.187,-.04,(.232,.226,.192),frog_green,frog_model)
-smooth_sphere("Barriga do sapo",0,.183,.094,(.183,.162,.104),frog_light,frog_model)
-smooth_sphere("Cabeça do sapo",0,.345,.093,(.283,.170,.236),frog_green,frog_model)
-smooth_sphere("Queixo do sapo",0,.269,.166,(.254,.093,.162),frog_light,frog_model)
+def frog_part(name, x, y, z, size, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=16, location=(x,-z,y))
+    obj=add(bpy.context.object,name,mat,frog_model)
+    width,height,depth=size
+    obj.scale=(width,depth,height)
+    for face in obj.data.polygons:
+        face.use_smooth=True
+    return obj
+
+frog_model.scale=(.57,)*3
+frog_part("Corpo do sapo",0,.177,-.048,(.208,.181,.177),frog_green)
+frog_part("Barriga do sapo",0,.150,.044,(.158,.135,.105),frog_light)
+frog_part("Cabeça do sapo",0,.301,.090,(.287,.135,.199),frog_green)
 for side in (-1,1):
-    smooth_sphere("Coxa do sapo",side*.217,.128,-.113,(.130,.128,.184),frog_green,frog_model)
-    arm=smooth_sphere("Braço do sapo",side*.154,.144,.145,(.064,.118,.071),frog_green,frog_model)
-    arm.rotation_euler.y=side*.19
-    smooth_sphere("Pata traseira do sapo",side*.258,.033,-.035,(.130,.033,.110),frog_green,frog_model)
-    smooth_sphere("Pata dianteira do sapo",side*.178,.035,.164,(.093,.037,.080),frog_green,frog_model)
+    frog_part("Coxa do sapo",side*.208,.116,-.112,(.111,.107,.143),frog_green)
+    arm=frog_part("Braço do sapo",side*.150,.112,.117,(.053,.101,.057),frog_green)
+    arm.rotation_euler.y=side*.15
+    frog_part("Pata traseira do sapo",side*.245,.031,-.054,(.104,.031,.091),frog_green)
     for toe in (-1,0,1):
-        smooth_sphere("Dedo do sapo",side*.18+toe*.044,.028,.208-.014*abs(toe),
-                      (.032,.029,.054),frog_green,frog_model)
-    smooth_sphere("Pálpebra do sapo",side*.186,.474,.135,(.112,.112,.095),frog_green,frog_model)
-    smooth_sphere("Branco do olho",side*.186,.476,.196,(.093,.096,.068),frog_eyes,frog_model)
-    smooth_sphere("Pupila do sapo",side*.189,.478,.246,(.063,.069,.034),black,frog_model)
-    smooth_sphere("Reflexo do sapo",side*.189-.021,.507,.270,(.022,.023,.012),frog_eyes,frog_model)
-    smooth_sphere("Narina do sapo",side*.053,.375,.321,(.012,.010,.007),frog_lip,frog_model)
-# A line that follows the rounded muzzle, rather than a second protruding piece.
+        frog_part("Dedo do sapo",side*.153+toe*.037,.026,.178-.014*abs(toe),
+                  (.029,.026,.051),frog_green)
+    frog_part("Pálpebra do sapo",side*.168,.400,.145,(.107,.105,.096),frog_green)
+    frog_part("Branco do olho",side*.168,.412,.200,(.084,.083,.066),frog_eyes)
+    frog_part("Pupila do sapo",side*.168,.413,.250,(.057,.059,.032),black)
+    frog_part("Reflexo do sapo",side*.168-.017,.435,.276,(.016,.016,.009),frog_eyes)
+    frog_part("Narina do sapo",side*.047,.325,.283,(.008,.007,.006),frog_lip)
+
+# Follow the surface of the head so the smile reads as one continuous curve.
 mouth=[]
-for i in range(21):
-    x=(i-10)*.023
-    z=.094+.235*math.sqrt(max(0,1-(x/.283)**2-.11))
-    y=.284+.027*(x/.23)**2
-    mouth.extend([(x,y-.004,z),(x,y+.005,z)])
+for i in range(29):
+    x=(i-14)*.016
+    y=.263+.025*(x/.224)**2
+    for edge in (-.005,.005):
+        lip_y=y+edge
+        z=.090+.199*math.sqrt(1-(x/.287)**2-((lip_y-.301)/.135)**2)+.003
+        mouth.append((x,lip_y,z))
 mesh("Sorriso",mouth,[(i,i+2,i+3,i+1) for i in range(0,len(mouth)-2,2)],frog_lip,frog_model)
 
 smooth_sphere("Corpo do pássaro",0,0,0,(.118,.12,.235),bird_blue,bird_model)
