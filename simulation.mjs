@@ -1,7 +1,7 @@
 import {learnFruit,predictFruit} from './forecast.mjs?v=rede-adaptativa-1';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs?v=percepcao-1';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=fauna-livre-1';
-import {foodMemory,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=percepcao-1';
+import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs?v=padroes-1';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
 
@@ -151,10 +151,13 @@ function choose(state,player,grid,water) {
     if(need<42 || memory?.blocked) continue;
     const prediction=kind==='eat'?predictFruit(state,id):undefined;
     const forecastScore=prediction?Math.min(1,prediction.visits/6)*(prediction.probability-.5)*24:0;
+    const pattern=kind==='eat'?fruitPattern(state,id,prediction.phase):undefined;
+    const testing=pattern?.disrupted&&pattern.recent.length<2;
+    const reliable=pattern?.recent.length===2&&pattern.recent.every(visit=>visit.outcome==='frutas');
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
-    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,
+    candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore-distance(state,b)*1.45});
+      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
     candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
@@ -199,12 +202,7 @@ function finish(state,task,buildings,summary) {
       if(task.kind==='eat') {
         const found=!empty;
         learnFruit(state,task.id,found);
-        if(prediction?.visits>=6&&prediction.phase===state.perception.phase&&
-          (found?prediction.probability<.3:prediction.probability>.7)) {
-          const message=found?`Achei fruta em ${existing.name}. Pensei que estaria vazia.`:
-            `Eu esperava encontrar fruta em ${existing.name}, mas estava vazia.`;
-          addThought(state,message,{prediction,place:task.id,found});
-        }
+        reflectOnVisit(state,task,existing.name,found);
       }
       if(empty) {
         remember(state,task.id,'vazia',{intention:'eat',expected:task.reason?.evidence?.outcome,prediction});
@@ -296,19 +294,39 @@ function addThought(state,message,reason) {
   state.thoughts=[{time:state.time,message,reason},...state.thoughts].slice(0,10);
 }
 
+const phaseLabel={amanhecer:'ao amanhecer',dia:'durante o dia',
+  entardecer:'ao entardecer',noite:'à noite'};
+
+function reflectOnVisit(state,task,name,found) {
+  const phase=state.perception.phase;
+  const {recent,disrupted}=fruitPattern(state,task.id,phase);
+  const when=phaseLabel[phase];
+  const prediction=task.reason?.prediction;
+  const reason={place:task.id,phase,found,prediction,visits:recent.map(visit=>visit.time)};
+  if(!found&&recent.length===2&&recent.every(visit=>visit.outcome==='frutas')) {
+    addThought(state,`Eu tinha encontrado fruta em ${name} ${when} nas duas últimas visitas. Hoje estava vazia. Será que o horário mudou?`,reason);
+  } else if(found&&recent[0]?.outcome==='frutas'&&recent[1]?.outcome!=='frutas') {
+    const message=disrupted?
+      `Já encontrei fruta em ${name} ${when} duas vezes seguidas. Vou dar preferência a esse horário.`:
+      `Encontrei fruta em ${name} ${when} em duas visitas seguidas. Quero voltar nesse horário.`;
+    addThought(state,message,reason);
+  } else if(prediction?.visits>=6&&prediction.phase===phase&&
+    (found?prediction.probability<.3:prediction.probability>.7)) {
+    addThought(state,found?`Achei fruta em ${name} ${when}. Pensei que estaria vazia.`:
+      `Eu esperava encontrar fruta em ${name} ${when}, mas estava vazia.`,reason);
+  }
+}
+
 function think(state,task,water) {
   const evidence=task.reason?.evidence;
   const empty=task.reason?.reconsidered?.name;
-  const prediction=task.reason?.prediction;
+  const test=task.reason?.test;
   // Repeating a routine doesn't produce a new observation.
   if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água')) return;
   const ideas={
     eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
-      prediction?.visits>=6&&prediction.probability>.7?`Pelas visitas que fiz, acho que encontro fruta em ${task.b.name} agora. Vou conferir.`:
-      prediction?.visits>=6&&prediction.probability<.4?`Talvez ${task.b.name} esteja sem fruta. Vou conferir mesmo assim.`:
-      evidence?.outcome==='frutas'?`Lembro de ter encontrado frutas aqui: ${task.b.name}. Vou tentar de novo.`:
-      evidence?.outcome==='vazia'?`Na última visita não achei frutas em ${task.b.name}. Já faz um tempo, vou conferir.`:
-      `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
+      test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
+      null,
     sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
     shore:()=>evidence?.outcome==='encontro'?`Lembro de ter observado um bichinho na margem nesse período (${task.reason.phase}). Vou olhar de novo.`:
       evidence||state.shore?'Lembro do barulho da água. Vou voltar à margem do lago.':
@@ -320,7 +338,8 @@ function think(state,task,water) {
       water && state.shore?'Já conheço a margem. Agora quero explorar outro canto.':
       'Quero conhecer melhor a clareira. Vou explorar outro canto.'
   };
-  addThought(state,ideas[task.kind](),task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
+  const message=ideas[task.kind]();
+  if(message) addThought(state,message,task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',

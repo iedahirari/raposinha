@@ -46,7 +46,7 @@ const learnedChoice=[oldId,newId].every(id=>{
   for(let visit=0;visit<4;visit++) remember(state,id,'frutas');
   const restored=upgrade(JSON.parse(JSON.stringify(state)));
   tick(restored);
-  return restored.activity?.id===id&&restored.thoughts[0].reason.evidence.outcome==='frutas';
+  return restored.activity?.id===id&&restored.activity.reason.evidence.outcome==='frutas';
 });
 
 const shore=fresh(42);
@@ -136,10 +136,30 @@ const growsWhenNeeded=grown.fruitModels[oldId].hidden.length===12&&
   stable.fruitModels[oldId].hidden.length===6&&preservesPrediction&&
   predictFruit(grown,oldId).probability===predictFruit(growing,oldId).probability;
 
+const patternFox=fresh(42);
+patternFox.buildings=[favorite];
+patternFox.memory[oldId]={...favorite,uses:0};
+function visit(time,found) {
+  Object.assign(patternFox,{time,x:-2,z:1,hunger:70,energy:95,
+    activity:{kind:'eat',id:oldId,b:favorite,to:{x:-2,z:1},path:[],index:0}});
+  patternFox.stores[oldId]=found?0:time+5;
+  tick(patternFox);
+}
+visit(0,true);
+visit(432,true);
+const detected=patternFox.thoughts[0]?.message.includes('duas visitas seguidas');
+visit(864,false);
+const questioned=patternFox.thoughts[0]?.message.includes('Será que o horário mudou?');
+visit(1100,true);
+visit(1532,true);
+const adapted=patternFox.thoughts[0]?.message.includes('Vou dar preferência a esse horário')&&
+  patternFox.thoughts[0].reason.phase==='noite';
+const reflectsOnPattern=detected&&questioned&&adapted;
+
 const day=fresh(0);
 const summary={meals:0,naps:0,seeds:0,entries:[],learned:[]};
 const seconds=advance(day,86400000,null,summary);
-console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,learnedSchedule,retainedSchedule,daysToReverse,growsWhenNeeded,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
+console.log(JSON.stringify({runs,learnedChoice,contactRequired,lightMatters,timeMemory,ownTrail,learnedSchedule,retainedSchedule,daysToReverse,growsWhenNeeded,reflectsOnPattern,seconds,meals:summary.meals,naps:summary.naps,seeds:summary.seeds}));
 """
 
 
@@ -170,6 +190,9 @@ def main():
     if not report["growsWhenNeeded"]:
         raise SystemExit("Falha no crescimento seletivo ou na preservação da previsão.")
     print("A rede difícil cresceu até 12 neurônios. O padrão simples ficou em 6.")
+    if not report["reflectsOnPattern"]:
+        raise SystemExit("O histórico não refletiu a mudança no padrão das visitas.")
+    print("Pensamentos registraram o padrão, a contradição e o novo horário confirmado.")
     if report["seconds"] != 86400 or not all(report[key] > 0 for key in ("meals", "naps", "seeds")):
         raise SystemExit("A simulação de ausência de 24 horas falhou.")
     print("24 horas simuladas com refeições, cochilos e descobertas.")

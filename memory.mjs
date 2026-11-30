@@ -43,3 +43,16 @@ export function shoreMemory(state) {
   const lastVisit=experiences.find(edge=>edge.outcome==='água');
   return {evidence:wildlife??lastVisit,score:wildlife?state.curiosity*.12:0};
 }
+
+export function fruitPattern(state,place,phase) {
+  const visits=(state.memoryGraph?.[place]??[]).filter(visit=>visit.phase&&
+    (visit.outcome==='frutas'||visit.outcome==='vazia'));
+  const recent=visits.filter(visit=>visit.phase===phase).slice(0,2);
+  const disrupted=visits.find(visit=>{
+    if(visit.phase===phase||visit.outcome!=='vazia') return false;
+    const samples=visits.filter(item=>item.phase===visit.phase);
+    return samples[0]===visit&&samples.slice(1,3).length===2&&
+      samples.slice(1,3).every(item=>item.outcome==='frutas');
+  });
+  return {recent,disrupted};
+}
