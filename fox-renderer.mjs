@@ -130,7 +130,7 @@ export async function loadWorldRenderer() {
     const resting=state.action==='Descansando';
     const lying=sleeping||resting;
     const watching=state.action==='Observando o lago';
-    const watchingAnimal=state.action==='Observando os bichinhos';
+    const watchingAnimal=state.action==='Observando a clareira';
     const sniffing=state.action==='Farejando';
     const alert=state.action==='Em alerta';
     const running=state.action==='Correndo para buscar frutas';

@@ -21,8 +21,17 @@ export function fresh(now) {
 }
 
 const seedDiscovery='Farejei e encontrei uma semente na clareira.';
-const discoveryTypes=new Set(['semente','lugar','animal']);
+const discoveryTypes=new Set(['semente','lugar']);
 const isKnowledge=event=>discoveryTypes.has(event.type)||event.type==='aprendizado';
+
+const legacyEncounters={
+  frog:['Conheci o sapinho. Ele pula entre a margem e a vitória-régia.','Vou ficar quietinha para observar o sapinho.'],
+  bird:['Conheci os pássaros. Eles voam pela clareira e pousam para descansar.','Vou parar um pouquinho para observar os pássaros.'],
+  fish:['Conheci os peixes. Eles nadam pertinho da margem do lago.','Vi peixes na água! Vou observar daqui da margem.']
+};
+const legacyFaunaMessages=new Set(Object.values(legacyEncounters).flat());
+const foxMessage=message=>!legacyFaunaMessages.has(message);
+const foxEvent=event=>event.type!=='animal'&&foxMessage(event.message);
 
 function uniqueKnowledge(events,seen=new Set()) {
   return events.filter(event=>{
@@ -36,24 +45,27 @@ function uniqueKnowledge(events,seen=new Set()) {
 export function upgrade(saved) {
   const state=upgradeWorld(saved);
   const absences=state.absences??[];
-  const history=[...state.events,...(state.discoveries??[]),...absences.flatMap(absence=>absence.entries)];
+  const history=[...state.events,...(state.discoveries??[]),...absences.flatMap(absence=>absence.entries)].filter(foxEvent);
   if(state.seeds>0&&!history.some(event=>event.type==='semente')) {
     history.push({time:0,type:'semente',message:seedDiscovery});
   }
   const knowledge=new Set([...history.filter(isKnowledge).map(event=>event.message),
-    ...absences.flatMap(absence=>absence.learned??[])]);
+    ...absences.flatMap(absence=>absence.learned??[]).filter(foxMessage)]);
   const seen=new Set();
-  return {...state,animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]),...knowledge])],
+  return {...state,animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
+    action:state.action==='Observando os bichinhos'?'Observando a clareira':state.action,
+    thoughts:state.thoughts?.filter(foxEvent),
     discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
-    events:uniqueKnowledge(state.events),
-    journal:state.journal.filter((message,index,journal)=>!knowledge.has(message)||journal.indexOf(message)===index),
+    events:uniqueKnowledge(state.events.filter(foxEvent)),
+    journal:state.journal.filter((message,index,journal)=>foxMessage(message)&&
+      (!knowledge.has(message)||journal.indexOf(message)===index)),
     absences:absences.slice().reverse().map(absence=>{
       const learned=(absence.learned??[]).filter(message=>{
-        if(seen.has(message)) return false;
+        if(!foxMessage(message)||seen.has(message)) return false;
         seen.add(message);
         return true;
       });
-      return {...absence,learned,entries:uniqueKnowledge(absence.entries,seen)};
+      return {...absence,learned,entries:uniqueKnowledge(absence.entries.filter(foxEvent),seen)};
     }).reverse()};
 }
 
@@ -216,24 +228,16 @@ function finish(state,task,buildings,summary) {
   state.activity=null;
 }
 
-const encounters={
-  frog:['Conheci o sapinho. Ele pula entre a margem e a vitória-régia.','Vou ficar quietinha para observar o sapinho.'],
-  bird:['Conheci os pássaros. Eles voam pela clareira e pousam para descansar.','Vou parar um pouquinho para observar os pássaros.'],
-  fish:['Conheci os peixes. Eles nadam pertinho da margem do lago.','Vi peixes na água! Vou observar daqui da margem.']
-};
-
-function observeFauna(state,water,summary) {
+function observeFauna(state,water) {
+  if(state.time<(state.observeAfter??0)) return false;
   for(const animal of state.animals) {
     if(!water&&animal.kind!=='bird') continue;
-    const [message,thought]=encounters[animal.kind];
-    if(state.knowledge.includes(message)) continue;
     const pose=faunaPose(animal,state.time);
     if(pose.y>1.15||distance(state,pose)>(animal.kind==='bird'?2.4:1.8)) continue;
-    record(state,message,'animal',summary);
-    addThought(state,thought);
     state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
-    state.action='Observando os bichinhos';
+    state.action='Observando a clareira';
     state.activity={kind:'observe',until:state.time+2};
+    state.observeAfter=state.time+45;
     return true;
   }
   return false;
@@ -293,7 +297,7 @@ export function tick(state,player=null,summary=null) {
   const urgent=state.hunger>=85||state.energy<=15;
   const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
-  if(!urgent && state.hunger<68 && state.energy>30 && observeFauna(state,grid.water,summary)) return;
+  if(!urgent && state.hunger<68 && state.energy>30 && observeFauna(state,grid.water)) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
