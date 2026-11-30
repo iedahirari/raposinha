@@ -1,16 +1,17 @@
 const feedback=document.querySelector('#feedback');
-const button=document.querySelector('#sniff');
+const controls=[...document.querySelectorAll('[data-pose]')];
 const canvas=document.querySelector('#scene');
 
 try {
-  const THREE=await import('https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js');
-  start(THREE);
+  const [THREE,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
+  const model=await new GLTFLoader().loadAsync(new URL('./raposinha.glb',import.meta.url).href);
+  start(THREE,model.scene);
   feedback.hidden=true;
 } catch {
   feedback.textContent='A prévia precisa de WebGL e conexão para carregar o Three.js.';
 }
 
-function start(T) {
+function start(T,model) {
   const scene=new T.Scene();
   scene.background=new T.Color('#c5ddca');
   scene.fog=new T.FogExp2('#c5ddca',.042);
@@ -24,8 +25,7 @@ function start(T) {
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   const material=color=>new T.MeshStandardMaterial({color,roughness:.82,flatShading:true});
   const leaf=material('#558461'), pine=material('#356654'), moss=material('#7ca569');
-  const cream=material('#e8d5a4'), earth=material('#82765c'), slate=material('#829491');
-  const dark=material('#263e3e'), copper=material('#b56b45');
+  const cream=material('#e8d5a4'), earth=material('#82765c');
   const rock=material('#747b72'), sand=material('#b7a382');
   const orb=new T.IcosahedronGeometry(1,1), rough=new T.DodecahedronGeometry(1,0);
   const trunk=new T.CylinderGeometry(.1,.2,1,7), cone=new T.ConeGeometry(1,1,7);
@@ -108,29 +108,43 @@ function start(T) {
 
   const fox=new T.Group();
   fox.position.set(1.87,0,.83);
-  fox.rotation.y=-1.25;
+  fox.scale.setScalar(.76);
+  fox.rotation.y=.55;
+  fox.add(model);
   scene.add(fox);
-  solid(orb,slate,0,.39,0,.32,.32,.52,fox);
-  const head=new T.Group();
-  head.position.set(0,.56,.27);
-  fox.add(head);
-  solid(orb,slate,0,.02,0,.29,.29,.30,head);
-  solid(orb,cream,0,-.06,.23,.17,.115,.23,head);
-  solid(orb,dark,0,-.026,.44,.061,.06,.061,head);
-  for(const side of [-1,1]) {
-    solid(cone,copper,side*.167,.29,-.05,.11,.29,.12,head).rotation.z=-side*.19;
-    solid(orb,dark,side*.21,.07,.195,.055,.064,.053,head);
-    for(const z of [-.28,.24]) solid(orb,slate,side*.17,.13,z,.087,.146,.1,fox);
-  }
-  const tail=solid(orb,copper,0,.42,-.56,.16,.19,.33,fox);
-  solid(orb,cream,0,.46,-.79,.12,.14,.14,fox);
-  let sniffStart=-Infinity;
+  const eyes=[],glints=[];
+  model.traverse(node=>{
+    if(node.name.startsWith("Olho")) eyes.push([node,node.scale.y]);
+    if(node.name.startsWith("Reflexo")) glints.push(node);
+    if(node.isMesh) node.castShadow=node.receiveShadow=true;
+  });
+  const root=model.getObjectByName('FoxRoot');
+  const head=model.getObjectByName('HeadPivot');
+  const tail=model.getObjectByName('TailPivot');
+  const legs=['FrontLeft','FrontRight','BackLeft','BackRight'].map(name=>model.getObjectByName(name));
+  const neckHeight=head.position.y;
   const activity=document.querySelector('#activity');
-  button.disabled=false;
-  button.onclick=()=>{
-    sniffStart=performance.now();
-    activity.textContent='A raposinha abaixou o focinho para investigar a margem.';
+  const labels={
+    stand:'A raposinha está em pé.',
+    watch:'A raposinha virou a cabeça para observar você.',
+    alert:'A raposinha se esticou e ficou atenta.',
+    rest:'A raposinha deitou e ainda observa a clareira.',
+    sleep:'A raposinha deitou e recolheu a cabeça e a cauda.',
+    sniff:'A raposinha abaixou o focinho para investigar a margem.',
+    run:'A raposinha está correndo pela trilha.'
   };
+  let pose='stand',poseStarted=performance.now(),lastFrame=poseStarted;
+  function selectPose(next) {
+    pose=next;
+    poseStarted=performance.now();
+    activity.textContent=labels[next];
+    for(const control of controls) control.setAttribute('aria-pressed',String(control.dataset.pose===next));
+  }
+  for(const control of controls) {
+    control.disabled=false;
+    control.onclick=()=>selectPose(control.dataset.pose);
+  }
+  selectPose('stand');
 
   let drag;
   canvas.addEventListener('pointerdown',event=>{
@@ -161,17 +175,43 @@ function start(T) {
     camera.position.set(target.x+radius*Math.sin(orbit)*Math.cos(pitch),
       target.y+radius*Math.sin(pitch),target.z+radius*Math.cos(orbit)*Math.cos(pitch));
     camera.lookAt(target);
-    const age=time-sniffStart;
-    const sniff=age>=0&&age<2100;
-    head.rotation.x=sniff?(reducedMotion.matches?.42:.42*Math.sin(Math.PI*age/2100)):0;
-    head.position.y=sniff?.47:.56;
-    tail.rotation.y=reducedMotion.matches?0:Math.sin(time/550)*.11;
+    const age=Math.max(0,time-poseStarted);
+    const blend=1-Math.exp(-Math.min(50,Math.max(0,time-lastFrame))*.014);
+    lastFrame=time;
+    const smooth=(value,target)=>T.MathUtils.lerp(value,target,blend);
+    const turn=(value,target)=>value+Math.atan2(Math.sin(target-value),Math.cos(target-value))*blend;
+    if(pose==='run' && age>4100) selectPose('stand');
+    if(pose==='sniff' && age>2400) selectPose('stand');
+    const running=pose==='run';
+    const lying=pose==='rest'||pose==='sleep';
+    const phase=age/83;
+    if(running) {
+      const t=age/4100*Math.PI*2;
+      fox.position.set(2.64-.77*Math.cos(t),0,.83+.57*Math.sin(t));
+      fox.rotation.y=turn(fox.rotation.y,Math.atan2(.77*Math.sin(t),.57*Math.cos(t)));
+    } else if(pose==='watch'||pose==='alert') {
+      const angle=Math.atan2(camera.position.x-fox.position.x,camera.position.z-fox.position.z);
+      fox.rotation.y=turn(fox.rotation.y,angle);
+    }
+    const bodyHeight=lying?-.33:running?Math.max(0,Math.sin(phase*2))*.07:pose==='alert'?.035:0;
+    root.position.y=smooth(root.position.y,bodyHeight);
+    root.scale.z=smooth(root.scale.z,pose==='alert'?1.09:1);
+    const lowered=pose==='sniff'?.22:pose==='sleep'?.19:pose==='rest'?.09:0;
+    head.position.y=smooth(head.position.y,neckHeight-lowered+(pose==='alert'?.09:0));
+    head.rotation.x=smooth(head.rotation.x,pose==='sniff'?.62:pose==='sleep'?.28:pose==='alert'?-.17:0);
+    head.rotation.y=smooth(head.rotation.y,pose==='sleep'?.36:pose==='watch'?.11:0);
+    head.rotation.z=smooth(head.rotation.z,pose==='watch'?-.13:0);
+    for(const [eye,height] of eyes) eye.scale.y=smooth(eye.scale.y,pose==='sleep'?height*.12:height);
+    for(const glint of glints) glint.visible=pose!=='sleep';
+    tail.rotation.y=smooth(tail.rotation.y,pose==='sleep'?.46:reducedMotion.matches?0:Math.sin(time/550)*.10);
+    const legOffsets=[0,1.2,3.25,4.3];
+    legs.forEach((leg,index)=>{
+      const stride=running?Math.sin(phase+legOffsets[index])*.58:lying?(index<2?-.88:.98):0;
+      leg.rotation.x=smooth(leg.rotation.x,stride);
+    });
     for(const [i,ripple] of ripples.entries()) {
       const width=reducedMotion.matches?.20:.18+.13*(1+Math.sin(time/850+i));
       ripple.scale.set(width,width*.57,1);
-    }
-    if(age>=2100&&activity.textContent!=='A raposinha está observando a água.') {
-      activity.textContent='A raposinha está observando a água.';
     }
     renderer.render(scene,camera);
   });

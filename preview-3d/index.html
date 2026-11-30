@@ -14,9 +14,11 @@
   header {top:1.5rem}
   footer {bottom:1.5rem;display:flex;align-items:end;justify-content:space-between;gap:.75rem;flex-wrap:wrap}
   h1 {font:700 clamp(1.75rem,4vw,3rem)/1.08 Georgia,serif;margin:0}
+  .pose-controls {display:flex;gap:.35rem;flex-wrap:wrap;pointer-events:auto}
   .card {width:fit-content;background:#263b30;border:1px solid #859280;border-radius:.75rem;padding:.75rem 1rem}
   p {margin:.5rem 0 0}
   button,a {pointer-events:auto;display:inline-block;color:#262f25;background:#ecd4a1;border:1px solid #746747;border-radius:.55rem;padding:.55rem .8rem;font:600 .9rem system-ui,sans-serif;cursor:pointer}
+  .pose-controls button[aria-pressed="true"] {background:#365444;color:#fff1d5;border-color:#cbd3ad}
   :focus-visible {outline:3px solid white;outline-offset:3px}
   #feedback {position:absolute;top:45%;left:50%;transform:translateX(-50%);margin:0}
 </style>
@@ -27,11 +29,22 @@
   <header><div class="card"><h1>Margem do lago</h1><p>Prévia 3D · Raposa de Pedra</p></div></header>
   <p id="feedback" class="card" role="status">Carregando a clareira…</p>
   <footer>
-    <div class="card">Arraste para olhar · Role para aproximar<br><p id="activity">A raposinha está observando a água.</p></div>
-    <button id="sniff" type="button" disabled>Ver a raposinha farejar</button>
+    <div class="card">Arraste para olhar · Role para aproximar<br><p id="activity">A raposinha está em pé.</p></div>
+    <div class="pose-controls" aria-label="Movimentos da raposinha">
+      <button data-pose="stand" type="button" disabled>Em pé</button>
+      <button data-pose="watch" type="button" disabled>Observar</button>
+      <button data-pose="alert" type="button" disabled>Em alerta</button>
+      <button data-pose="rest" type="button" disabled>Descansar</button>
+      <button data-pose="sleep" type="button" disabled>Dormir</button>
+      <button data-pose="sniff" type="button" disabled>Farejar</button>
+      <button data-pose="run" type="button" disabled>Correr</button>
+    </div>
     <a href="../">Voltar ao jogo</a>
   </footer>
 </main>
-<script type="module" src="./scene.js"></script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
+</script>
+<script type="module" src="./scene.js?v=poses-1"></script>
 </body>
 </html>
