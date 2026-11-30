@@ -25,6 +25,12 @@ function list(items) {
   return node;
 }
 
+export function groupActivities(messages) {
+  const counts=new Map();
+  for(const message of messages) counts.set(message,(counts.get(message)??0)+1);
+  return [...counts].map(([message,count])=>count>1?`${message} · ${count} vezes`:message);
+}
+
 function elapsed(seconds) {
   const minutes=Math.floor(seconds/60);
   if(!minutes) return `${Math.floor(seconds)} s`;
@@ -67,7 +73,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
       content.append(element('p',`Afinidade com você · ${state.affinity}%`));
       const recent=element('details');
       recent.open=openDetails[state.thoughts?.length>1?1:0]??false;
-      recent.append(element('summary','Atividades recentes'),list(state.journal));
+      recent.append(element('summary','Atividades recentes'),list(groupActivities(state.journal)));
       content.append(recent);
     } else if(page==='discoveries') {
       content.append(element('p',`Sementes encontradas · ${state.seeds}`));
@@ -100,7 +106,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
         if(absence.learned?.length) {
           session.append(element('h4','O que aprendi'),list(absence.learned));
         }
-        if(absence.entries.length) session.append(list(absence.entries.map(event=>event.message)));
+        if(absence.entries.length) session.append(list(groupActivities(absence.entries.map(event=>event.message))));
         else if(!absence.learned?.length) session.append(element('p','Passeei pela clareira nesse período.'));
         content.append(session);
       }

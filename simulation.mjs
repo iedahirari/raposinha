@@ -55,9 +55,14 @@ export function upgrade(saved) {
   const knowledge=new Set([...history.filter(isKnowledge).map(event=>event.message),
     ...absences.flatMap(absence=>absence.learned??[]).filter(foxMessage)]);
   const seen=new Set();
+  const thoughtMessages=new Set();
   return {...state,identity,traces:state.traces??[],animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
     action:state.action==='Observando os bichinhos'?'Observando a clareira':state.action,
-    thoughts:state.thoughts?.filter(foxEvent),
+    thoughts:state.thoughts?.filter(thought=>{
+      if(!foxEvent(thought)||thoughtMessages.has(thought.message)) return false;
+      thoughtMessages.add(thought.message);
+      return true;
+    }),
     discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
     events:uniqueKnowledge(state.events.filter(foxEvent)),
     journal:state.journal.filter((message,index,journal)=>foxMessage(message)&&
@@ -287,9 +292,9 @@ function observeFauna(state,water) {
 
 function addThought(state,message,reason) {
   state.thoughts??=[];
-  if(state.thoughts[0]?.message===message&&JSON.stringify(state.thoughts[0].reason)===JSON.stringify(reason)) return;
-  state.thoughts.unshift({time:state.time,message,reason});
-  if(state.thoughts.length>10) state.thoughts.pop();
+  if(state.thoughts[0]?.message===message) return;
+  state.thoughts=[{time:state.time,message,reason},
+    ...state.thoughts.filter(thought=>thought.message!==message)].slice(0,10);
 }
 
 function think(state,task,water) {

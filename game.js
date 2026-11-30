@@ -2,8 +2,8 @@ import {cloudConfigured,openCloud} from './cloud.mjs?v=progresso-2';
 import {daylightAt} from './perception.mjs?v=percepcao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
-import {makeNotebook} from './notebook.mjs?v=rede-adaptativa-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=rede-adaptativa-1';
+import {groupActivities,makeNotebook} from './notebook.mjs?v=historico-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=historico-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -71,7 +71,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=rede-adaptativa-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=historico-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -186,7 +186,7 @@ function updateStatus() {
   document.querySelector('#profile-affinity').textContent=`${Math.round(state.affinity)}%`;
   document.querySelector('#profile-seeds').textContent=state.seeds;
   document.querySelector('#profile-places').textContent=Object.values(state.memory).filter(place=>place.uses>0).length;
-  const recent=state.journal.slice(0,5);
+  const recent=groupActivities(state.journal).slice(0,5);
   const signature=JSON.stringify(recent);
   if(signature!==activitySignature) {
     activitySignature=signature;
