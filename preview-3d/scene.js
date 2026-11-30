@@ -4,7 +4,7 @@ const canvas=document.querySelector('#scene');
 
 try {
   const [THREE,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
-  const model=await new GLTFLoader().loadAsync(new URL('./raposinha.glb',import.meta.url).href);
+  const model=await new GLTFLoader().loadAsync(new URL('./raposinha.glb?v=cauda-1',import.meta.url).href);
   start(THREE,model.scene);
   feedback.hidden=true;
 } catch {
