@@ -1,3 +1,4 @@
+import {novelty} from './development.mjs';
 import {estimate,newModel,train} from './forecast.mjs';
 import {distance,inPond,pond,walkable} from './navigation.mjs';
 
@@ -77,7 +78,7 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     const company=familiarCompany(animal,point,animals,time);
     const inputs=decisionInputs(animal,point,fox,company,false);
     const learned=startled?0:(estimate(animal.model,inputs)-.5)*2.5;
-    const score=random(animal)*2+learned+(!startled&&company?.8:0)-Number(familiar)*1.25+
+    const score=random(animal)*2+learned+(startled?0:novelty(animal,point)*.7)+(!startled&&company?.8:0)-Number(familiar)*1.25+
       (startled?Math.min(safe,4):Math.min(safe,2)*.25);
     candidates.push({point,score,inputs});
   }

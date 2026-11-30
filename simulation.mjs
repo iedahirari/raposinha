@@ -1,3 +1,4 @@
+import {learnSurroundings,novelty} from './development.mjs';
 import {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox} from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
@@ -204,7 +205,8 @@ function choose(state,player,grid,water) {
     const to={x:random(state)*25-12.5,z:random(state)*25-12.5};
     exploration.push({kind:'explore',to,knownTrail:hasOwnTrail(state,to)});
   }
-  if(state.perception.ownTrail) exploration.sort((a,b)=>Number(a.knownTrail)-Number(b.knownTrail));
+  exploration.sort((a,b)=>novelty(state,b.to)-novelty(state,a.to)||
+    (state.perception.ownTrail?Number(a.knownTrail)-Number(b.knownTrail):0));
   candidates.push(...exploration);
   for(const c of candidates) {
     const path=route(grid,state,c.to);
@@ -348,6 +350,26 @@ function reflectOnVisit(state,task,name,found) {
   }
 }
 
+const impressions={
+  árvores:['Senti o cheiro de uma árvore grande. Será que as outras têm o mesmo cheiro?',
+    'Já encontrei árvores em lugares diferentes. Vou procurar o que muda de uma para outra.'],
+  grama:['Senti grama nas patas. Como será o chão perto da água?',
+    'A grama aparece em mais de um canto. Será que gosto mais dela perto da sombra?'],
+  água:['Percebi a água perto de mim. Quero descobrir até onde ela vai.',
+    'Percebi a água de mais de um lugar. Posso olhar de outro ponto da margem.'],
+  amanhecer:['Está clareando. O que será que se mexe primeiro na floresta?'],
+  entardecer:['A luz está baixando. Será que encontro os mesmos bichinhos quando escurecer?'],
+  noite:['A clareira escureceu. Quero descobrir que sons consigo ouvir agora.']
+};
+
+function reflectOnWorld(state,water) {
+  const findings=learnSurroundings(state,'fox',state,state.perception,water,state.time);
+  for(const {cue,places} of findings) {
+    const message=impressions[cue]?.[places-1];
+    if(message) addThought(state,message,{cue,phase:state.perception.phase,places});
+  }
+}
+
 function think(state,task,water) {
   const evidence=task.reason?.evidence;
   const empty=task.reason?.reconsidered?.name;
@@ -399,13 +421,21 @@ export function tick(state,player=null,summary=null,timestamp) {
   noticeFood(state.animals,buildings,state.stores,state.time);
   state.social??={company:55,friends:{}};
   state.social.company=Math.max(0,state.social.company-.045);
+  state.perception=perceive(state,grid.water,timestamp);
+  if(state.time%4===0) {
+    for(const animal of state.animals) {
+      if(grid.water||animal.kind==='bird') {
+        learnSurroundings(animal,animal.kind,faunaPose(animal,state.time),state.perception,grid.water,state.time);
+      }
+    }
+  }
   let task=state.activity;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
     state.energy=clamp(state.energy+3);
     return;
   }
   state.energy=clamp(state.energy-.23);
-  state.perception=perceive(state,grid.water,timestamp);
+  if(state.time%4===0) reflectOnWorld(state,grid.water);
   if(state.perception.rain&&!state.rainExperience) {
     state.rainExperience={time:state.time,phase:state.perception.phase};
     const thought='O céu está pingando! Será que o chão muda de cheiro quando chove? Quero farejar quando passar.';
