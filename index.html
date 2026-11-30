@@ -9,7 +9,7 @@
 </head>
 <body>
 <main id="game">
-  <canvas id="world" aria-label="Clareira da raposinha em primeira pessoa"></canvas>
+  <canvas id="world" aria-label="Clareira da raposinha vista de cima"></canvas>
   <section class="field-notes" aria-label="Acompanhar a raposinha">
     <h1>Raposa de Pedra</h1>
     <p id="action"></p>
@@ -21,12 +21,15 @@
     </details>
   </section>
   <p id="notice" role="status" hidden></p>
-  <span id="aim" aria-hidden="true" hidden></span>
-  <button id="start" type="button">Entrar na clareira</button>
-  <p id="nearby" hidden><kbd>E</kbd> Alimentar <kbd>F</kbd> Brincar</p>
+  <div id="nearby" aria-label="Cuidar da raposinha" hidden>
+    <button id="feed" type="button"><kbd>E</kbd> Alimentar</button>
+    <button id="play" type="button"><kbd>F</kbd> Brincar</button>
+  </div>
   <footer>
-    <span><kbd>WASD</kbd> Andar</span><span><kbd>Mouse</kbd> Olhar</span>
-    <span><kbd>1</kbd> Toca</span><span><kbd>2</kbd> Horta</span><span><kbd>Esc</kbd> Liberar mouse</span>
+    <span>Clique no chão ou use <kbd>WASD</kbd> para andar</span>
+    <span>Role para aproximar</span>
+    <button data-build="toca" aria-pressed="false" type="button"><kbd>1</kbd> Toca</button>
+    <button data-build="horta" aria-pressed="false" type="button"><kbd>2</kbd> Horta</button>
   </footer>
 </main>
 <script type="module" src="./game.js"></script>

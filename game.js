@@ -1,15 +1,17 @@
+import {makeGrid,route} from './navigation.mjs';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
-const start=document.querySelector('#start');
 const notice=document.querySelector('#notice');
 const journal=document.querySelector('#journal');
 const needs=document.querySelector('#needs');
 const action=document.querySelector('#action');
 const returnNote=document.querySelector('#return');
-const aim=document.querySelector('#aim');
 const nearby=document.querySelector('#nearby');
+const buildButtons=[...document.querySelectorAll('[data-build]')];
+const feed=document.querySelector('#feed');
+const play=document.querySelector('#play');
 const saveKey='raposa-de-pedra-v1';
 let state=fresh(Date.now());
 try {
@@ -31,7 +33,7 @@ function catchUp() {
   const now=Date.now();
   if(returning || now-state.savedAt<15000) return;
   returning=true;
-  start.disabled=true;
+  steps=[];
   keys.clear();
   announce('Descobrindo o que a raposinha fez enquanto você estava fora…');
   let worker;
@@ -40,7 +42,7 @@ function catchUp() {
     state=result.state;
     Object.assign(visual,{x:state.x,z:state.z,angle:state.angle});
     returning=false;
-    start.disabled=false;
+
     const {meals,naps,seeds}=result.summary;
     const highlight=state.events.find(event=>event.time>state.time-result.seconds && event.type==='semente')
       ?? state.events.find(event=>event.time>state.time-result.seconds);
@@ -63,8 +65,30 @@ function catchUp() {
     fallback();
   }
 }
-const player={x:-3,z:-3.5,yaw:.61,pitch:-.2};
+const player={x:-3,z:-3.5,angle:.45};
+const camera={x:-1.7,z:-1.7,zoom:1};
+const yaw=.61,pitch=-.68;
+const sy=Math.sin(yaw),cy=Math.cos(yaw);
+const sp=Math.sin(pitch),cp=Math.cos(pitch);
 const keys=new Set();
+const directions={
+  KeyW:[0,1],ArrowUp:[0,1],KeyS:[0,-1],ArrowDown:[0,-1],
+  KeyA:[-1,0],ArrowLeft:[-1,0],KeyD:[1,0],ArrowRight:[1,0]
+};
+let buildType=null;
+let steps=[];
+
+function viewScale() {
+  return Math.min(canvas.clientWidth/15,canvas.clientHeight/12)*camera.zoom;
+}
+
+function groundAt(event) {
+  const bounds=canvas.getBoundingClientRect();
+  const scale=viewScale();
+  const horizontal=(event.clientX-bounds.left-bounds.width/2)/scale;
+  const forward=(event.clientY-bounds.top-bounds.height/2)/(scale*sp);
+  return {x:camera.x+horizontal*cy+forward*sy,z:camera.z-horizontal*sy+forward*cy};
+}
 
 function save() {
   try {
@@ -88,49 +112,75 @@ function updateStatus() {
   }));
 }
 
-start.onclick=()=>canvas.requestPointerLock();
-document.addEventListener('pointerlockchange',()=>{
-  start.hidden=document.pointerLockElement===canvas;
-  aim.hidden=!start.hidden;
-  start.textContent='Voltar à clareira';
-  keys.clear();
-});
-document.addEventListener('mousemove',event=>{
-  if(!start.hidden || returning) return;
-  player.yaw+=event.movementX*.0025;
-  player.pitch=Math.max(-1.15,Math.min(1.15,player.pitch-event.movementY*.0025));
-});
-document.addEventListener('keyup',event=>keys.delete(event.code));
-window.addEventListener('blur',()=>keys.clear());
-document.addEventListener('keydown',event=>{
-  if(!start.hidden || returning) return;
-  keys.add(event.code);
-  if(event.repeat) return;
-  if(event.code==='Digit1'||event.code==='Digit2') {
-    const x=Math.round(player.x+3*Math.sin(player.yaw));
-    const z=Math.round(player.z+3*Math.cos(player.yaw));
-    if(!walkable(x,z)||distance(state,{x,z})<1.2||[...wildlife,...state.buildings].some(s=>distance(s,{x,z})<2)) {
-      announce('Escolha um espaço livre à sua frente.');
-      return;
-    }
-    const den=event.code==='Digit1';
-    state.buildings.push({x,z,type:den?'toca':'horta',name:den?'toca de madeira':'horta de frutas'});
-    announce(den?'Toca instalada.':'Horta instalada.');
-  } else if(event.code==='KeyE'||event.code==='KeyF') {
-    if(distance(state,player)>2.8) {
-      announce('Chegue mais perto da raposinha.');
-      return;
-    }
-    if(event.code==='KeyE') {
-      reward(state,false);
-      announce('A raposinha comeu uma fruta.');
-    } else {
-      reward(state,true);
-      announce('A raposinha deu um pulinho.');
-    }
-  } else return;
+function selectBuild(type) {
+  buildType=buildType===type?null:type;
+  canvas.classList.toggle('placing',Boolean(buildType));
+  for(const button of buildButtons) button.setAttribute('aria-pressed',String(button.dataset.build===buildType));
+  if(buildType) announce('Clique no chão para colocar '+(buildType==='toca'?'a toca.':'a horta.'));
+}
+
+function care(playing) {
+  if(returning) return;
+  if(distance(state,player)>2.8) {
+    announce('Chegue mais perto da raposinha.');
+    return;
+  }
+  reward(state,playing);
+  announce(playing?'A raposinha deu um pulinho.':'A raposinha comeu uma fruta.');
   updateStatus();
   save();
+}
+
+feed.onclick=()=>care(false);
+play.onclick=()=>care(true);
+for(const button of buildButtons) button.onclick=()=>{if(!returning) selectBuild(button.dataset.build);};
+canvas.addEventListener('click',event=>{
+  if(returning) return;
+  const point=groundAt(event);
+  const buildings=[...wildlife,...state.buildings];
+  if(buildType) {
+    const x=Math.round(point.x),z=Math.round(point.z);
+    const spot={x,z};
+    if(!walkable(x,z)||distance(state,spot)<1.2||distance(player,spot)<1.2||
+      buildings.some(building=>distance(building,spot)<2)) {
+      announce('Escolha um espaço livre na clareira.');
+      return;
+    }
+    const den=buildType==='toca';
+    state.buildings.push({x,z,type:buildType,name:den?'toca de madeira':'horta de frutas'});
+    selectBuild(buildType);
+    steps=[];
+    announce(den?'Toca instalada.':'Horta instalada.');
+    save();
+    return;
+  }
+  if(Math.abs(point.x)>=mapRadius||Math.abs(point.z)>=mapRadius) return;
+  steps=route(makeGrid(buildings),player,point)??[];
+});
+
+canvas.addEventListener('wheel',event=>{
+  if(event.ctrlKey||event.metaKey) return;
+  event.preventDefault();
+  camera.zoom=Math.max(.72,Math.min(1.8,camera.zoom*Math.exp(-event.deltaY*.0015)));
+},{passive:false});
+document.addEventListener('keyup',event=>keys.delete(event.code));
+window.addEventListener('blur',()=>{keys.clear();steps=[];});
+document.addEventListener('keydown',event=>{
+  if(returning || event.altKey || event.ctrlKey || event.metaKey) return;
+  if(directions[event.code]) {
+    event.preventDefault();
+    keys.add(event.code);
+    steps=[];
+  }
+  if(event.repeat) return;
+  if(event.code==='Digit1') selectBuild('toca');
+  if(event.code==='Digit2') selectBuild('horta');
+  if(event.code==='KeyE') care(false);
+  if(event.code==='KeyF') care(true);
+  if(event.code==='Escape') {
+    if(buildType) selectBuild(buildType);
+    steps=[];
+  }
 });
 
 const terrain=[];
@@ -306,6 +356,20 @@ function fox(list) {
   }
 }
 
+const coat=['#304d51','#486c70','#648f8e','#88a9a1'];
+const skin=['#915c43','#b57d59','#dcab78','#f0c99b'];
+function drawPlayer(list) {
+  const {x,z,angle}=player;
+  const c=Math.cos(angle),s=Math.sin(angle);
+  shadow(list,x,z,.41,.31);
+  form(list,x,.67,z,.58,.75,.41,coat,angle,roundProfile,7);
+  form(list,x,1.16,z,.49,.51,.46,skin,angle,roundProfile,8);
+  form(list,x,1.34,z,.56,.26,.54,bark,angle,roundProfile,8);
+  for(const offset of [-.15,.15]) {
+    form(list,x+offset*c,.19,z-offset*s,.20,.42,.24,dark,angle,roundProfile,6);
+  }
+}
+
 function draw() {
   const width=canvas.clientWidth,height=canvas.clientHeight;
   const scale=Math.min(devicePixelRatio||1,1.5);
@@ -328,35 +392,28 @@ function draw() {
       form(scene,x,.10,z,.15,.20,.15,['#98663b','#d19955','#f5ce83'],0,rockProfile,5);
   });
   fox(scene);
-  const sy=Math.sin(player.yaw),cy=Math.cos(player.yaw);
-  const sp=Math.sin(player.pitch),cp=Math.cos(player.pitch);
-  const focal=height*.86;
+  drawPlayer(scene);
+  const goal=steps.at(-1);
+  if(goal) scene.push({layer:1,color:'rgba(250,231,170,.67)',vertices:[
+    [goal.x-.24,.014,goal.z],[goal.x,.014,goal.z-.24],
+    [goal.x+.24,.014,goal.z],[goal.x,.014,goal.z+.24]
+  ]});
+  const focal=viewScale();
   const projected=[];
   for(const face of scene) {
     if(face.normal) {
-      const [x,y,z]=face.vertices[0], [nx,ny,nz]=face.normal;
-      if((player.x-x)*nx+(1.58-y)*ny+(player.z-z)*nz<=0) continue;
+      const [nx,ny,nz]=face.normal;
+      if(-sy*cp*nx-sp*ny-cy*cp*nz<=0) continue;
     }
-    const camera=face.vertices.map(([x,y,z])=>{
-      x-=player.x;
-      z-=player.z;
-      y-=1.58;
+    let depth=0;
+    const points=face.vertices.map(([x,y,z])=>{
+      x-=camera.x;
+      z-=camera.z;
       const forward=x*sy+z*cy;
-      return [x*cy-z*sy,y*cp-forward*sp,forward*cp+y*sp];
+      depth+=forward*cp+y*sp;
+      return [width/2+(x*cy-z*sy)*focal,height/2-(y*cp-forward*sp)*focal];
     });
-    const clipped=[];
-    camera.forEach((a,i)=>{
-      const b=camera[(i+1)%camera.length];
-      const near=.09;
-      if(a[2]>=near) clipped.push(a);
-      if((a[2]>=near)!==(b[2]>=near)) {
-        const t=(near-a[2])/(b[2]-a[2]);
-        clipped.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,near]);
-      }
-    });
-    if(clipped.length<3) continue;
-    const depth=clipped.reduce((sum,p)=>sum+p[2],0)/clipped.length;
-    const points=clipped.map(([x,y,z])=>[width/2+x*focal/z,height/2-y*focal/z]);
+    depth/=face.vertices.length;
     if(points.every(p=>p[0]<-1)||points.every(p=>p[0]>width+1)||
       points.every(p=>p[1]<-1)||points.every(p=>p[1]>height+1)) continue;
     projected.push({depth,points,color:face.color,layer:face.layer??2});
@@ -380,21 +437,44 @@ function draw() {
   }
 }
 
+function movePlayer(dt) {
+  const buildings=[...wildlife,...state.buildings];
+  let horizontal=0,forward=0;
+  for(const key of keys) {
+    const [x,z]=directions[key];
+    horizontal+=x;
+    forward+=z;
+  }
+  let dx=horizontal*cy+forward*sy;
+  let dz=-horizontal*sy+forward*cy;
+  if(!dx && !dz) {
+    while(steps.length && distance(player,steps[0])<.035) steps.shift();
+    if(!steps.length) return;
+    dx=steps[0].x-player.x;
+    dz=steps[0].z-player.z;
+  }
+  const length=Math.hypot(dx,dz);
+  const factor=keys.size?3.7*dt/length:Math.min(1,3.7*dt/length);
+  const x=player.x+dx*factor,z=player.z+dz*factor;
+  const beforeX=player.x,beforeZ=player.z;
+  if(walkable(x,player.z,buildings)) player.x=x;
+  if(walkable(player.x,z,buildings)) player.z=z;
+  if(player.x===beforeX && player.z===beforeZ) steps=[];
+  player.angle=Math.atan2(dx,dz);
+}
+
 let previous=performance.now();
 let lastSave=Date.now();
 function frame(time) {
   const dt=Math.min(.06,(time-previous)/1000);
   previous=time;
-  const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
-  const strafe=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
-  const speed=4*dt/Math.max(1,Math.hypot(forward,strafe));
-  const x=player.x+(forward*Math.sin(player.yaw)+strafe*Math.cos(player.yaw))*speed;
-  const z=player.z+(forward*Math.cos(player.yaw)-strafe*Math.sin(player.yaw))*speed;
-  if(walkable(x,player.z,[...wildlife,...state.buildings])) player.x=x;
-  if(walkable(player.x,z,[...wildlife,...state.buildings])) player.z=z;
+  if(!returning && !document.hidden) movePlayer(dt);
+  const follow=1-Math.exp(-dt*5);
+  camera.x+=(player.x+1.1-camera.x)*follow;
+  camera.z+=(player.z+1.6-camera.z)*follow;
   const now=Date.now();
   if(!document.hidden) catchUp();
-  if(!returning && !document.hidden && advance(state,now,start.hidden?player:null)) updateStatus();
+  if(!returning && !document.hidden && advance(state,now,player)) updateStatus();
   const blend=1-Math.exp(-dt*9);
   visual.x+=(state.x-visual.x)*blend;
   visual.z+=(state.z-visual.z)*blend;
@@ -404,7 +484,8 @@ function frame(time) {
     save();
     lastSave=now;
   }
-  nearby.hidden=!start.hidden || returning || distance(state,player)>2.8;
+  nearby.hidden=returning || distance(state,player)>2.8;
+  for(const button of buildButtons) button.disabled=returning;
   draw();
   requestAnimationFrame(frame);
 }
@@ -415,6 +496,7 @@ window.addEventListener('pagehide',saveBeforeLeaving);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) {
     keys.clear();
+    steps=[];
     saveBeforeLeaving();
   } else catchUp();
 });

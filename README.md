@@ -2,11 +2,11 @@
 
 **Uma raposinha curiosa. Uma clareira de blocos. Uma rotina que ela mesma inventa.**
 
-Raposa de Pedra é um protótipo de bichinho virtual em primeira pessoa. Você explora a clareira, planta uma horta e monta um abrigo. A raposinha aprende onde encontrar comida, fareja sementes e pode vir te cumprimentar por conta própria.
+Raposa de Pedra é um protótipo de bichinho virtual com câmera de cima. Você explora a clareira, planta uma horta e monta um abrigo. A raposinha aprende onde encontrar comida, fareja sementes e pode vir te cumprimentar por conta própria.
 
 **[Jogar no navegador do PC](https://iedahirari.github.io/raposinha/)** · [Versão privada no ChatGPT Sites](https://raposa-de-pedra.spunkystrawberry5.chatgpt.site)
 
-![Captura da clareira em primeira pessoa, com árvores de blocos e o painel da raposinha](docs/clareira.jpg)
+![Captura da clareira com câmera de cima, com árvores de blocos e o painel da raposinha](docs/clareira.jpg)
 
 ## A vida na clareira
 
@@ -19,10 +19,11 @@ Raposa de Pedra é um protótipo de bichinho virtual em primeira pessoa. Você e
 
 | Controle | Ação |
 | --- | --- |
-| WASD e mouse | Andar e olhar |
-| 1 / 2 | Colocar toca / horta à frente |
-| E / F | Alimentar / brincar perto da raposinha |
-| Esc | Liberar o cursor |
+| Clique no chão, WASD ou setas | Andar pela clareira |
+| Roda do mouse | Aproximar ou afastar a câmera |
+| 1 / 2 ou botões na tela | Selecionar toca / horta e clicar no chão |
+| E / F ou botões de cuidado | Alimentar / brincar perto da raposinha |
+| Esc | Cancelar construção ou caminhada por clique |
 
 ## Rodar localmente
 
@@ -34,7 +35,7 @@ cd raposinha
 python3 -m http.server 8000
 ```
 
-Abra [localhost:8000](http://localhost:8000) e clique em **Entrar na clareira**.
+Abra [localhost:8000](http://localhost:8000) e clique no chão para explorar.
 
 ## Como funciona
 
