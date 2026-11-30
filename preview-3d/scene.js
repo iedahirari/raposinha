@@ -126,13 +126,16 @@ function start(T,model) {
   const activity=document.querySelector('#activity');
   const labels={
     stand:'A raposinha está em pé.',
-    watch:'A raposinha virou a cabeça para observar você.',
+    watch:'A raposinha inclinou a cabeça para observar a margem do lago.',
     alert:'A raposinha se esticou e ficou atenta.',
     rest:'A raposinha deitou e ainda observa a clareira.',
     sleep:'A raposinha deitou e recolheu a cabeça e a cauda.',
     sniff:'A raposinha abaixou o focinho para investigar a margem.',
     run:'A raposinha está correndo pela trilha.'
   };
+  const neutralHeading=fox.rotation.y;
+  const shoreLook={x:.55,z:.16};
+  const alertLook={x:3.65,z:-1.15};
   let pose='stand',poseStarted=performance.now(),lastFrame=poseStarted;
   function selectPose(next) {
     pose=next;
@@ -189,18 +192,19 @@ function start(T,model) {
       const t=age/4100*Math.PI*2;
       fox.position.set(2.64-.77*Math.cos(t),0,.83+.57*Math.sin(t));
       fox.rotation.y=turn(fox.rotation.y,Math.atan2(.77*Math.sin(t),.57*Math.cos(t)));
-    } else if(pose==='watch'||pose==='alert') {
-      const angle=Math.atan2(camera.position.x-fox.position.x,camera.position.z-fox.position.z);
-      fox.rotation.y=turn(fox.rotation.y,angle);
+    } else {
+      const look=pose==='watch'?shoreLook:pose==='alert'?alertLook:null;
+      const heading=look?Math.atan2(look.x-fox.position.x,look.z-fox.position.z):neutralHeading;
+      fox.rotation.y=turn(fox.rotation.y,heading);
     }
     const bodyHeight=lying?-.33:running?Math.max(0,Math.sin(phase*2))*.07:pose==='alert'?.035:0;
     root.position.y=smooth(root.position.y,bodyHeight);
     root.scale.z=smooth(root.scale.z,pose==='alert'?1.09:1);
     const lowered=pose==='sniff'?.22:pose==='sleep'?.19:pose==='rest'?.09:0;
-    head.position.y=smooth(head.position.y,neckHeight-lowered+(pose==='alert'?.09:0));
-    head.rotation.x=smooth(head.rotation.x,pose==='sniff'?.62:pose==='sleep'?.28:pose==='alert'?-.17:0);
-    head.rotation.y=smooth(head.rotation.y,pose==='sleep'?.36:pose==='watch'?.11:0);
-    head.rotation.z=smooth(head.rotation.z,pose==='watch'?-.13:0);
+    head.position.y=smooth(head.position.y,neckHeight-lowered+(pose==='alert'?.09:pose==='watch'?.045:0));
+    head.rotation.x=smooth(head.rotation.x,pose==='sniff'?.62:pose==='sleep'?.28:pose==='alert'?-.17:pose==='watch'?.16:0);
+    head.rotation.y=smooth(head.rotation.y,pose==='sleep'?.36:pose==='watch'?.07:0);
+    head.rotation.z=smooth(head.rotation.z,pose==='watch'?-.24:0);
     for(const [eye,height] of eyes) eye.scale.y=smooth(eye.scale.y,pose==='sleep'?height*.12:height);
     for(const glint of glints) glint.visible=pose!=='sleep';
     tail.rotation.y=smooth(tail.rotation.y,pose==='sleep'?.46:reducedMotion.matches?0:Math.sin(time/550)*.10);
