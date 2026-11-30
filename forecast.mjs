@@ -32,7 +32,7 @@ function inputs(state,place,phase) {
   return [...phases.map(value=>Number(value===phase)),freshness,balance,1];
 }
 
-function newModel() {
+export function newModel() {
   const hidden=Array.from({length:6},(_,unit)=>
     Array.from({length:7},(_,feature)=>feature===unit?1:0));
   return {hidden,output:Array(7).fill(0),visits:0};
@@ -50,12 +50,19 @@ export function predictFruit(state,place,phase=state.perception?.phase) {
     probability:model?forward(model,inputs(state,place,phase)).probability:.5};
 }
 
+export function estimate(model,features) {
+  return model?forward(model,features).probability:.5;
+}
+
 export function learnFruit(state,place,found) {
   state.fruitModels??={};
   const model=state.fruitModels[place]??=newModel();
-  const features=inputs(state,place,state.perception?.phase);
+  train(model,inputs(state,place,state.perception?.phase),Number(found));
+}
+
+export function train(model,features,reward) {
   const {hidden,probability}=forward(model,features);
-  const error=Number(found)-probability;
+  const error=reward-probability;
   for(const [index,weights] of model.hidden.entries()) {
     const gradient=error*model.output[index]*(1-hidden[index]**2);
     for(const [feature,value] of features.entries()) weights[feature]+=rate*gradient*value;

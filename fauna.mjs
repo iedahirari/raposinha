@@ -1,3 +1,4 @@
+import {estimate,newModel,train} from './forecast.mjs';
 import {distance,inPond,pond,walkable} from './navigation.mjs';
 
 const leaf={x:2.65,y:.071,z:3.42};
@@ -28,7 +29,28 @@ function lakePoint(angle,radius,y) {
   return {x:pond.x+Math.cos(angle)*pond.rx*radius,y,z:pond.z+Math.sin(angle)*pond.rz*radius};
 }
 
-function pickDestination(animal,fox,buildings,startled,animals) {
+function familiarCompany(animal,point,animals,time) {
+  return animals.some((other,id)=>other!==animal&&
+    animal.acquaintances?.[id]?.visits>=2&&distance(point,faunaPose(other,time))<1);
+}
+
+function decisionInputs(animal,point,fox,company,rest) {
+  return [point.x/14,point.z/14,animal.energy??1,Number(company),
+    Math.min(1,distance(point,fox)/4),Number(rest),1];
+}
+
+function closeDecision(animal,time,animals,startled) {
+  const decision=animal.pendingDecision;
+  if(!decision) return;
+  const company=familiarCompany(animal,animal.to,animals,time);
+  const payoff=startled?0:decision.rest?
+    ((animal.energy??1)>decision.inputs[2] ? .9 : .55):
+    (company ? .95 : .65);
+  train(animal.model,decision.inputs,payoff);
+  delete animal.pendingDecision;
+}
+
+function pickDestination(animal,fox,buildings,startled,animals,time) {
   const {kind,to,recent=[]}=animal;
   const candidates=[];
   for(let i=0;i<9;i++) {
@@ -52,13 +74,14 @@ function pickDestination(animal,fox,buildings,startled,animals) {
     const safe=distance(point,fox);
     if(startled&&safe<=distance(to,fox)) continue;
     const familiar=recent.some(visited=>distance(point,visited)<.65);
-    const company=animals.some((other,id)=>other!==animal&&
-      animal.acquaintances?.[id]?.visits>=2&&distance(point,other.to)<1);
-    const score=random(animal)*2+(!startled&&company?.8:0)-Number(familiar)*1.25+
+    const company=familiarCompany(animal,point,animals,time);
+    const inputs=decisionInputs(animal,point,fox,company,false);
+    const learned=startled?0:(estimate(animal.model,inputs)-.5)*2.5;
+    const score=random(animal)*2+learned+(!startled&&company?.8:0)-Number(familiar)*1.25+
       (startled?Math.min(safe,4):Math.min(safe,2)*.25);
-    candidates.push({point,score});
+    candidates.push({point,score,inputs});
   }
-  return candidates.sort((a,b)=>b.score-a.score)[0]?.point;
+  return candidates.sort((a,b)=>b.score-a.score)[0];
 }
 
 export function stepFauna(animals,time,fox,water,buildings=[]) {
@@ -69,14 +92,21 @@ export function stepFauna(animals,time,fox,water,buildings=[]) {
     const startled=fox.action!=='Dormindo'&&distance(to,fox)<
       (kind==='bird'?1.45:kind==='frog'?1.05:1.25)*(familiar>=3?.5:1);
     if(time<animal.next&&!startled) continue;
+    animal.model??=newModel();
+    closeDecision(animal,time,animals,startled);
     const energy=animal.energy??1;
-    const willRest=!startled&&(energy<.25||random(animal)<.19);
-    const target=willRest?null:pickDestination(animal,fox,buildings,startled,animals);
-    if(!target) {
+    const restInputs=decisionInputs(animal,to,fox,familiarCompany(animal,to,animals,time),true);
+    const restChance=Math.max(.08,Math.min(.65,.19+(estimate(animal.model,restInputs)-.5)*.45));
+    const willRest=!startled&&(energy<.25||random(animal)<restChance);
+    const choice=willRest?null:pickDestination(animal,fox,buildings,startled,animals,time);
+    if(!choice) {
+      if(!startled) animal.pendingDecision={inputs:restInputs,rest:true};
       animal.energy=Math.min(1,energy+.4);
       animal.next=time+(kind==='fish'?1:3)+random(animal)*4;
       continue;
     }
+    const target=choice.point;
+    animal.pendingDecision={inputs:choice.inputs,rest:false};
     const length=distance(to,target);
     const speed=(kind==='bird'?1.5:kind==='frog'?1.65:.48)*(.82+random(animal)*.47);
     const duration=Math.max(.75,length/speed);
