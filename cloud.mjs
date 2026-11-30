@@ -1,4 +1,4 @@
-import {supabaseUrl,supabasePublishableKey} from './supabase-config.mjs?v=1';
+import {supabaseUrl,supabasePublishableKey} from './supabase-config.mjs?v=2';
 
 export const cloudConfigured=Boolean(supabaseUrl&&supabasePublishableKey);
 

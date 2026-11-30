@@ -1,4 +1,4 @@
-import {cloudConfigured,openCloud} from './cloud.mjs?v=progresso-1';
+import {cloudConfigured,openCloud} from './cloud.mjs?v=progresso-2';
 import {daylightAt} from './perception.mjs?v=percepcao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-livre-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
@@ -21,14 +21,16 @@ const play=document.querySelector('#play');
 const cameraButton=document.querySelector('#camera-mode');
 const keyboardHelp=document.querySelector('#keyboard-help');
 const saveKey='raposa-de-pedra-v1';
-let state=fresh(Date.now());
+let state=fresh(Date.now()),localSave=null;
 try {
-  const saved=JSON.parse(localStorage.getItem(saveKey));
-  if(saved && Number.isFinite(saved.savedAt) && Array.isArray(saved.buildings)) state=upgrade(saved);
+  const original=localStorage.getItem(saveKey);
+  const saved=JSON.parse(original);
+  if(saved&&Number.isFinite(saved.savedAt)&&Array.isArray(saved.buildings)) {
+    state=upgrade(saved);
+    localSave=original;
+  }
 } catch {}
 let cloud,revision=null,owner=false,busy=false,publishing=false;
-let localSave=false;
-try {localSave=Number.isFinite(JSON.parse(localStorage.getItem(saveKey))?.savedAt);} catch {}
 const canCare=()=>!cloudConfigured||owner&&revision!==null&&!busy;
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
@@ -744,6 +746,13 @@ async function startCloud() {
     if(busy||!owner||revision!==null||!localSave) return;
     busy=true;
     try {
+      try {
+        const backupKey=saveKey+'-antes-da-nuvem';
+        if(localStorage.getItem(backupKey)===null) localStorage.setItem(backupKey,localSave);
+      } catch {
+        status.textContent='O navegador bloqueou a cópia de segurança. O progresso local foi preservado.';
+        return;
+      }
       await publish(localState,null);
       if(revision!==null) {
         revision=null;
