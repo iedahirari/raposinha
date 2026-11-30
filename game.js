@@ -1,6 +1,6 @@
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
-import {makeNotebook} from './notebook.mjs?v=clareira-2';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=clareira-2';
+import {makeNotebook} from './notebook.mjs?v=memoria-1';
+import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=memoria-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -60,7 +60,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('./return-worker.mjs?v=clareira-2',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('./return-worker.mjs?v=memoria-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -400,7 +400,7 @@ function drawPond(scene) {
   }
 }
 
-function structure(list,{x,z,type,name}) {
+function structure(list,{x,z,type,name},hasFruit=true) {
   shadow(list,x+.3,z+.15,1.1,.8);
   if(type==='toca') {
     const stone=name==='rocha abrigada';
@@ -423,11 +423,11 @@ function structure(list,{x,z,type,name}) {
     for(const edge of [-.68,.68]) box(list,x,.23,z+edge,1.72,.13,.10,bark);
     for(const offset of [-.5,0,.5]) {
       form(list,x+offset,.35,z,.47,.38,.77,canopy,offset,roundProfile,6);
-      form(list,x+offset,.55,z-.1,.21,.21,.22,['#995f3d','#ac6e44','#cf884f','#e6b86d','#f4cf8a'],offset,roundProfile,6);
+      if(hasFruit) form(list,x+offset,.55,z-.1,.21,.21,.22,['#995f3d','#ac6e44','#cf884f','#e6b86d','#f4cf8a'],offset,roundProfile,6);
     }
   }
 }
-wildlife.forEach(s=>structure(terrain,s));
+
 
 const stone=['#465759','#607476','#7d9290','#a3afa0','#c3c9b4'];
 const copper=['#894d39','#a36646','#bd7a50','#d49a68','#e5b480'];
@@ -489,7 +489,11 @@ function draw() {
   ctx.fillRect(0,0,width,height);
   const scene=[...terrain];
   if(hasPond(state.buildings)) drawPond(scene);
-  state.buildings.forEach(s=>structure(scene,s));
+  for(const place of [...wildlife,...state.buildings]) {
+    const {type,x,z}=place;
+    const ready=(state.stores[`${type}:${x}:${z}`]??0)<=state.time;
+    structure(scene,place,ready);
+  }
   seedSpots.forEach(([x,z],index)=>{
     if(state.seedReady[index]<=state.time)
       form(scene,x,.10,z,.15,.20,.15,['#98663b','#d19955','#f5ce83'],0,rockProfile,5);

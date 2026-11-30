@@ -1,3 +1,4 @@
+import {foodMemory,lastEmptyGarden,remember} from './memory.mjs?v=memoria-1';
 import {distance,hasPond,inPond,makeGrid,route,walkable} from './navigation.mjs?v=clareira-2';
 export {distance,mapRadius,trees,walkable} from './navigation.mjs?v=clareira-2';
 
@@ -76,9 +77,10 @@ function choose(state,player,grid,water) {
   for(const [id,b] of Object.entries(state.memory)) {
     const kind=b.type==='toca'?'sleep':'eat';
     const need=kind==='eat'?state.hunger:100-state.energy;
-    if(need<42 || (state.stores[id]??0)>state.time) continue;
+    const memory=kind==='eat'?foodMemory(state,id):null;
+    if(need<42 || memory?.blocked) continue;
     candidates.push({kind,id,b,to:access(b),
-      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3-distance(state,b)*1.45});
+      score:need*1.35+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)-distance(state,b)*1.45});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
     candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
@@ -107,8 +109,16 @@ function finish(state,task,buildings,summary) {
   if(task.kind==='eat'||task.kind==='sleep') {
     if(!existing) {
       delete state.memory[task.id];
+      if(state.memoryGraph) delete state.memoryGraph[task.id];
       record(state,`Procurei por ${task.b.name}, mas o lugar mudou.`);
     } else {
+      if(task.kind==='eat' && (state.stores[task.id]??0)>state.time) {
+        remember(state,task.id,'vazia');
+        record(state,`Encontrei a horta sem frutas: ${existing.name}. Vou procurar em outro lugar.`,'horta vazia',summary);
+        state.activity=null;
+        return;
+      }
+      remember(state,task.id,task.kind==='eat'?'frutas':'descanso');
       const learned=++state.memory[task.id].uses===1;
       if(learned) {
         const purpose=task.kind==='eat'?'encontrar frutas':'dormir';
@@ -116,7 +126,7 @@ function finish(state,task,buildings,summary) {
       }
       if(task.kind==='eat') {
         state.hunger=8;
-        state.stores[task.id]=state.time+35;
+        state.stores[task.id]=state.time+105;
         record(state,'Comi frutas no local: '+existing.name+'.','refeição',summary);
         if(summary) summary.meals++;
         state.activity={kind:'chew',until:state.time+1.5};
@@ -154,8 +164,10 @@ function finish(state,task,buildings,summary) {
 
 function think(state,task,water) {
   const learned=task.id && state.memory[task.id]?.uses;
+  const empty=task.kind==='eat'?lastEmptyGarden(state,task.id):null;
   const ideas={
-    eat:()=>learned?`Estou com fome. Já encontrei frutas no local: ${task.b.name}.`:
+    eat:()=>empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
+      (learned||foodMemory(state,task.id).foundFruit)?`Estou com fome. Já encontrei frutas no local: ${task.b.name}.`:
       `Estou com fome. Vou ver se encontro frutas no local: ${task.b.name}.`,
     sleep:()=>learned?`Estou cansada. Lembro que consegui descansar no local: ${task.b.name}.`:
       `Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,

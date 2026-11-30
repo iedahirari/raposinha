@@ -45,7 +45,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar'].includes(event.type));
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts],discoveries:[state.seeds,discoveries],
-      learning:[learned,state.shore],away:[state.absences,returning]};
+      learning:[learned,state.shore,state.memoryGraph],away:[state.absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -73,6 +73,11 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
         const use=place.type==='toca'?'dormir':'encontrar frutas';
         return `Aprendi que posso ${use} aqui: ${place.name}. Visitas úteis: ${place.uses}.`;
       });
+      for(const [id,edges] of Object.entries(state.memoryGraph??{})) {
+        if(state.memory[id]&&edges[0]?.outcome==='vazia') {
+          notes.push(`Na última visita, não encontrei frutas no local: ${state.memory[id].name}.`);
+        }
+      }
       if(state.shore) notes.push(`Aprendi o caminho até a margem do lago. Visitas: ${state.shore.visits}.`);
       content.append(notes.length?list(notes):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
     } else {

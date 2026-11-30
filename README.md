@@ -41,3 +41,7 @@ Abra [localhost:8000](http://localhost:8000) e use as setas ou clique no chão p
 ## Como funciona
 
 **JavaScript**, **HTML** e **CSS**. O Canvas desenha a clareira, a IA por utilidade escolhe ações e o Web Worker calcula o tempo de ausência. O jogo roda no navegador, com salvamento local. Para hospedar no GitHub Pages, use a branch `main` e a pasta `/ (root)`.
+
+## Avaliar a memória da raposinha
+
+Com Python 3 e Node.js, rode `python3 tools/evaluate-memory.py` na raiz do projeto. O script usa a mesma simulação do navegador para verificar a escolha entre duas hortas, a memória após recarregar e a simulação de 24 horas de ausência.
