@@ -3,7 +3,7 @@ export async function loadWorldRenderer() {
   const loader=new GLTFLoader();
   const [{scene:model},{scene:clearing}]=await Promise.all([
     loader.loadAsync(new URL('./preview-3d/raposinha.glb?v=cauda-1',import.meta.url).href),
-    loader.loadAsync(new URL('./assets/clareira.glb?v=fauna-1',import.meta.url).href)
+    loader.loadAsync(new URL('./assets/clareira.glb?v=sapinho-1',import.meta.url).href)
   ]);
   const root=model.getObjectByName('FoxRoot');
   const head=model.getObjectByName('HeadPivot');
@@ -56,11 +56,14 @@ export async function loadWorldRenderer() {
   function moveWildlife(time,water,pond,still) {
     const seconds=still?0:time/1000;
     frog.visible=water;
-    const beat=(seconds%5.8)/.72;
-    const hop=beat<1&&!still?Math.sin(beat*Math.PI):0;
-    const sway=Math.sin(seconds*Math.PI/5.8);
-    frog.position.set(pond.x-2.45+sway*.22,hop*.32,pond.z+.78+sway*.15);
-    frog.rotation.y=.75+sway*.4;
+    const cycle=seconds%12;
+    const toBank=T.MathUtils.clamp((cycle-4.7)/.7,0,1);
+    const toLeaf=T.MathUtils.clamp((cycle-10.3)/.7,0,1);
+    const bank=toBank-toLeaf;
+    const hop=(Math.sin(toBank*Math.PI)+Math.sin(toLeaf*Math.PI))*.36;
+    frog.position.set(T.MathUtils.lerp(2.65,1.53,bank),.071*(1-bank)+hop,
+      T.MathUtils.lerp(3.42,3.86,bank));
+    frog.rotation.y=-2.25-bank*.35;
     school.forEach((member,index)=>{
       const angle=seconds*.56+index*2.08;
       member.visible=water;

@@ -1,4 +1,4 @@
-import {loadWorldRenderer} from './fox-renderer.mjs?v=toca-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=sapinho-1';
 import {hasPond,pond} from './navigation.mjs?v=clareira-2';
 import {makeNotebook} from './notebook.mjs?v=memoria-1';
 import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from './simulation.mjs?v=toca-1';

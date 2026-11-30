@@ -50,7 +50,12 @@ petal = surface("Flores claras",(.96,.71,.46))
 lilac = surface("Flores lilás",(.59,.37,.69))
 fruit = surface("Fruta madura",(.83,.19,.046),.43)
 seed = surface("Semente",(.92,.53,.14),.5)
-frog_green = surface("Sapo de folha",(.18,.49,.11),.59)
+frog_green = surface("Verde do sapinho",(.22,.56,.032),.39)
+frog_light = surface("Verde claro do sapinho",(.42,.65,.12),.55)
+frog_eyes = surface("Olhos claros do sapinho",(.94,.94,.78),.39)
+frog_lip = surface("Sorriso do sapinho",(.045,.13,.026),.49)
+pad_green = surface("Vitória-régia",(.20,.43,.065),.47)
+pad_edge = surface("Borda da vitória-régia",(.43,.57,.13),.52)
 belly = surface("Barriga clara",(.75,.78,.42))
 bird_blue = surface("Pena azul",(.09,.34,.53),.6)
 bird_wing = surface("Pena escura",(.05,.21,.32))
@@ -238,6 +243,18 @@ for i in range(6):
     disc("Folha flutuante",x,.05,z,.15,.115,leaf[3],pond)
     if i%2==0:
         sphere("Flor d'água",x,.10,z,(.062,.047,.062),petal,pond)
+# Broad, raised leaf with a small notch on the water-facing edge.
+pad_x,pad_z=2.65,3.42
+pad_angles=[.27+i*(math.tau-.54)/36 for i in range(37)]
+pad_outline=[(pad_x+.49*math.cos(a),.071,pad_z+.39*math.sin(a)) for a in pad_angles]
+pad_coords=[(pad_x+.18,.071,pad_z),*pad_outline]
+mesh("Vitória-régia",pad_coords,
+     [(0,i+1,i) for i in range(1,len(pad_coords)-1)],pad_green,pond)
+rim_coords=[coord for x,_,z in pad_outline for coord in [(x,.071,z),(x,.109,z)]]
+mesh("Borda levantada da folha",rim_coords,
+     [(i,i+2,i+3,i+1) for i in range(0,len(rim_coords)-2,2)],pad_edge,pond)
+for delta in (-.16,.12):
+    disc("Nervura da folha",pad_x-.13,.073,pad_z+delta,.225,.012,pad_edge,pond)
 for i in range(7):
     x=4.13+math.sin(i*2.4)*1.45
     z=3.05+math.cos(i*2.4)*.74
@@ -276,12 +293,32 @@ def smooth_sphere(name,x,y,z,dimensions,mat,parent):
         face.use_smooth=True
     return obj
 
-smooth_sphere("Corpo do sapo",0,.127,0,(.22,.13,.25),frog_green,frog_model)
-smooth_sphere("Barriga do sapo",0,.104,.12,(.166,.088,.142),belly,frog_model)
+smooth_sphere("Corpo do sapo",0,.187,-.04,(.232,.226,.192),frog_green,frog_model)
+smooth_sphere("Barriga do sapo",0,.183,.094,(.183,.162,.104),frog_light,frog_model)
+smooth_sphere("Cabeça do sapo",0,.345,.093,(.283,.170,.236),frog_green,frog_model)
+smooth_sphere("Queixo do sapo",0,.269,.166,(.254,.093,.162),frog_light,frog_model)
 for side in (-1,1):
-    smooth_sphere("Pata do sapo",side*.163,.07,-.06,(.102,.075,.154),frog_green,frog_model)
-    smooth_sphere("Globo do sapo",side*.122,.234,.10,(.087,.087,.085),frog_green,frog_model)
-    smooth_sphere("Olho do sapo",side*.122,.248,.162,(.041,.047,.029),black,frog_model)
+    smooth_sphere("Coxa do sapo",side*.217,.128,-.113,(.130,.128,.184),frog_green,frog_model)
+    arm=smooth_sphere("Braço do sapo",side*.154,.144,.145,(.064,.118,.071),frog_green,frog_model)
+    arm.rotation_euler.y=side*.19
+    smooth_sphere("Pata traseira do sapo",side*.258,.033,-.035,(.130,.033,.110),frog_green,frog_model)
+    smooth_sphere("Pata dianteira do sapo",side*.178,.035,.164,(.093,.037,.080),frog_green,frog_model)
+    for toe in (-1,0,1):
+        smooth_sphere("Dedo do sapo",side*.18+toe*.044,.028,.208-.014*abs(toe),
+                      (.032,.029,.054),frog_green,frog_model)
+    smooth_sphere("Pálpebra do sapo",side*.186,.474,.135,(.112,.112,.095),frog_green,frog_model)
+    smooth_sphere("Branco do olho",side*.186,.476,.196,(.093,.096,.068),frog_eyes,frog_model)
+    smooth_sphere("Pupila do sapo",side*.189,.478,.246,(.063,.069,.034),black,frog_model)
+    smooth_sphere("Reflexo do sapo",side*.189-.021,.507,.270,(.022,.023,.012),frog_eyes,frog_model)
+    smooth_sphere("Narina do sapo",side*.053,.375,.321,(.012,.010,.007),frog_lip,frog_model)
+# A line that follows the rounded muzzle, rather than a second protruding piece.
+mouth=[]
+for i in range(21):
+    x=(i-10)*.023
+    z=.094+.235*math.sqrt(max(0,1-(x/.283)**2-.11))
+    y=.284+.027*(x/.23)**2
+    mouth.extend([(x,y-.004,z),(x,y+.005,z)])
+mesh("Sorriso",mouth,[(i,i+2,i+3,i+1) for i in range(0,len(mouth)-2,2)],frog_lip,frog_model)
 
 smooth_sphere("Corpo do pássaro",0,0,0,(.118,.12,.235),bird_blue,bird_model)
 smooth_sphere("Cabeça do pássaro",0,.04,.143,(.097,.098,.115),bird_blue,bird_model)
@@ -330,7 +367,7 @@ if "--" in sys.argv and len(sys.argv[sys.argv.index("--")+1:])>1:
     garden.location = garden_fruit.location = (-5,-2,0)
     shelter.location = (5,4,0)
     # Display a few animals in the editable scene as well.
-    frog_model.location=(2.54,-3.85,0)
+    frog_model.location=(2.65,-3.42,.071)
     bird_model.location=(1.7,1.8,3.8)
     fish_model.location=(3.6,-3.25,.06)
     for obj in (den,seed_model):
