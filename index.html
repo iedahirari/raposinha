@@ -13,9 +13,20 @@
   <section class="field-notes" aria-label="Acompanhar a raposinha">
     <h1>Raposa de Pedra</h1>
     <p id="action"></p>
+    <section class="care-panel" aria-labelledby="care-title">
+      <h2 id="care-title">Necessidades</h2>
+      <div class="need">
+        <div class="need-heading"><label for="satiety">Fome</label><span id="satiety-status"></span></div>
+        <meter id="satiety" min="0" max="100" low="16" high="59" optimum="100" aria-label="Saciedade"></meter>
+      </div>
+      <div class="need">
+        <div class="need-heading"><label for="energy">Energia</label><span id="energy-status"></span></div>
+        <meter id="energy" min="0" max="100" low="16" high="59" optimum="100"></meter>
+      </div>
+    </section>
     <details>
-      <summary>Diário e cuidados</summary>
-      <p id="needs"></p>
+      <summary>Diário da raposinha</summary>
+      <p id="progress"></p>
       <p id="return"></p>
       <ol id="journal"></ol>
     </details>

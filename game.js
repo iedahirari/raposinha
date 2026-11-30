@@ -5,7 +5,11 @@ const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
 const notice=document.querySelector('#notice');
 const journal=document.querySelector('#journal');
-const needs=document.querySelector('#needs');
+const progress=document.querySelector('#progress');
+const satiety=document.querySelector('#satiety');
+const satietyStatus=document.querySelector('#satiety-status');
+const energy=document.querySelector('#energy');
+const energyStatus=document.querySelector('#energy-status');
 const action=document.querySelector('#action');
 const returnNote=document.querySelector('#return');
 const nearby=document.querySelector('#nearby');
@@ -98,10 +102,26 @@ function save() {
   }
 }
 
+function updateNeed(meter,status,value,active,copy,unit) {
+  const severity=value<=15?'urgent':value<=58?'low':'good';
+  const description=active||copy[severity];
+  meter.value=value;
+  meter.parentElement.dataset.severity=severity;
+  const label=`${description} · ${Math.round(value)}% ${unit}`.trim();
+  status.textContent=label;
+  meter.setAttribute('aria-valuetext',label);
+}
+
+const foodCopy={good:'Saciada',low:'Com fome',urgent:'Muita fome'};
+const energyCopy={good:'Descansada',low:'Cansada',urgent:'Exausta'};
 let journalSignature='';
 function updateStatus() {
   action.textContent=state.action;
-  needs.textContent=`Fome ${Math.round(state.hunger)}% · Energia ${Math.round(state.energy)}% · ${state.seeds} sementes · Afinidade ${state.affinity}%`;
+  const foodAction=['Comendo','Procurando frutas'].includes(state.action)?state.action:null;
+  const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
+  updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
+  updateNeed(energy,energyStatus,state.energy,restAction,energyCopy,'');
+  progress.textContent=`${state.seeds} sementes · Afinidade ${state.affinity}%`;
   const signature=JSON.stringify(state.journal);
   if(signature===journalSignature) return;
   journalSignature=signature;
