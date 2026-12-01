@@ -252,6 +252,8 @@ kbd {
 }
 #forest-chat li { display: grid; gap: .35rem; }
 #forest-chat li + li { margin-top: .65rem; }
+.chat-older { margin: 0 .75rem .45rem; font-size: .8rem; }
+.chat-time { justify-self: center; color: var(--muted); font-size: .75rem; }
 .chat-line {
   justify-self: start;
   max-width: 92%;

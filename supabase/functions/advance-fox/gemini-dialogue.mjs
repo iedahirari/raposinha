@@ -1,7 +1,8 @@
 export async function enrichDialogue(state,previousTime,now,key) {
   if(now<(state.nextGeminiDialogueAt??0)) return;
-  const event=state.events.find(item=>item.time>previousTime&&item.type==='conversa'&&
-    (['food-question','field-discovery'].includes(item.topic)||/^(Perguntei|Cumprimentei) /u.test(item.message)));
+  const eligible=item=>item.time>previousTime&&item.type==='conversa'&&
+    (['food-question','field-discovery'].includes(item.topic)||/^(Perguntei|Cumprimentei) /u.test(item.message));
+  const event=state.conversationHistory?.findLast(eligible)??state.events.find(eligible);
   if(!event) return;
   state.nextGeminiDialogueAt=now+30*60_000;
   const properties={fala:{type:'string'}};
@@ -38,7 +39,7 @@ export async function enrichDialogue(state,previousTime,now,key) {
     event.foxLine=fala.trim();
     if(sharedQuestion&&typeof pensamento==='string'&&pensamento.trim()&&pensamento.length<=140&&
       !/[\r\n]/u.test(pensamento)) event.sharedQuestion=pensamento.trim();
-    for(const entry of state.absences?.[0]?.entries??[]) {
+    for(const entry of [...state.events,...(state.absences?.[0]?.entries??[])]) {
       if(entry.type===event.type&&entry.time===event.time&&entry.message===event.message) {
         entry.foxLine=event.foxLine;
         if(event.sharedQuestion) entry.sharedQuestion=event.sharedQuestion;

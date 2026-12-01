@@ -17,7 +17,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script>tailwind.config={corePlugins:{preflight:false}};</script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=audio-1">
+<link rel="stylesheet" href="./src/ui/style.css?v=historico-1">
 </head>
 <body>
 <main id="game" class="select-none [-webkit-touch-callout:none]">
@@ -107,7 +107,8 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
   <details id="forest-chat" open>
     <summary>Conversas da clareira</summary>
     <p>A próxima conversa da raposinha aparece aqui.</p>
-    <ol aria-label="Conversas recentes da raposinha" tabindex="0" hidden></ol>
+    <button class="chat-older" type="button" hidden>Ver conversas anteriores</button>
+    <ol aria-label="Histórico de conversas da raposinha" tabindex="0" hidden></ol>
     <div class="chat-audio">
       <span role="status"></span>
       <audio controls preload="none" aria-label="Áudio da conversa" hidden></audio>
@@ -131,6 +132,6 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=investigacoes-1"></script>
+<script type="module" src="./src/ui/game.js?v=historico-1"></script>
 </body>
 </html>

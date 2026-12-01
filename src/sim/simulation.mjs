@@ -7,6 +7,7 @@ import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} fr
 import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
 import {meetingContext,rememberMeeting} from './meeting-memory.mjs';
 import {cancelInvestigation,finishInvestigation,planInvestigation,startInvestigation} from './investigation.mjs';
+import {collectConversationHistory} from './conversation-history.mjs';
 const {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
@@ -70,6 +71,7 @@ export function upgrade(saved) {
     }),
     discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
     events:uniqueKnowledge(state.events.filter(foxEvent)),
+    conversationHistory:collectConversationHistory(state),
     journal:state.journal.filter((message,index,journal)=>foxMessage(message)&&
       (!knowledge.has(message)||journal.indexOf(message)===index)),
     absences:(state.forestDiary===1?absences:[]).slice().reverse().map(absence=>{
@@ -112,6 +114,7 @@ export function record(state,message,type='interação',summary=null,details={})
     if(summary.entries.length>12) summary.entries.pop();
   }
   if(discoveryTypes.has(type)) state.discoveries.unshift(event);
+  if(type==='conversa') (state.conversationHistory??=[]).push(event);
   state.journal.unshift(message);
   state.journal.length=Math.min(state.journal.length,12);
   state.events.unshift(event);
@@ -618,7 +621,7 @@ export function tick(state,player=null,summary=null,timestamp) {
           addThought(state,conversation.turns[1].text,{place,companion:task.animalIndex,heard:conversation.turns[0].text});
         } else addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'conversa',summary,
-          {turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic,
+          {at:timestamp,turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic,
             sharedQuestion:conversation.sharedQuestion});
       }
       if(becameFriends) {

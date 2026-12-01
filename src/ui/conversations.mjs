@@ -1,3 +1,5 @@
+import {collectConversationHistory} from '../sim/conversation-history.mjs';
+
 const animalNames=new Map([
   ['o sapinho','Sapinho'],
   ['um pássaro','Pássaro'],
@@ -28,26 +30,21 @@ export function conversationLines(message,foxLine,turns,sharedQuestion) {
   ];
 }
 
-export function recentConversations(state) {
-  const byEvent=new Map();
-  for(const events of [state.events,...(state.absences??[]).map(session=>session.entries)]) {
-    for(const event of events??[]) {
-      if(event.type==='conversa'&&typeof event.message==='string') {
-        const key=JSON.stringify([event.time,event.message]);
-        if(!byEvent.has(key)||event.foxLine) byEvent.set(key,event);
-      }
-    }
-  }
-  return [...byEvent.values()].sort((a,b)=>a.time-b.time).slice(-12);
+export function recentConversations(state,count=12) {
+  return (state.conversationHistory??collectConversationHistory(state)).slice(-count);
 }
+
+const clock=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 
 export function makeConversationPanel(panel,speak) {
   const list=panel.querySelector('ol');
   const empty=panel.querySelector('p');
   const player=panel.querySelector('audio');
   const status=panel.querySelector('[role="status"]');
+  const older=panel.querySelector('.chat-older');
   let loading=false;
   let signature;
+  let count=12,latestState,latestCanListen;
   function scrollToLatest() {
     list.scrollTop=list.scrollHeight;
   }
@@ -71,8 +68,20 @@ export function makeConversationPanel(panel,speak) {
       loading=false;
     }
   }
-  return (state,canListen=false)=>{
-    const entries=recentConversations(state);
+  older?.addEventListener('click',()=>{
+    const height=list.scrollHeight;
+    const top=list.scrollTop;
+    count+=12;
+    render(latestState,latestCanListen);
+    list.scrollTop=top+list.scrollHeight-height;
+    if(older.hidden) list.focus();
+  });
+  function render(state,canListen=false) {
+    latestState=state;
+    latestCanListen=canListen;
+    const window=recentConversations(state,count+1);
+    const entries=window.slice(-count);
+    if(older) older.hidden=window.length<=count;
     const next=JSON.stringify([canListen,entries]);
     if(next===signature) return;
     signature=next;
@@ -80,6 +89,17 @@ export function makeConversationPanel(panel,speak) {
     const atEnd=list.scrollHeight-previousTop-list.clientHeight<12;
     list.replaceChildren(...entries.map(event=>{
       const item=document.createElement('li');
+      if(Number.isFinite(event.at)) {
+        const date=new Date(event.at);
+        if(Number.isFinite(date.valueOf())) {
+          const time=document.createElement('time');
+          time.className='chat-time';
+          time.dateTime=date.toISOString();
+          time.textContent=clock.format(date);
+          time.title=event.estimatedAt?'Horário estimado da clareira em Suzano':'Horário da clareira em Suzano';
+          item.append(time);
+        }
+      }
       const lines=conversationLines(event.message,event.foxLine,event.turns,event.sharedQuestion);
       for(const {speaker,text} of lines) {
         const line=document.createElement('div');
@@ -105,5 +125,6 @@ export function makeConversationPanel(panel,speak) {
     empty.hidden=entries.length>0;
     if(atEnd) scrollToLatest();
     else list.scrollTop=previousTop;
-  };
+  }
+  return render;
 }
