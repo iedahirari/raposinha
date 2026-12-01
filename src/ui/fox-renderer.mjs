@@ -1,4 +1,5 @@
 import {faunaPose,stepFauna} from '../sim/fauna.mjs';
+import {activeRipples} from '../sim/investigation.mjs';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
   const loader=new GLTFLoader();
@@ -37,6 +38,15 @@ export async function loadWorldRenderer() {
   const templates=Object.fromEntries(['HortaModelo','FrutasModelo','TocaModelo','AbrigoModelo','SementeModelo']
     .map(name=>[name,clearing.getObjectByName(name)]));
   if(!waterModel||!ripples||Object.values(templates).some(item=>!item)) throw Error('Cenário incompleto.');
+  const shoreWaveGeometry=new T.RingGeometry(.89,1,28);
+  shoreWaveGeometry.rotateX(-Math.PI/2);
+  const shoreWaves=[0,1,2].map(()=>{
+    const wave=new T.Mesh(shoreWaveGeometry,new T.MeshBasicMaterial({
+      color:'#b6e2db',transparent:true,opacity:.55,depthWrite:false
+    }));
+    scene.add(wave);
+    return wave;
+  });
   for(const item of Object.values(templates)) item.removeFromParent();
   function lighting(node) {
     if(!node.isMesh) return;
@@ -122,6 +132,15 @@ export async function loadWorldRenderer() {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
+    const activeSpot=water&&activeRipples(state);
+    shoreWaves.forEach((wave,index)=>{
+      wave.visible=Boolean(activeSpot);
+      if(!activeSpot) return;
+      const progress=((reducedMotion.matches?0:time/1700)+index/3)%1;
+      wave.position.set(activeSpot.x,.044+index*.0003,activeSpot.z);
+      wave.scale.setScalar(.12+progress*.36);
+      wave.material.opacity=.55*(1-progress);
+    });
     const cue=state.rustle;
     rustlingLeaf.visible=Boolean(cue);
     if(cue) {

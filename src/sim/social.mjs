@@ -126,6 +126,16 @@ export function talkToFoxWithTurns(state,index) {
     return exchange('Como você gosta de ser chamado? De onde você veio?',
       `Pode me chamar de ${identity.name}. Vim ${identity.origin}.`,60,identity.name);
   }
+  const discovery=animal.investigation?.discovery;
+  const discoveryKey=discovery&&`${discovery.context}|${discovery.place}|${discovery.good}`;
+  if(discovery&&friend.meetings>=2&&state.time-discovery.time<1500&&
+      !(friend.sharedDiscoveries??[]).includes(discoveryKey)) {
+    (friend.sharedDiscoveries??=[]).push(discoveryKey);
+    return {...answer([
+      {speaker,text:`Fui conferir ${discovery.place}. ${discovery.result}`},
+      {speaker:'Raposinha',text:'Será que vou perceber a mesma coisa quando passar por lá?'}
+    ],75,'field-discovery'),sharedQuestion:discovery.question};
+  }
   const waiting=animal.lastMeetingWait;
   const waitingTopic=waiting&&`${waiting.context}:${waiting.found}`;
   if(waiting&&!(friend.waitingTopics??[]).includes(waitingTopic)&&state.time-waiting.time<600) {

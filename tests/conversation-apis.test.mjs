@@ -43,3 +43,19 @@ test('Inworld sends short dialogue as MP3 and rejects oversized text before call
   assert.equal(await synthesizeSpeech('Oi, raposinha!','test-key','Ashley'),'SUQz');
   assert.equal(fetch.mock.callCount(),1);
 });
+
+test('Gemini rephrases the fox question while the animal discovery stays intact',async t=>{
+  const turns=[{speaker:'Liri',text:'A água estava agitada.'},
+    {speaker:'Raposinha',text:'Será que vou perceber a mesma coisa?'}];
+  const event={time:2,type:'conversa',topic:'field-discovery',message:'Liri contou o que observou.',
+    sharedQuestion:'Será que a água está mais calma por aqui?',turns};
+  const fala='Será que vou sentir isso também?';
+  const pensamento='Será que acho um canto com a água mais calma?';
+  t.mock.method(globalThis,'fetch',async ()=>Response.json({
+    candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({fala,pensamento})}]}}]
+  }));
+  await enrichDialogue({events:[event]},1,60_000,'test-key');
+  assert.deepEqual(conversationLines(event.message,event.foxLine,event.turns,event.sharedQuestion),[
+    {speaker:'Liri',text:`Fiquei pensando: ${pensamento} A água estava agitada.`},{speaker:'Raposinha',text:fala}
+  ]);
+});

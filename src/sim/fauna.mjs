@@ -1,6 +1,7 @@
 import {novelty} from './development.mjs';
 import {estimate,newModel,train} from './forecast.mjs';
 import {beginMeetingWait,continueMeetingWait,expectedMeeting} from './meeting-memory.mjs';
+import {cancelInvestigation,finishInvestigation,planInvestigation,startInvestigation} from './investigation.mjs';
 import {distance,inPond,pond,walkable} from './navigation.mjs';
 
 const leaf={x:2.65,y:.071,z:3.42};
@@ -92,10 +93,18 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
 export function stepFauna(animals,time,fox,water,buildings=[],context) {
   for(const animal of animals) {
     const {kind,to}=animal;
-    if(!water&&kind!=='bird'||time<animal.arrive) continue;
+    if(!water&&kind!=='bird') {
+      if(context) cancelInvestigation(animal);
+      continue;
+    }
+    if(time<animal.arrive) continue;
     const familiar=animal.acquaintances?.fox?.visits??0;
     const startled=fox.action!=='Dormindo'&&distance(to,fox)<
       (kind==='bird'?1.45:kind==='frog'?1.05:1.25)*(familiar>=3||['Investigando um movimento','Observando a clareira'].includes(fox.action)? .5 : 1);
+    if(context&&animal.investigation?.pending) {
+      if(startled) cancelInvestigation(animal);
+      else finishInvestigation(animal,to,fox);
+    }
     if(continueMeetingWait(animal,context,time,startled)) continue;
     if(time<animal.next&&!startled) continue;
     animal.model??=newModel();
@@ -108,8 +117,11 @@ export function stepFauna(animals,time,fox,water,buildings=[],context) {
       expectedMeeting(animal,context,time,point=>kind==='fish'?inPond(point.x,point.z):
         (kind!=='frog'||distance(point,to)<=2.65)&&
         (kind==='frog'&&inPond(point.x,point.z)||walkable(point.x,point.z,buildings,water))):null;
+    const study=context&&!meeting&&!willRest&&!startled&&energy>=.4?
+      planInvestigation(animal,kind,to,fox,water,buildings):null;
     const choice=meeting?{point:meeting.point,inputs:decisionInputs(animal,meeting.point,fox,true,false)}:
-      willRest?null:pickDestination(animal,fox,buildings,startled,animals,time);
+      study?{point:study.point,inputs:decisionInputs(animal,study.point,fox,false,false)}:
+        willRest?null:pickDestination(animal,fox,buildings,startled,animals,time);
     if(!choice) {
       if(!startled) animal.pendingDecision={inputs:restInputs,rest:true};
       animal.energy=Math.min(1,energy+.4);
@@ -133,6 +145,7 @@ export function stepFauna(animals,time,fox,water,buildings=[],context) {
       (target.y===.045&&to.y===.045?0:.18+Math.min(length,2)*.09):0;
     animal.control=kind==='fish'?lakePoint(random(animal)*Math.PI*2,.18+random(animal)*.54,.05):null;
     if(meeting) beginMeetingWait(animal,meeting);
+    if(study) startInvestigation(animal,study,time);
   }
 }
 

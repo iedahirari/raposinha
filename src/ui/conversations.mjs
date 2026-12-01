@@ -4,10 +4,15 @@ const animalNames=new Map([
   ['um peixe','Peixe']
 ]);
 
-export function conversationLines(message,foxLine,turns) {
+export function conversationLines(message,foxLine,turns,sharedQuestion) {
   if(Array.isArray(turns)&&turns.length&&turns.every(turn=>typeof turn?.speaker==='string'&&typeof turn.text==='string')) {
-    return turns.map((turn,index)=>index===0&&turn.speaker==='Raposinha'&&typeof foxLine==='string'&&foxLine.trim()?
-      {...turn,text:foxLine}:turn);
+    return turns.map((turn,index)=>{
+      if(turn.speaker==='Raposinha'&&typeof foxLine==='string'&&foxLine.trim()) return {...turn,text:foxLine};
+      if(index===0&&turn.speaker!=='Raposinha'&&typeof sharedQuestion==='string'&&sharedQuestion.trim()) {
+        return {...turn,text:`Fiquei pensando: ${sharedQuestion} ${turn.text}`};
+      }
+      return turn;
+    });
   }
   const reply=message.match(/^(.+?)(?:\s*Ele respondeu:|:) “([^”]+)”$/u);
   if(!reply) return [{speaker:'Raposinha',text:message}];
@@ -75,7 +80,7 @@ export function makeConversationPanel(panel,speak) {
     const atEnd=list.scrollHeight-previousTop-list.clientHeight<12;
     list.replaceChildren(...entries.map(event=>{
       const item=document.createElement('li');
-      const lines=conversationLines(event.message,event.foxLine,event.turns);
+      const lines=conversationLines(event.message,event.foxLine,event.turns,event.sharedQuestion);
       for(const {speaker,text} of lines) {
         const line=document.createElement('div');
         line.className=speaker==='Raposinha'?'chat-line fox-line':'chat-line';

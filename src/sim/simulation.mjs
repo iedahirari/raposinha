@@ -6,6 +6,7 @@ import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
 import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
 import {meetingContext,rememberMeeting} from './meeting-memory.mjs';
+import {cancelInvestigation,finishInvestigation,planInvestigation,startInvestigation} from './investigation.mjs';
 const {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
@@ -181,6 +182,11 @@ function choose(state,player,grid,water) {
     }
   }
   const obstacles=[...wildlife,...state.buildings];
+  if(state.energy>38&&state.hunger<50) {
+    const study=planInvestigation(state,'fox',state,state,water,obstacles);
+    const heardRecently=state.time-(state.lastWaterStory??-Infinity)<120;
+    if(study) candidates.push({kind:'field-study',study,to:study.point,score:66+state.curiosity*.06+(heardRecently?8:0)});
+  }
   if(day&&state.energy<76&&state.hunger<55&&state.time>=(state.restAfter??0)) {
     for(const [x,z] of trees) {
       const to={x:x+1,z};
@@ -262,6 +268,18 @@ function choose(state,player,grid,water) {
 
 function finish(state,task,buildings,summary) {
   const existing=task.id && buildings.find(b=>key(b)===task.id);
+  if(task.kind==='field-study') {
+    const result=finishInvestigation(state,state,state);
+    if(!result) cancelInvestigation(state);
+    if(result?.discovery) {
+      const episode=result.episode;
+      const message=`Conferi ${episode.place}. ${episode.result}`;
+      addThought(state,message,episode);
+      record(state,message,'aprendizado',summary);
+    }
+    state.activity=null;
+    return;
+  }
   if(task.kind==='shelter') {
     state.activity=null;
     if(!state.perception.rain||(task.b.type==='toca'&&!existing)) return;
@@ -480,6 +498,7 @@ function think(state,task,water) {
     patrol:()=> 'A luz baixou. Vou conferir uma trilha por onde já passei.',
     stalk:()=> 'Algo mexeu no capim. Vou escutar e me aproximar devagar.',
     investigate:()=> 'Percebi movimento por perto. Quero chegar devagar e descobrir quem está ali.',
+    'field-study':()=>`${task.study.question} ${task.study.intention}`,
     greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
     explore:()=>state.perception.ownTrail&&!task.knownTrail?'Reconheço meu cheiro aqui. Vou farejar outro canto.':
       state.perception.phase==='noite'?'Está escuro. Vou farejar o caminho enquanto exploro.':
@@ -487,12 +506,13 @@ function think(state,task,water) {
       'Quero conhecer melhor a clareira. Vou explorar outro canto.'
   };
   const message=ideas[task.kind]();
-  if(message) addThought(state,message,task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
+  if(message) addThought(state,message,task.study??task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
 }
 
 const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
   shade:'Procurando sombra',shelter:'Investigando um abrigo',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
-  greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago'};
+  greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago',
+  'field-study':'Investigando a água'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
   state.hunger=clamp(state.hunger+.32);
@@ -593,9 +613,13 @@ export function tick(state,player=null,summary=null,timestamp) {
       const conversation=(social.talkToFoxWithTurns??talkToFox)(state,task.animalIndex);
       if(conversation) {
         const message=conversation.message??conversation;
-        addThought(state,message,{place,companion:task.animalIndex});
+        if(conversation.topic==='field-discovery') {
+          if(animal.kind!=='bird') state.lastWaterStory=state.time;
+          addThought(state,conversation.turns[1].text,{place,companion:task.animalIndex,heard:conversation.turns[0].text});
+        } else addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'conversa',summary,
-          {turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic});
+          {turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic,
+            sharedQuestion:conversation.sharedQuestion});
       }
       if(becameFriends) {
         const name=state.social.friends[task.animalIndex].name;
@@ -625,14 +649,16 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
   if(!urgent && state.hunger<68 && state.energy>30 &&
     (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
-      !['eat','sleep','stalk','shelter'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
+      !['eat','sleep','stalk','shelter','field-study'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
+  if(task?.kind!=='field-study') cancelInvestigation(state);
   discover(state,buildings,summary);
   if(!task) {
     task=choose(state,player,grid.cells,grid.water);
     if(task) {
+      if(task.study) startInvestigation(state,task.study,state.time);
       think(state,task,grid.water);
       if(task.kind==='investigate') state.seekAnimalAfter=state.time+25;
       if(['sniff','stalk'].includes(task.kind)&&!urgent) task.alertUntil=state.time+1.5;
