@@ -4,7 +4,7 @@ const animalNames=new Map([
   ['um peixe','Peixe']
 ]);
 
-export function conversationLines(message) {
+export function conversationLines(message,foxLine) {
   const reply=message.match(/^(.+?)(?:\s*Ele respondeu:|:) “([^”]+)”$/u);
   if(!reply) return [{speaker:'Raposinha',text:message}];
   const [,narration,text]=reply;
@@ -13,7 +13,8 @@ export function conversationLines(message) {
     /^(Perguntei ao pássaro |O pássaro me chamou para avisar$)/u.test(narration)?'Pássaro':null;
   if(!animal) return [{speaker:'Raposinha',text:message}];
   return [
-    {speaker:'Raposinha',text:narration.endsWith('.')?narration:`${narration}.`},
+    {speaker:'Raposinha',text:typeof foxLine==='string'&&foxLine.trim()?foxLine:
+      narration.endsWith('.')?narration:`${narration}.`},
     {speaker:animal,text}
   ];
 }
@@ -23,16 +24,20 @@ export function recentConversations(state) {
   for(const events of [state.events,...(state.absences??[]).map(session=>session.entries)]) {
     for(const event of events??[]) {
       if(event.type==='conversa'&&typeof event.message==='string') {
-        byEvent.set(JSON.stringify([event.time,event.message]),event);
+        const key=JSON.stringify([event.time,event.message]);
+        if(!byEvent.has(key)||event.foxLine) byEvent.set(key,event);
       }
     }
   }
   return [...byEvent.values()].sort((a,b)=>a.time-b.time).slice(-12);
 }
 
-export function makeConversationPanel(panel) {
+export function makeConversationPanel(panel,speak) {
   const list=panel.querySelector('ol');
   const empty=panel.querySelector('p');
+  const player=panel.querySelector('audio');
+  const status=panel.querySelector('[role="status"]');
+  let loading=false;
   let signature;
   function scrollToLatest() {
     list.scrollTop=list.scrollHeight;
@@ -40,16 +45,34 @@ export function makeConversationPanel(panel) {
   panel.addEventListener('toggle',()=>{
     if(panel.open) scrollToLatest();
   });
-  return state=>{
+  async function play(lines) {
+    if(loading) return;
+    loading=true;
+    status.textContent='Preparando o áudio…';
+    try {
+      const {audio}=await speak(lines.map(line=>line.text).join(' ').slice(0,400));
+      if(typeof audio!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/u.test(audio)) throw new Error('Áudio inválido');
+      player.src=`data:audio/mpeg;base64,${audio}`;
+      player.hidden=false;
+      status.textContent='';
+      await player.play().catch(()=>{status.textContent='Toque em reproduzir para ouvir.';});
+    } catch {
+      status.textContent='O áudio está indisponível agora.';
+    } finally {
+      loading=false;
+    }
+  }
+  return (state,canListen=false)=>{
     const entries=recentConversations(state);
-    const next=JSON.stringify(entries);
+    const next=JSON.stringify([canListen,entries]);
     if(next===signature) return;
     signature=next;
     const previousTop=list.scrollTop;
     const atEnd=list.scrollHeight-previousTop-list.clientHeight<12;
     list.replaceChildren(...entries.map(event=>{
       const item=document.createElement('li');
-      for(const {speaker,text} of conversationLines(event.message)) {
+      const lines=conversationLines(event.message,event.foxLine);
+      for(const {speaker,text} of lines) {
         const line=document.createElement('div');
         line.className=speaker==='Raposinha'?'chat-line fox-line':'chat-line';
         const label=document.createElement('strong');
@@ -58,6 +81,14 @@ export function makeConversationPanel(panel) {
         content.textContent=text;
         line.append(label,content);
         item.append(line);
+      }
+      if(canListen) {
+        const button=document.createElement('button');
+        button.type='button';
+        button.textContent='Ouvir';
+        button.className='chat-listen';
+        button.addEventListener('click',()=>void play(lines));
+        item.append(button);
       }
       return item;
     }));

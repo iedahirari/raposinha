@@ -1,7 +1,7 @@
-import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=nuvem-1';
+import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
 import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs';
-import {makeConversationPanel} from './conversations.mjs';
+import {makeConversationPanel} from './conversations.mjs?v=audio-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=rotina-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
@@ -41,7 +41,7 @@ const canCare=()=>cloudConfigured&&owner&&revision!==null&&!busy;
 let returning=false;
 const visual={x:state.x,z:state.z,angle:state.angle};
 const notebook=makeNotebook(()=>state,()=>returning,()=>keys.clear());
-const refreshConversations=makeConversationPanel(document.querySelector('#forest-chat'));
+const refreshConversations=makeConversationPanel(document.querySelector('#forest-chat'),text=>cloud.speak(text));
 
 let noticeTimer;
 function announce(message) {
@@ -215,7 +215,7 @@ function updateStatus() {
   }
   listen();
   notebook.refresh();
-  refreshConversations(state);
+  refreshConversations(state,owner);
 }
 
 // The fox voices a thought only on new weather or meeting events, and only for its owner.
@@ -779,6 +779,7 @@ async function startCloud() {
     status.textContent=revision===null?
       (owner&&!localSave?'Abra o jogo no navegador que guarda o progresso original.':'Aguardando a primeira publicação do progresso.'):
       owner?'Você pode cuidar da raposinha.':'Modo visitante · progresso compartilhado.';
+    refreshConversations(state,owner);
   }
 
   try {

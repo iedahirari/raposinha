@@ -51,6 +51,10 @@ Durante a chuva, a raposinha pode investigar uma toca ou a copa de uma árvore p
 
 No servidor, o `advance-fox` pode usar a API da OpenAI para escrever uma pergunta de acompanhamento a partir de uma conversa que aconteceu na simulação. O segredo `OPENAI_API_KEY` fica em Edge Functions → Secrets. O intervalo entre tentativas é de 30 minutos, ou cinco minutos após um timeout. Se a API estiver indisponível, a simulação continua e conserva o diálogo original. [OpenAI — Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
 
+Com `GEMINI_API_KEY` em Edge Functions → Secrets, o `advance-fox` usa o Gemini para transformar um cumprimento ou uma pergunta registrados em fala direta no chat. A resposta do animal e o relato original ficam preservados. Quando a chave do Gemini está ausente, a função usa a integração de reflexões da OpenAI. [Gemini — Respostas estruturadas](https://ai.google.dev/gemini-api/docs/structured-output)
+
+Com `INWORLD_API_KEY` no mesmo painel, a função `fox-speech` narra uma conversa quando a pessoa responsável toca em **Ouvir**. Use a chave Standard Base64 do Inworld Portal. O segredo opcional `INWORLD_VOICE_ID` muda a voz de narração. [Inworld — Síntese de voz](https://docs.inworld.ai/quickstart-tts)
+
 Com Python 3 e Node.js, rode `python3 tools/evaluate-memory.py` na raiz do projeto. O script usa a mesma simulação do navegador para verificar a escolha entre duas hortas, a memória após recarregar a percepção em diferentes horários, os rastros próprios e a simulação de 24 horas de ausência.
 
 ## Fontes de pesquisa

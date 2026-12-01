@@ -2,6 +2,7 @@ import {createClient} from 'npm:@supabase/supabase-js@2.98.0';
 import {fetchSuzanoWeather} from '../../../src/sim/suzano.mjs';
 import {runUnattended} from './progress.mjs';
 import {reflectOnEncounter} from './reflection.mjs';
+import {enrichDialogue} from './gemini-dialogue.mjs';
 
 Deno.serve(async request=>{
   if(request.method!=='POST') return new Response(null,{status:405});
@@ -31,7 +32,9 @@ Deno.serve(async request=>{
   }
   const state=runUnattended(data.state,now);
   if(!state) return Response.json({advanced:false,reason:'recent-save'});
-  await reflectOnEncounter(state,data.state.time,now,Deno.env.get('OPENAI_API_KEY'));
+  const gemini=Deno.env.get('GEMINI_API_KEY');
+  if(gemini) await enrichDialogue(state,data.state.time,now,gemini);
+  else await reflectOnEncounter(state,data.state.time,now,Deno.env.get('OPENAI_API_KEY'));
   const result=await table().update({state,revision:data.revision+1})
     .eq('id',1).eq('revision',data.revision).select('revision').maybeSingle();
   if(result.error) {

@@ -267,6 +267,10 @@ kbd {
   border-radius: .65rem .65rem .15rem .65rem;
   background: #4a3e34;
 }
+.chat-listen { justify-self: start; font-size: .8rem; }
+.chat-audio { display: grid; }
+.chat-audio span:not(:empty) { padding: .4rem .75rem; font-size: .82rem; }
+.chat-audio audio { width: 100%; max-height: 2.5rem; }
 @container (max-width: 760px) or (max-height: 520px) {
   #game:has(#fox-panel:not([hidden])) #forest-chat,
   #game:has(#keyboard-help[open]) #forest-chat { visibility: hidden; }
