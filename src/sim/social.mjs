@@ -126,6 +126,17 @@ export function talkToFoxWithTurns(state,index) {
     return exchange('Como você gosta de ser chamado? De onde você veio?',
       `Pode me chamar de ${identity.name}. Vim ${identity.origin}.`,60,identity.name);
   }
+  const waiting=animal.lastMeetingWait;
+  const waitingTopic=waiting&&`${waiting.context}:${waiting.found}`;
+  if(waiting&&!(friend.waitingTopics??[]).includes(waitingTopic)&&state.time-waiting.time<600) {
+    (friend.waitingTopics??=[]).push(waitingTopic);
+    const when=waiting.context.endsWith('depois da chuva')?'depois da chuva':'nesse horário';
+    return waiting.found?
+      answer([{speaker,text:`Voltei a um lugar onde já encontrei você ${when}. Que bom que apareceu!`},
+        {speaker:'Raposinha',text:`Você lembrou de mim, ${speaker}. Que bom te ver de novo.`}],75):
+      answer([{speaker,text:'Esperei um pouco onde a gente já se encontrou. Como você não apareceu, segui meu caminho.'},
+        {speaker:'Raposinha',text:`Hoje nossos caminhos cruzaram aqui, ${speaker}.`}],75);
+  }
   const report=results.find(edge=>edge.intention==='check-tip'&&edge.time>(friend.lastTipReport??-1));
   if(report) {
     friend.lastTipReport=report.time;

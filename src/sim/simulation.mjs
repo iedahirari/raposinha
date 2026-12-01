@@ -5,6 +5,7 @@ import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
 import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
+import {meetingContext,rememberMeeting} from './meeting-memory.mjs';
 const {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
@@ -506,12 +507,13 @@ export function tick(state,player=null,summary=null,timestamp) {
     grids.set(state,grid);
   }
   state.animals??=newFauna(state.time,state.rng);
-  stepFauna(state.animals,state.time,state,grid.water,buildings);
+  state.perception=perceive(state,grid.water,timestamp);
+  const context=meetingContext(state);
+  stepFauna(state.animals,state.time,state,grid.water,buildings,context);
   socializeFauna(state.animals,state.time,grid.water);
   noticeFood(state.animals,buildings,state.stores,state.time);
   state.social??={company:55,friends:{}};
   state.social.company=Math.max(0,state.social.company-.045);
-  state.perception=perceive(state,grid.water,timestamp);
   if(state.time%4===0) {
     for(const animal of state.animals) {
       if(grid.water||animal.kind==='bird') {
@@ -583,7 +585,9 @@ export function tick(state,player=null,summary=null,timestamp) {
       remember(state,place,'encontro',{animal:animal.kind,companion:task.animalIndex,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
+      const previousMeeting=state.social.friends[task.animalIndex]?.last;
       const becameFriends=shareCompany(state,task.animalIndex);
+      if(previousMeeting!==state.social.friends[task.animalIndex].last) rememberMeeting(animal,pose,context,state.time);
       if(place===shoreId) state.social.friends[task.animalIndex].atShore=true;
       // A browser may have the previous social module cached during a Pages deployment.
       const conversation=(social.talkToFoxWithTurns??talkToFox)(state,task.animalIndex);
