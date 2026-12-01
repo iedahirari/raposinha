@@ -13,12 +13,11 @@ const thoughts={
   'Indo te cumprimentar':'Olha quem está ali! Vou chegar mais perto.',
   'Descansando':'Vou ficar por aqui e descansar um pouco.'
 };
-const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',research:'Pesquisas na toca',away:'Carta da clareira'};
+const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Carta da clareira'};
 const intros={
   thoughts:'O que a raposinha está pensando agora e o que fez há pouco.',
   discoveries:'Lugares, animais e mudanças da natureza que ela encontrou.',
-  learning:'O que a experiência ensinou: onde comer, onde dormir e por onde andar.',
-  research:'Perguntas que ela levou ao computador da toca e o que leu.',
+  learning:'O que ela aprendeu.',
   away:'O que aconteceu na clareira enquanto você estava fora.'
 };
 const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
@@ -62,6 +61,7 @@ function section(title,items,empty) {
   node.append(unique.length?list(unique):element('p',empty,'notebook-empty'));
   return node;
 }
+
 
 export function groupActivities(messages) {
   const counts=new Map();
@@ -126,9 +126,9 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const discoveries=[...(state.discoveries??[]),...state.events.filter(event=>['clima','companhia'].includes(event.type))];
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
-    const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
+    const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
     const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends],
-      learning:[learned,state.shore,state.memoryGraph,largestModel],research:state.research,away:[absences,returning]};
+      learning:[learned,state.shore,state.memoryGraph,neurons,state.research],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -179,53 +179,29 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       const others=discoveries.filter(event=>!groups.some(([,types])=>types.includes(event.type)));
       if(others.length) content.append(section('Outros achados',others.map(event=>event.message)));
     } else if(page==='learning') {
-      const food=new Map(),rest=new Map();
-      for(const place of learned) {
-        const target=place.type==='toca'?rest:food;
-        target.set(place.name,(target.get(place.name)??0)+place.uses);
-      }
-      const visits=map=>[...map].sort((a,b)=>b[1]-a[1]).map(([name,count])=>`${name} · ${count} ${count===1?'visita útil':'visitas úteis'}`);
-      const empty=Object.entries(state.memoryGraph??{})
-        .filter(([id,edges])=>state.memory[id]&&edges[0]?.outcome==='vazia')
-        .map(([id])=>`${state.memory[id].name} estava sem frutas na última visita.`);
-      const paths=state.shore?[`Caminho até a margem do lago · ${state.shore.visits} ${state.shore.visits===1?'visita':'visitas'}`]:[];
-      content.append(chips([['Lugares',learned.length],['Caminhos',paths.length]]));
-      content.append(section('Onde encontrar comida',visits(food),'Quando achar frutas, ela vai lembrar do lugar.'));
-      content.append(section('Onde descansar',visits(rest),'Quando usar um abrigo, ela vai lembrar dele.'));
-      if(empty.length) content.append(section('Para conferir de novo',empty));
-      content.append(section('Caminhos',paths,'Ela ainda não aprendeu um caminho especial.'));
-      if(largestModel) {
-        const node=details('curious','Para curiosos');
-        node.append(element('p',`Para prever onde haverá frutas, ela usa pequenas redes neurais. A maior já tem ${largestModel} neurônios e cresce quando erra demais.`));
-        content.append(node);
-      }
-    } else if(page==='research') {
-      const {pending,findings=[]}=state.research??{};
-      content.append(chips([['Concluídas',findings.length],['Em andamento',pending?1:0]]));
-      if(pending) {
-        const box=element('section',null,'notebook-section notebook-pending');
-        box.append(element('h4','Pergunta em andamento'),element('p',pending.question,'notebook-question'),
-          element('p',pending.atComputer?'Ela está no computador, lendo sobre isso agora.':
-            'Ela vai pesquisar isso quando voltar à toca.','notebook-empty'));
-        content.append(box);
-      }
-      const done=element('section',null,'notebook-section');
-      done.append(element('h4',findings.length?`Pesquisas concluídas · ${findings.length}`:'Pesquisas concluídas'));
-      if(!findings.length) done.append(element('p','As perguntas que a raposinha levar ao computador vão aparecer aqui.','notebook-empty'));
-      for(const finding of findings) {
-        const article=element('article',null,'notebook-card');
-        article.append(element('h5',finding.question),element('p',date.format(finding.at),'notebook-date'),element('p',finding.summary));
-        if(finding.observed) article.append(element('p',`Depois, na clareira: ${finding.observed}`,'notebook-observed'));
+      content.append(chips([['Neurônios',neurons]]));
+      // Uma lista só, com tudo o que ela aprendeu: vivendo na clareira e lendo no computador da toca.
+      const items=[];
+      for(const place of [...learned].sort((a,b)=>b.uses-a.uses))
+        items.push(`${place.type==='toca'?'Posso descansar':'Encontro frutas'} em ${place.name}.`);
+      for(const [id,edges] of Object.entries(state.memoryGraph??{}))
+        if(state.memory[id]&&edges[0]?.outcome==='vazia') items.push(`Na última visita, não havia frutas em ${state.memory[id].name}.`);
+      if(state.shore) items.push('Sei o caminho até a margem do lago.');
+      const node=element('ul');
+      for(const text of new Set(items)) node.append(element('li',text));
+      for(const finding of state.research?.findings??[]) {
+        const item=element('li',`${finding.summary} `);
         if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
-          const link=element('a',`Fonte: ${finding.title} (Wikipédia)`);
+          const link=element('a','(fonte)');
           link.href=finding.url;
           link.target='_blank';
           link.rel='noopener noreferrer';
-          article.append(link);
+          link.setAttribute('aria-label',`Fonte: ${finding.title} na Wikipédia`);
+          item.append(link);
         }
-        done.append(article);
+        node.append(item);
       }
-      content.append(done);
+      content.append(node.childElementCount?node:element('p','Quando ela aprender algo, vai aparecer aqui.','notebook-empty'));
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…','notebook-empty'));
       const latestLetter=element('section',null,'notebook-section notebook-letter');
@@ -257,7 +233,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     stopPlayer();
     dialog.showModal();
     signature='';
-    select(trigger.dataset.notebook);
+    select(trigger.dataset.notebook==='research'?'learning':trigger.dataset.notebook);
   };
   for(const button of buttons) button.onclick=()=>select(button.dataset.page);
   return {refresh,isOpen:()=>dialog.open};
