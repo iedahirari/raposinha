@@ -8,7 +8,7 @@ import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=licoes-2';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=licoes-2';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=aprendizados-1';
 import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=licoes-2';
 
 const canvas=document.querySelector('canvas');

@@ -36,6 +36,12 @@ function element(tag,text,className) {
   return node;
 }
 
+function researchStatus(pending) {
+  if(!pending.atComputer) return 'Ela quer voltar à toca para pesquisar.';
+  if(Number.isFinite(pending.retryAt)) return `A consulta à fonte falhou. Nova tentativa a partir de ${date.format(pending.retryAt)}.`;
+  return 'Ela já chegou ao computador. O servidor roda a cada cinco minutos.';
+}
+
 function list(items) {
   const node=element('ul');
   for(const item of items) node.append(element('li',item));
@@ -200,38 +206,43 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       const others=discoveries.filter(event=>!groups.some(([,types])=>types.includes(event.type)));
       if(others.length) content.append(section('Outros achados',others.map(event=>event.message)));
     } else if(page==='learning') {
-      content.append(chips([['Neurônios',neurons]]));
-      // Uma lista só, com tudo o que ela aprendeu: vivendo na clareira e lendo no computador da toca.
+      content.append(chips([['Neurônios de previsão',neurons]]));
+      const {pending,findings=[]}=state.research??{};
+      if(findings.length) {
+        const results=element('section',null,'notebook-section');
+        results.append(element('h4','Pesquisas concluídas'));
+        const entries=element('ul');
+        for(const finding of findings) {
+          const item=element('li',null,'notebook-research');
+          item.append(element('strong',finding.question));
+          if(Number.isFinite(finding.at)) item.append(element('p',date.format(finding.at),'notebook-date'));
+          item.append(element('p',finding.summary));
+          if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
+            const link=element('a',`Fonte: ${finding.title} na Wikipédia`);
+            link.href=finding.url;
+            link.target='_blank';
+            link.rel='noopener noreferrer';
+            item.append(link);
+          }
+          if(finding.observed) item.append(element('p',`Depois, na clareira: ${finding.observed}`,'notebook-observed'));
+          entries.append(item);
+        }
+        results.append(entries);
+        content.append(results);
+      }
+      if(pending) {
+        const queued=element('section',null,'notebook-section');
+        queued.append(element('h4','Pesquisa pendente'),element('strong',pending.question),
+          element('p',researchStatus(pending)));
+        content.append(queued);
+      }
       const items=[];
       for(const place of [...learned].sort((a,b)=>b.uses-a.uses))
         items.push(`${place.type==='toca'?'Posso descansar':'Encontro frutas'} em ${place.name}.`);
       for(const [id,edges] of Object.entries(state.memoryGraph??{}))
         if(state.memory[id]&&edges[0]?.outcome==='vazia') items.push(`Na última visita, não havia frutas em ${state.memory[id].name}.`);
       if(state.shore) items.push('Sei o caminho até a margem do lago.');
-      const node=element('ul');
-      for(const text of new Set(items)) node.append(element('li',text));
-      // Cada pesquisa mostra a curiosidade que levou ao computador e o que ela aprendeu lendo.
-      const {pending,findings=[]}=state.research??{};
-      if(pending) {
-        const item=element('li',null,'notebook-research');
-        item.append(element('strong',`Estou curiosa: ${pending.question}`),
-          element('span',pending.atComputer?' Estou lendo sobre isso no computador da toca.':' Vou pesquisar no computador da toca.'));
-        node.prepend(item);
-      }
-      for(const finding of findings) {
-        const item=element('li',null,'notebook-research');
-        item.append(element('strong',`Tive curiosidade: ${finding.question}`),element('span',` Pesquisei e aprendi: ${finding.summary} `));
-        if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
-          const link=element('a','(fonte)');
-          link.href=finding.url;
-          link.target='_blank';
-          link.rel='noopener noreferrer';
-          link.setAttribute('aria-label',`Fonte: ${finding.title} na Wikipédia`);
-          item.append(link);
-        }
-        node.append(item);
-      }
-      content.append(node.childElementCount?node:element('p','Quando ela aprender algo, vai aparecer aqui.','notebook-empty'));
+      content.append(section('Experiências na clareira',items,'Quando ela aprender algo explorando, vai aparecer aqui.'));
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…','notebook-empty'));
       const latestLetter=element('section',null,'notebook-section notebook-letter');
