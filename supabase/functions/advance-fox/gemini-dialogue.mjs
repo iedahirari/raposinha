@@ -1,7 +1,7 @@
 export async function enrichDialogue(state,previousTime,now,key) {
   if(now<(state.nextGeminiDialogueAt??0)) return;
   const event=state.events.find(item=>item.time>previousTime&&item.type==='conversa'&&
-    /^(Perguntei|Cumprimentei) /u.test(item.message));
+    (item.topic==='food-question'||/^(Perguntei|Cumprimentei) /u.test(item.message)));
   if(!event) return;
   state.nextGeminiDialogueAt=now+30*60_000;
 

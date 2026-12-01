@@ -1,10 +1,11 @@
 import {learnSurroundings,novelty} from './development.mjs';
-import {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox} from './social.mjs';
+import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
 import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
+const {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
 export const stepSeconds=.5;
@@ -97,8 +98,8 @@ function upgradeWorld(saved) {
     events:[],stores:{},activity:null,greetAfter:0,seedReady:seedSpots.map(()=>0)};
 }
 
-export function record(state,message,type='interação',summary=null) {
-  const event={time:state.time,type,message};
+export function record(state,message,type='interação',summary=null,details={}) {
+  const event={time:state.time,type,message,...details};
   if(isKnowledge(event)) {
     if(state.knowledge.includes(message)) return;
     state.knowledge.push(message);
@@ -225,9 +226,11 @@ function choose(state,player,grid,water) {
       const fraction=(gap-.95)/gap;
       const to={x:state.x+(pose.x-state.x)*fraction,z:state.z+(pose.z-state.z)*fraction};
       if(walkable(to.x,to.z,obstacles,water)) {
-        const meetings=state.social?.friends[animalIndex]?.meetings??0;
+        const friend=state.social?.friends[animalIndex];
+        if(state.time-(friend?.last??-Infinity)<45) continue;
+        const meetings=friend?.meetings??0;
         candidates.push({kind:'investigate',animalIndex,to,score:45+state.curiosity*.25-gap*3+
-          (meetings<3?8:0)+(100-(state.social?.company??55))*.11});
+          (meetings===0?8:0)+(meetings>=3&&state.social.company<45?12:0)+(100-(state.social?.company??55))*.11});
       }
     }
   }
@@ -388,6 +391,7 @@ function observeFauna(state,water,preferred) {
   if(!interested&&state.time<(state.observeAfter??0)) return false;
   for(const [index,animal] of state.animals.entries()) {
     if(interested&&index!==preferred) continue;
+    if(state.time-(state.social.friends[index]?.last??-Infinity)<45) continue;
     const pose=contactPose(state,animal,water,interested);
     if(!pose) continue;
     state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
@@ -576,18 +580,22 @@ export function tick(state,player=null,summary=null,timestamp) {
       state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
       if(state.time<task.until) return;
       const place=distance(state,{x:2,z:4})<=2?shoreId:`clareira:${Math.round(state.x/3)}:${Math.round(state.z/3)}`;
-      remember(state,place,'encontro',{animal:animal.kind,intention:'observe',sense:'visão'});
+      remember(state,place,'encontro',{animal:animal.kind,companion:task.animalIndex,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
       const becameFriends=shareCompany(state,task.animalIndex);
       if(place===shoreId) state.social.friends[task.animalIndex].atShore=true;
-      const conversation=talkToFox(state,task.animalIndex);
+      // A browser may have the previous social module cached during a Pages deployment.
+      const conversation=(social.talkToFoxWithTurns??talkToFox)(state,task.animalIndex);
       if(conversation) {
-        addThought(state,conversation,{place,companion:task.animalIndex});
-        record(state,conversation,'conversa',summary);
+        const message=conversation.message??conversation;
+        addThought(state,message,{place,companion:task.animalIndex});
+        record(state,message,'conversa',summary,
+          {turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic});
       }
       if(becameFriends) {
-        const message=`Passei um tempo com ${friendName(animal)} em três encontros. Agora me sinto em casa perto dele.`;
+        const name=state.social.friends[task.animalIndex].name;
+        const message=`Passei um tempo com ${name??friendName(animal)} em três encontros. Agora me sinto em casa com essa companhia.`;
         addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'companhia',summary);
       }

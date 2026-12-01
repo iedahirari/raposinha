@@ -3,6 +3,29 @@ import {distance} from './navigation.mjs';
 
 const names={frog:'o sapinho',bird:'um pássaro',fish:'um peixe'};
 export const friendName=animal=>names[animal.kind];
+const origins=['da vitória-régia do lago','do poleiro perto da margem',
+  'do poleiro perto do arbusto silvestre','do poleiro perto da toca',
+  'do lado leste do lago','do lado sul do lago','do lado norte do lago'];
+const firstSounds=['Lu','Li','Na','Mi','Ta','Aru'];
+const lastSounds=['ma','ri','lu','na','mi','vi','ra'];
+
+export function chooseIdentity(animals,index) {
+  const animal=animals[index];
+  if(animal.identity) return animal.identity;
+  const concepts=animal.worldLearning?.concepts??{};
+  const inspiration=['água','árvores','grama','chuva'].sort((a,b)=>
+    (concepts[b]?.visits??0)-(concepts[a]?.visits??0)).find(cue=>concepts[cue]?.visits>0);
+  const place=origins[index]??'da clareira';
+  let preference=animal.seed>>>0;
+  for(const letter of inspiration??place) preference=(Math.imul(preference,31)+letter.codePointAt(0))>>>0;
+  const count=firstSounds.length*lastSounds.length;
+  const used=new Set(animals.map(other=>other.identity?.name));
+  for(let offset=0;offset<count;offset++) {
+    const choice=(preference+offset)%count;
+    const name=firstSounds[Math.floor(choice/lastSounds.length)]+lastSounds[choice%lastSounds.length];
+    if(!used.has(name)) return animal.identity={name,origin:place,inspiration};
+  }
+}
 
 function meet(animal,id,time) {
   animal.acquaintances??={};
@@ -35,6 +58,7 @@ export function shareCompany(state,index) {
   state.social.friends[index]={...previous,meetings,last:state.time,atShore:previous?.atShore??false};
   state.social.company=Math.min(100,state.social.company+(meetings>=3?32:18));
   meet(animal,'fox',state.time);
+  if(state.time>=animal.arrive) animal.next=Math.max(animal.next??state.time,state.time+3);
   return meetings===3;
 }
 
@@ -67,31 +91,69 @@ export function foodHint(state,id) {
 }
 
 export function talkToFox(state,index) {
+  return talkToFoxWithTurns(state,index)?.message??null;
+}
+
+export function talkToFoxWithTurns(state,index) {
   const animal=state.animals[index];
   const friend=state.social.friends[index];
   if(state.time<(friend.nextTalk??0)) return null;
+  const identity=chooseIdentity(state.animals,index);
+  const speaker=friend.name??{frog:'Sapinho',bird:'Pássaro',fish:'Peixe'}[animal.kind];
+  const answer=(turns,seconds,topic)=>{
+    friend.nextTalk=state.time+seconds;
+    return {message:turns.map(turn=>`${turn.speaker}: “${turn.text}”`).join(' '),topic,turns};
+  };
+  const exchange=(fox,reply,seconds=75,label=speaker,topic)=>{
+    return answer([{speaker:'Raposinha',text:fox},{speaker:label,text:reply}],seconds,topic);
+  };
   const asking=state.hunger>=35;
   const news=animal.foodNews;
   const fresh=news&&state.time-news.seen<newsLifetime;
-  const checked=fresh&&state.memoryGraph?.[`pistas:${index}`]?.some(edge=>edge.place===news.id&&edge.seen===news.seen);
+  const results=state.memoryGraph?.[`pistas:${index}`]??[];
+  const checked=fresh&&results.some(edge=>edge.place===news.id&&edge.seen===news.seen);
   if(fresh&&!checked&&!foodHint(state,news.id)) {
     state.foodTips??={};
     state.foodTips[news.id]={seen:news.seen,from:index};
     state.memory[news.id]??={...news.garden,uses:0};
-    friend.nextTalk=state.time+60;
-    const reply=`“Vi frutas em ${news.garden.name} há pouco.”`;
-    return asking?`Perguntei ao pássaro onde tinha comida. Ele respondeu: ${reply}`:
-      `O pássaro me chamou para avisar: ${reply}`;
+    const reply=`Vi frutas neste lugar há pouco: ${news.garden.name}.`;
+    if(asking) return exchange('Você viu frutas por aqui?',reply,60,speaker,'food-question');
+    return answer([{speaker,text:reply},{speaker:'Raposinha',text:'Vou me lembrar desse lugar.'}],60);
   }
-  if(asking&&animal.kind==='bird'&&!fresh) {
-    friend.nextTalk=state.time+90;
-    return 'Perguntei ao pássaro se tinha visto comida. Ele respondeu: “Ainda não vi frutas por aqui hoje.”';
+  if(!friend.name&&identity) {
+    friend.name=identity.name;
+    friend.origin=identity.origin;
+    return exchange('Como você gosta de ser chamado? De onde você veio?',
+      `Pode me chamar de ${identity.name}. Vim ${identity.origin}.`,60,identity.name);
   }
-  if(!friend.nextTalk) {
-    friend.nextTalk=state.time+60;
-    const greeting={frog:'“Oi! Gosto de ficar perto da água.”',bird:'“Oi! Posso te avisar se vir frutas quando eu voar.”',
-      fish:'“Oi! Daqui da água eu vejo você passar pela margem.”'};
-    return `Cumprimentei ${friendName(animal)}. Ele respondeu: ${greeting[animal.kind]}`;
+  const report=results.find(edge=>edge.intention==='check-tip'&&edge.time>(friend.lastTipReport??-1));
+  if(report) {
+    friend.lastTipReport=report.time;
+    return report.outcome==='confirmada'?
+      exchange('Encontrei as frutas que você me contou. Obrigada pela pista!',
+        'Que bom que você encontrou! Se eu vir mais frutas, eu aviso.') :
+      exchange('Quando cheguei lá, já não tinha mais fruta.',
+        'Entendi. Da próxima vez eu te conto há quanto tempo passei por lá.');
+  }
+  if(state.perception?.rain&&!friend.talkedAboutRain) {
+    friend.talkedAboutRain=true;
+    const reply={frog:'Gosto de ficar perto da água quando chove.',bird:'Prefiro pousar enquanto as gotas caem.',
+      fish:'Daqui de baixo eu vejo as gotas mexerem com a água.'};
+    return exchange(`${speaker}, o que você percebe quando chove?`,reply[animal.kind]);
+  }
+  if(friend.meetings>=3&&!friend.talkedAsFriends) {
+    friend.talkedAsFriends=true;
+    return answer([{speaker,text:'Lembro de você. Quer ficar perto um pouco?'},
+      {speaker:'Raposinha',text:`Quero, ${speaker}. Também lembro de quando nos encontramos.`}],75);
+  }
+  if(identity?.inspiration&&friend.meetings>=3&&!friend.explainedName) {
+    friend.explainedName=true;
+    return exchange(`Por que você escolheu o nome ${speaker}?`,
+      `Pensei numa coisa que conheço daqui: ${identity.inspiration}. Aí escolhi esse nome.`);
+  }
+  if(asking&&animal.kind==='bird'&&!fresh&&state.time>=(friend.nextFoodQuestion??0)) {
+    friend.nextFoodQuestion=state.time+480;
+    return exchange('Você encontrou frutas enquanto voava?','Não tenho uma pista recente de frutas.',90,speaker,'food-question');
   }
   return null;
 }

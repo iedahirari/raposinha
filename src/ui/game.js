@@ -1,12 +1,12 @@
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
 import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs';
-import {makeConversationPanel} from './conversations.mjs?v=audio-1';
+import {makeConversationPanel} from './conversations.mjs?v=convivencia-2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=rotina-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,makeNotebook} from './notebook.mjs?v=floresta-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,wildlife} from '../sim/simulation.mjs?v=aprendizado-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,wildlife} from '../sim/simulation.mjs?v=convivencia-2';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -78,7 +78,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=aprendizado-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=convivencia-2',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
