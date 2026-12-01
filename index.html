@@ -96,6 +96,8 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
       <div class="panel-actions world-actions">
         <button id="camera-mode" aria-pressed="false" type="button">Vista de cima</button>
         <button data-snapshot hidden id="focus-fox" type="button">Localizar raposinha</button>
+        <button data-snapshot hidden id="focus-computer" type="button">Toca e computador</button>
+        <button data-snapshot hidden id="focus-birds" type="button">Casa dos pássaros</button>
         <button id="clearing-help" type="button">Ajuda</button>
         <button id="install-game" type="button" hidden>Instalar</button>
       </div>
@@ -113,6 +115,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
       <button type="button" data-page="thoughts" aria-pressed="true">Pensamentos</button>
       <button type="button" data-page="discoveries" aria-pressed="false">Descobertas</button>
       <button type="button" data-page="learning" aria-pressed="false">Aprendizados</button>
+      <button type="button" data-page="research" aria-pressed="false">Pesquisas</button>
       <button type="button" data-page="away" aria-pressed="false">Enquanto você estava fora</button>
     </nav>
     <section id="notebook-page" class="notebook-page"></section>
@@ -158,6 +161,6 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=amizades-1"></script>
+<script type="module" src="./src/ui/game.js?v=cabanas-1"></script>
 </body>
 </html>

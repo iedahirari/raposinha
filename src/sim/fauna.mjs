@@ -1,3 +1,4 @@
+import {birdPerch} from './cabin-life.mjs';
 import {novelty} from './development.mjs';
 import {estimate,newModel,train} from './forecast.mjs';
 import {beginMeetingWait,continueMeetingWait,expectedMeeting} from './meeting-memory.mjs';
@@ -59,6 +60,7 @@ function closeDecision(animal,time,animals,startled,fox) {
 function pickDestination(animal,fox,buildings,startled,animals,time) {
   const {kind,to,recent=[]}=animal;
   let best;
+  const house=kind==='bird'?buildings.find(place=>place.type==='birdhouse'):null;
   for(let i=0;i<9;i++) {
     const angle=random(animal)*Math.PI*2;
     let point;
@@ -72,10 +74,11 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
       const range=1.6+random(animal)*7;
       point={x:to.x+Math.cos(angle)*range,y:.02,z:to.z+Math.sin(angle)*range};
       if(i===0) point=perches[Math.floor(random(animal)*perches.length)];
+      if(i===1&&house) point=birdPerch(house);
     }
     const gap=distance(point,to);
     if(gap<.38||kind==='frog'&&gap>2.65) continue;
-    if(kind!=='fish'&&!inPond(point.x,point.z)&&!walkable(point.x,point.z,buildings,true)) continue;
+    if(kind!=='fish'&&point.y<1&&!inPond(point.x,point.z)&&!walkable(point.x,point.z,buildings,true)) continue;
     if(kind==='bird'&&inPond(point.x,point.z)) continue;
     const safe=distance(point,fox);
     if(startled&&safe<=distance(to,fox)) continue;
@@ -85,7 +88,8 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     const learned=startled?0:(estimate(animal.model,inputs)-.5)*2.5;
     const score=random(animal)*2+learned+(startled?0:novelty(animal,point)*.7)+(!startled&&company?.8:0)-Number(familiar)*1.25+
       (startled?Math.min(safe,4):Math.min(safe,2)*.25);
-    if(!best||score>best.score) best={point,score,inputs};
+    const preferred=score+(house&&point.y===1.34&&!startled?1.1+(1-(animal.energy??1))*2:0);
+    if(!best||preferred>best.score) best={point,score:preferred,inputs};
   }
   return best;
 }

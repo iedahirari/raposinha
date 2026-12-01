@@ -1,4 +1,4 @@
-import {isTrustedFriend} from '../sim/social.mjs?v=amizades-1';
+import {isTrustedFriend} from '../sim/social.mjs?v=cabanas-1';
 import {preference,rememberPreference} from './clearing-ui.mjs';
 
 const thoughts={
@@ -13,7 +13,7 @@ const thoughts={
   'Indo te cumprimentar':'Olha quem está ali! Vou chegar mais perto.',
   'Descansando':'Vou ficar por aqui e descansar um pouco.'
 };
-const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Carta da clareira'};
+const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',research:'Pesquisas na toca',away:'Carta da clareira'};
 const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
 
 function element(tag,text) {
@@ -87,7 +87,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const models=Object.entries(state.fruitModels??{});
     const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
     const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends],
-      learning:[learned,state.shore,state.memoryGraph,largestModel],away:[absences,returning]};
+      learning:[learned,state.shore,state.memoryGraph,largestModel],research:state.research,away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -147,6 +147,25 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         details.open=openDetails[0]??false;
         details.append(element('summary','Detalhes'),element('p',`Maior rede de previsão · ${largestModel} neurônios`));
         content.append(details);
+      }
+    } else if(page==='research') {
+      const {pending,findings=[]}=state.research??{};
+      if(pending) content.append(element('h4',pending.question),element('p',pending.atComputer?
+        'A raposinha já chegou à toca. A consulta está pendente no servidor.':
+        'A raposinha quer investigar isso quando voltar à toca.'));
+      if(!pending&&!findings.length) content.append(element('p','As perguntas que a raposinha levar ao computador vão aparecer aqui.'));
+      for(const finding of findings) {
+        const article=element('article');
+        article.append(element('h4',finding.question),element('p',date.format(finding.at)),element('p',finding.summary));
+        if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
+          const link=element('a',`Ler a fonte: ${finding.title}`);
+          link.href=finding.url;
+          link.target='_blank';
+          link.rel='noopener noreferrer';
+          article.append(link);
+        }
+        if(finding.observed) article.append(element('p',`Depois, na clareira: ${finding.observed}`));
+        content.append(article);
       }
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…'));
