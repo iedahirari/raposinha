@@ -136,7 +136,23 @@ function discover(state,buildings,summary) {
   }
 }
 
+export function callFox(state,point) {
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.z)||distance(state,point)>6||
+    state.action==='Dormindo'||state.hunger>=75||state.energy<=30||state.time<state.greetAfter) return;
+  state.activity=null;
+  if(state.affinity>=55&&distance(state,point)>1.45) {
+    state.callTarget={...point,until:state.time+14};
+  } else {
+    state.angle=Math.atan2(point.x-state.x,point.z-state.z);
+    state.greetAfter=state.time+24;
+    delete state.callTarget;
+    state.activity={kind:'greeting',until:state.time+2};
+    state.action='Cumprimentando você';
+  }
+}
+
 export function reward(state,play) {
+  if(state.action==='Dormindo'||(play?(state.energy<=25||state.hunger>=80):state.hunger<=8)) return;
   state.affinity=clamp(state.affinity+(play?7:4));
   if(play) {
     state.energy=clamp(state.energy-5);
@@ -146,7 +162,8 @@ export function reward(state,play) {
   } else {
     state.hunger=clamp(state.hunger-32);
     record(state,'Ganhei uma fruta de você.');
-    if(state.activity?.kind==='eat') state.activity=null;
+    state.activity={kind:'chew',until:state.time+1.5};
+    state.action='Comendo';
   }
 }
 
@@ -206,7 +223,7 @@ function choose(state,player,grid,water) {
       score:61+state.curiosity*.12+(last?.outcome==='fruta caída'?10:0)});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
-    candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
+    candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:player===state.callTarget?130:37+state.affinity*.43});
   }
   seedSpots.forEach(([x,z],id)=>{
     if(state.seedReady[id]<=state.time && distance(state,{x,z})<=4)
@@ -387,6 +404,7 @@ function finish(state,task,buildings,summary) {
     return;
   } else if(task.kind==='greet') {
     state.greetAfter=state.time+24;
+    delete state.callTarget;
     state.activity={kind:'greeting',until:state.time+2};
     state.action='Cumprimentando você';
     record(state,'Cheguei perto de você para dar oi.');
@@ -519,6 +537,8 @@ const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explora
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
   state.hunger=clamp(state.hunger+.32);
+  if(state.callTarget&&(state.callTarget.until<=state.time||state.hunger>=75||state.energy<=30)) delete state.callTarget;
+  player??=state.callTarget;
   const buildings=[...wildlife,...state.buildings];
   let grid=grids.get(state);
   const layout=state.buildings.map(key).join('|');
@@ -650,7 +670,7 @@ export function tick(state,player=null,summary=null,timestamp) {
     state.activity=task=null;
   }
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
-  if(!urgent && state.hunger<68 && state.energy>30 &&
+  if(!state.callTarget && !urgent && state.hunger<68 && state.energy>30 &&
     (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
       !['eat','sleep','stalk','shelter','field-study'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;

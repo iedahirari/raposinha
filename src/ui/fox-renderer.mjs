@@ -128,7 +128,7 @@ export async function loadWorldRenderer() {
     return preview;
   }
 
-  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,readOnly}) {
+  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,showFox,readOnly}) {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
@@ -185,18 +185,23 @@ export async function loadWorldRenderer() {
     const watchingAnimal=state.action==='Observando a clareira';
     const stalking=state.action==='Espreitando no capim';
     const sniffing=state.action==='Farejando'||stalking;
+    const playing=state.action==='Brincando';
     const jump=state.action==='Dando um bote'&&!reducedMotion.matches?
       Math.sin(Math.PI*T.MathUtils.clamp(1-((state.activity?.until??state.time)-state.time
-        -Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)))/.65,0,1))*.45:0;
+        -Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)))/.65,0,1))*.45:playing&&!reducedMotion.matches?Math.max(0,Math.sin(time/85))*.15:0;
     const alert=state.action==='Em alerta';
     const running=state.action==='Correndo para buscar frutas';
     const swing=moving&&!lying?(running?.67:.38):0;
+    model.visible=showFox;
     model.position.set(visual.x,jump,visual.z);
     model.rotation.y=visual.angle;
     root.position.y=smooth(root.position.y,lying?-.33:stalking?-.14:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);
     root.scale.z=smooth(root.scale.z,alert?1.09:1);
     head.position.y=smooth(head.position.y,neck-(lying?.16:sniffing?.22:0)+(alert?.09:0));
-    head.rotation.x=smooth(head.rotation.x,sniffing?.62:sleeping?.28:watching?.16:watchingAnimal?.09:alert?-.17:0);
+    const chewing=state.action==='Comendo';
+    const tired=state.energy<=27;
+    const chew=reducedMotion.matches?.32:.34+Math.sin(time/68)*.12;
+    head.rotation.x=smooth(head.rotation.x,chewing?chew:sniffing?.62:sleeping?.28:watching?.16:watchingAnimal?.09:alert?-.17:tired?.19:0);
     const lakeHeading=Math.atan2(pond.x-visual.x,pond.z-visual.z)-visual.angle;
     const look=T.MathUtils.clamp(Math.atan2(Math.sin(lakeHeading),Math.cos(lakeHeading)),-.85,.85);
     head.rotation.y=smooth(head.rotation.y,watching?look:sleeping?.36:0);

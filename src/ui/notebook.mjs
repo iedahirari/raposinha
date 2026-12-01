@@ -1,3 +1,5 @@
+import {preference,rememberPreference} from './clearing-ui.mjs';
+
 const thoughts={
   'Explorando':'Vou dar uma volta e ver o que encontro na clareira.',
   'Farejando':'Tem alguma coisa escondida por aqui. Vou seguir o cheiro.',
@@ -10,8 +12,8 @@ const thoughts={
   'Indo te cumprimentar':'Olha quem está ali! Vou chegar mais perto.',
   'Descansando':'Vou ficar por aqui e descansar um pouco.'
 };
-const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Diário de atividades'};
-const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
+const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Carta da clareira'};
+const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
 
 function element(tag,text) {
   const node=document.createElement(tag);
@@ -38,22 +40,53 @@ function elapsed(seconds) {
   return hours?`${hours} h ${minutes%60} min`:`${minutes} min`;
 }
 
-export function makeNotebook(getState,isReturning,stopPlayer) {
+const groups=[
+  ['Lugares',['lugar'],'Um caminho novo pode levar a comida ou abrigo.'],
+  ['Animais',['encontro','companhia'],'Um encontro da raposinha pode virar amizade.'],
+  ['Natureza',['clima','semente','natureza'],'Vale observar o que muda com o tempo.']
+];
+
+export function returnLetter(absences) {
+  const meaningful=['lugar','encontro','companhia','clima','semente','natureza'];
+  for(const session of absences) {
+    const notable=(session.entries??[]).filter(event=>meaningful.includes(event.type));
+    const ordinary=(session.entries??[]).filter(event=>!meaningful.includes(event.type));
+    const messages=[...new Set([...notable.map(event=>event.message),...(session.learned??[]),
+      ...ordinary.map(event=>event.message)].filter(Boolean))].slice(0,3);
+    if(messages.length&&Number.isFinite(session.at)) return {at:session.at,messages,key:JSON.stringify([session.serverDay??session.at,messages])};
+  }
+  return null;
+}
+
+export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbsences) {
   const dialog=document.querySelector('#notebook');
   const content=document.querySelector('#notebook-page');
   const buttons=[...dialog.querySelectorAll('[data-page]')];
+  const unread=document.querySelector('#letter-unread');
   let page='thoughts',renderedPage,signature='';
 
   function refresh() {
+    const role=getRole();
+    const absences=getSavedAbsences();
+    const letter=returnLetter(absences);
+    const marker=role&&'letter:'+role;
+    if(marker&&letter&&dialog.open&&page==='away'&&preference(marker)!==letter.key)
+      rememberPreference(marker,letter.key);
+    unread.hidden=!marker||!letter||preference(marker)===letter.key;
     if(!dialog.open) return;
+    if(!role) {
+      content.replaceChildren(element('h3',titles[page]),element('p','O caderno aparece quando o progresso compartilhado estiver disponível.'));
+      signature='';
+      return;
+    }
     const state=getState();
     const returning=isReturning();
-    const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar','encontro'].includes(event.type));
+    const discoveries=[...(state.discoveries??[]),...state.events.filter(event=>['clima','companhia'].includes(event.type))];
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries],
-      learning:[learned,state.shore,state.memoryGraph,largestModel],away:[state.absences,returning]};
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience],
+      learning:[learned,state.shore,state.memoryGraph,largestModel],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -79,9 +112,15 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
       content.append(recent);
     } else if(page==='discoveries') {
       content.append(element('p',`Sementes encontradas · ${state.seeds}`));
-      content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
+      for(const [label,types,clue] of groups) {
+        const messages=discoveries.filter(event=>types.includes(event.type)).map(event=>event.message);
+        if(label==='Natureza'&&state.rainExperience&&!discoveries.some(event=>event.type==='clima'))
+          messages.push('Percebi a chuva na clareira.');
+        content.append(element('h4',label),messages.length?list(new Set(messages)):element('p',clue));
+      }
+      const others=discoveries.filter(event=>!groups.some(([,types])=>types.includes(event.type)));
+      if(others.length) content.append(element('h4','Outros achados'),list(new Set(others.map(event=>event.message))));
     } else if(page==='learning') {
-      if(largestModel) content.append(element('p',`Maior rede de previsão · ${largestModel} neurônios`));
       const visits=new Map();
       for(const place of learned) {
         const use=place.type==='toca'?'dormir':'encontrar frutas';
@@ -96,22 +135,32 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
       }
       if(state.shore) notes.push(`Aprendi o caminho até a margem do lago. Visitas: ${state.shore.visits}.`);
       content.append(notes.length?list(new Set(notes)):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
+      if(largestModel) {
+        const details=element('details');
+        details.open=openDetails[0]??false;
+        details.append(element('summary','Detalhes'),element('p',`Maior rede de previsão · ${largestModel} neurônios`));
+        content.append(details);
+      }
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…'));
-      const absences=state.absences??[];
+      if(letter) content.append(element('p',date.format(letter.at)),list(letter.messages));
+      const diary=element('details');
+      diary.open=openDetails[0]??false;
+      diary.append(element('summary','Abrir diário completo'));
       if(!absences.length && !returning) content.append(element('p','Ao voltar depois de ficar fora, você poderá ler o que fiz na clareira.'));
       for(const [index,absence] of absences.entries()) {
         const session=element('details');
-        session.open=openDetails[index]??(index===0);
+        session.open=openDetails[index+1]??(index===0);
         session.append(element('summary',`${date.format(absence.at)} · ${elapsed(absence.seconds)} simulados`));
         session.append(element('p',`Refeições: ${absence.meals} · Cochilos: ${absence.naps} · Sementes: ${absence.seeds}`));
         if(absence.learned?.length) {
           session.append(element('h4','O que aprendi'),list(absence.learned));
         }
-        if(absence.entries.length) session.append(list(groupActivities(absence.entries.map(event=>event.message))));
+        if(absence.entries?.length) session.append(list(groupActivities(absence.entries.map(event=>event.message))));
         else if(!absence.learned?.length) session.append(element('p','Passeei pela clareira nesse período.'));
-        content.append(session);
+        diary.append(session);
       }
+      if(absences.length) content.append(diary);
     }
   }
 

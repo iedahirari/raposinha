@@ -5,5 +5,19 @@
   "display": "fullscreen",
   "orientation": "landscape",
   "background_color": "#a8c2be",
-  "theme_color": "#202d26"
+  "theme_color": "#202d26",
+  "icons": [
+    {
+      "src": "./assets/raposa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/raposa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }

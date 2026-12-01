@@ -233,6 +233,7 @@ assert.equal(dialogue.nextReflectionAt,rainyAt+67*60_000);
 globalThis.fetch=realFetch;
 
 const base=fresh(rainyAt);
+base.seeds=1;
 const browser=structuredClone(base);
 const feedAction={session:'browser',sequence:1,at:rainyAt,playing:false};
 const buildingAction={session:'browser',sequence:2,at:rainyAt+1000,
@@ -246,10 +247,12 @@ assert.equal(cron.savedAt,rainyAt+2000);
 assert.deepEqual(cron.buildings,[buildingAction.building]);
 assert.equal(cron.thoughts[0].message,'Reflexão salva pelo Cron.');
 assert.equal(cron.affinity,24);
+assert.equal(cron.seeds,0);
 const responseLost=JSON.parse(JSON.stringify(cron));
 assert.equal(replayCareActions(responseLost,[feedAction,buildingAction],rainyAt+2500),false);
 assert.equal(responseLost.savedAt,rainyAt+2500);
 assert.equal(responseLost.affinity,24);
+assert.equal(responseLost.seeds,0);
 assert.equal(responseLost.buildings.length,1);
 assert.equal(responseLost.journal.filter(message=>message==='Ganhei uma fruta de você.').length,1);
 const collision={...buildingAction,session:'other-browser',building:{...buildingAction.building,type:'toca'}};
