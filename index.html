@@ -16,7 +16,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 </script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=clareira-v2">
+<link rel="stylesheet" href="./src/ui/style.css?v=pesquisas-2">
 </head>
 <body>
 <main id="game">
@@ -97,10 +97,12 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
         <button id="camera-mode" aria-pressed="false" type="button">Vista de cima</button>
         <button data-snapshot hidden id="focus-fox" type="button">Localizar raposinha</button>
         <button data-snapshot hidden id="focus-computer" type="button">Toca e computador</button>
+        <button data-snapshot hidden type="button" data-notebook="research" aria-haspopup="dialog">Ver pesquisas</button>
         <button data-snapshot hidden id="focus-birds" type="button">Casa dos pássaros</button>
         <button id="clearing-help" type="button">Ajuda</button>
         <button id="install-game" type="button" hidden>Instalar</button>
       </div>
+      <p id="computer-status" data-snapshot hidden></p>
     </section>
   </section>
   <nav class="notebook-dock" aria-label="Diário da raposinha">
@@ -161,6 +163,6 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=cabanas-1"></script>
+<script type="module" src="./src/ui/game.js?v=pesquisas-2"></script>
 </body>
 </html>

@@ -16,6 +16,13 @@ const thoughts={
 const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',research:'Pesquisas na toca',away:'Carta da clareira'};
 const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
 
+export function lastComputerUse(research) {
+  const at=research?.findings?.[0]?.at;
+  if(Number.isFinite(at)) return `Última pesquisa concluída em ${date.format(at)}.`;
+  if(research?.pending?.atComputer) return 'A raposinha chegou ao computador. A consulta está em andamento.';
+  return 'A raposinha ainda não concluiu uma pesquisa.';
+}
+
 function element(tag,text) {
   const node=document.createElement(tag);
   if(text) node.textContent=text;
@@ -150,6 +157,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       }
     } else if(page==='research') {
       const {pending,findings=[]}=state.research??{};
+      content.append(element('p',lastComputerUse(state.research)));
       if(pending) content.append(element('h4',pending.question),element('p',pending.atComputer?
         'A raposinha já chegou à toca. A consulta está pendente no servidor.':
         'A raposinha quer investigar isso quando voltar à toca.'));

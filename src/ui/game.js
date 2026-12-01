@@ -7,7 +7,7 @@ import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=cabanas-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,makeNotebook} from './notebook.mjs?v=cabanas-1';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=pesquisas-2';
 import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=cabanas-1';
 
 const canvas=document.querySelector('canvas');
@@ -20,6 +20,7 @@ const satietyStatus=document.querySelector('#satiety-status');
 const energy=document.querySelector('#energy');
 const energyStatus=document.querySelector('#energy-status');
 const action=document.querySelector('#action');
+const computerStatus=document.querySelector('#computer-status');
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const feed=document.querySelector('#feed');
 const play=document.querySelector('#play');
@@ -206,7 +207,8 @@ const foodCopy={good:'Saciada',low:'Com fome',urgent:'Muita fome'};
 const energyCopy={good:'Descansada',low:'Cansada',urgent:'Exausta'};
 function updateStatus() {
   ui.role(owner,revision!==null,busy||returning);
-  action.textContent=state.action;
+  action.textContent=state.action??'Explorando a clareira';
+  computerStatus.textContent=lastComputerUse(state.research);
   const foodAction=['Comendo','Procurando frutas','Correndo para buscar frutas'].includes(state.action)?state.action:null;
   const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
   updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
