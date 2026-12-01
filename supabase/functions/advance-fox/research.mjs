@@ -28,7 +28,13 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
     record(state,`Pesquisei na toca: ${topic.question}`,'aprendizado');
     return true;
   } catch {
-    pending.retryAt=now+20*60_000;
+    // Depois de três tentativas sem conseguir ler o artigo, ela deixa essa dúvida de lado
+    // para não travar as próximas pesquisas.
+    pending.failures=(pending.failures??0)+1;
+    if(pending.failures>=3) {
+      (research.skipped??=[]).push(pending.topic);
+      delete research.pending;
+    } else pending.retryAt=now+20*60_000;
     return false;
   }
 }

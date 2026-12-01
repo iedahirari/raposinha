@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {birdPerch,foxHome,noticeResearch} from '../src/sim/cabin-life.mjs';
+import {birdPerch,curiosityPause,foxHome,noticeResearch,wonder} from '../src/sim/cabin-life.mjs';
 import {fresh,tick,worldBuildings} from '../src/sim/simulation.mjs';
 import {stepFauna} from '../src/sim/fauna.mjs';
 import {researchAtComputer} from '../supabase/functions/advance-fox/research.mjs';
@@ -52,4 +52,29 @@ test('an unavailable source keeps the question queued and backs off',async ()=>{
   await researchAtComputer(state,101,async()=>{called=true;});
   assert.equal(called,false);
   assert.equal(state.research.findings.length,0);
+});
+
+test('new experiences keep raising questions after a research is done, with a pause',()=>{
+  const state=fresh(0);
+  state.perception={...state.perception,phase:'noite',rain:false};
+  assert.equal(wonder(state),'fox');
+  assert.equal(state.research.pending.topic,'fox');
+  assert.equal(wonder(state),null);
+  delete state.research.pending;
+  state.research.findings.push({topic:'fox',learnedAt:state.time});
+  assert.equal(wonder(state),null);
+  state.time+=curiosityPause;
+  assert.equal(wonder(state),'moon');
+});
+
+test('a source that keeps failing is set aside so the next question can come',async ()=>{
+  const state=fresh(0);
+  noticeResearch(state,'lake');
+  state.research.pending.atComputer=true;
+  const broken=async()=>new Response('',{status:503});
+  for(const now of [0,2e6,4e6]) await researchAtComputer(state,now,broken);
+  assert.equal(state.research.pending,undefined);
+  assert.deepEqual(state.research.skipped,['lake']);
+  noticeResearch(state,'lake');
+  assert.equal(state.research.pending,undefined);
 });

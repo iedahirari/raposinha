@@ -1,4 +1,4 @@
-import {birdhouse,cabinBuildings,foxHome as home,noticeResearch} from './cabin-life.mjs';
+import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,researchTopics,wonder} from './cabin-life.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
 import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
@@ -606,6 +606,10 @@ export function tick(state,player=null,summary=null,timestamp) {
   state.energy=clamp(state.energy-.23);
   if(state.time%4===0) reflectOnWorld(state,grid.water);
   if(state.perception.rain) noticeResearch(state,'rain');
+  if(state.time%30===0) {
+    const topic=wonder(state);
+    if(topic) addThought(state,`Fiquei curiosa: ${researchTopics[topic].question}`,{sense:'curiosidade'});
+  }
   if(state.perception.rain&&!state.rainExperience) {
     state.rainExperience={time:state.time,phase:state.perception.phase};
     const thought='O céu está pingando! Será que encontro um canto onde as gotas não chegam?';
@@ -656,7 +660,7 @@ export function tick(state,player=null,summary=null,timestamp) {
       remember(state,place,'encontro',{animal:animal.kind,companion:task.animalIndex,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
-      if(animal.kind!=='fish') {
+      {
         noticeResearch(state,animal.kind);
         const result=state.research?.findings.find(finding=>finding.topic===animal.kind&&!finding.observed);
         if(result) result.observed=encounterNotes[animal.kind];

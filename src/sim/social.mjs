@@ -210,9 +210,10 @@ export function talkToFoxWithTurns(state,index) {
   const finding=state.research?.findings.find(item=>item.topic===animal.kind&&item.observed);
   if(finding&&isTrustedFriend(friend)&&!friend.discussedResearch) {
     friend.discussedResearch=true;
-    const subject=animal.kind==='frog'?'sapos e água':'ninhos de pássaros';
-    const reply=animal.kind==='frog'?'Podemos ir até a margem e observar juntos.':
-      'Podemos olhar a entrada da casa dos pássaros quando eu pousar por lá.';
+    const subject={frog:'sapos e água',bird:'ninhos de pássaros',fish:'peixes'}[animal.kind];
+    const reply={frog:'Podemos ir até a margem e observar juntos.',
+      bird:'Podemos olhar a entrada da casa dos pássaros quando eu pousar por lá.',
+      fish:'Fique na beira do lago que eu subo pertinho da superfície.'}[animal.kind];
     return exchange(`Li sobre ${subject} na toca. Você me mostra o que vê aqui na clareira?`,reply,
       75,speaker,'cabin-research');
   }
