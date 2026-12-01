@@ -20,13 +20,26 @@ test('animals choose individual names, remember their origin and keep identity a
   assert(introduction.turns[1].text.includes(identities[0].origin));
   assert.deepEqual(conversationLines(introduction.message,undefined,introduction.turns),introduction.turns);
   assert.equal(talkToFox(restored,0),null);
-  restored.time=80;
-  shareCompany(restored,0);
-  restored.time=160;
-  shareCompany(restored,0);
-  assert.equal(talkToFox(restored,0).turns[0].speaker,identities[0].name);
-  restored.time=240;
-  assert.match(talkToFox(restored,0).turns[1].text,/água/);
+  const reunion=upgrade(JSON.parse(JSON.stringify(restored)));
+  reunion.time=80;
+  shareCompany(reunion,0);
+  reunion.time=160;
+  shareCompany(reunion,0);
+  const friendly=talkToFox(reunion,0);
+  const name=identities[0].name;
+  assert.equal(friendly.turns[0].speaker,name);
+  assert(friendly.turns.every(turn=>!turn.text.includes(name)));
+  reunion.time=240;
+  assert.equal(talkToFox(reunion,0),null);
+  reunion.animals[0].lastMeetingWait={time:235,context:'dia',found:true};
+  const waiting=talkToFox(reunion,0);
+  assert.equal(waiting.turns[0].speaker,name);
+  assert(waiting.turns.every(turn=>!turn.text.includes(name)));
+  reunion.time=320;
+  reunion.perception={rain:true};
+  const rain=talkToFox(reunion,0);
+  assert.equal(rain.turns[1].speaker,name);
+  assert(rain.turns.every(turn=>!turn.text.includes(name)));
 });
 
 test('a completed contact creates a public conversation and guidance gets a response only once',()=>{

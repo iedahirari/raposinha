@@ -133,9 +133,9 @@ export function talkToFoxWithTurns(state,index) {
     const when=waiting.context.endsWith('depois da chuva')?'depois da chuva':'nesse horário';
     return waiting.found?
       answer([{speaker,text:`Voltei a um lugar onde já encontrei você ${when}. Que bom que apareceu!`},
-        {speaker:'Raposinha',text:`Você lembrou de mim, ${speaker}. Que bom te ver de novo.`}],75):
+        {speaker:'Raposinha',text:'Que bom te ver de novo! Posso ficar um pouco por aqui.'}],75):
       answer([{speaker,text:'Esperei um pouco onde a gente já se encontrou. Como você não apareceu, segui meu caminho.'},
-        {speaker:'Raposinha',text:`Hoje nossos caminhos cruzaram aqui, ${speaker}.`}],75);
+        {speaker:'Raposinha',text:'Dessa vez a gente se encontrou aqui. Que bom te ver.'}],75);
   }
   const report=results.find(edge=>edge.intention==='check-tip'&&edge.time>(friend.lastTipReport??-1));
   if(report) {
@@ -150,17 +150,12 @@ export function talkToFoxWithTurns(state,index) {
     friend.talkedAboutRain=true;
     const reply={frog:'Gosto de ficar perto da água quando chove.',bird:'Prefiro pousar enquanto as gotas caem.',
       fish:'Daqui de baixo eu vejo as gotas mexerem com a água.'};
-    return exchange(`${speaker}, o que você percebe quando chove?`,reply[animal.kind]);
+    return exchange('O que você percebe quando chove?',reply[animal.kind]);
   }
   if(friend.meetings>=3&&!friend.talkedAsFriends) {
     friend.talkedAsFriends=true;
-    return answer([{speaker,text:'Lembro de você. Quer ficar perto um pouco?'},
-      {speaker:'Raposinha',text:`Quero, ${speaker}. Também lembro de quando nos encontramos.`}],75);
-  }
-  if(identity?.inspiration&&friend.meetings>=3&&!friend.explainedName) {
-    friend.explainedName=true;
-    return exchange(`Por que você escolheu o nome ${speaker}?`,
-      `Pensei numa coisa que conheço daqui: ${identity.inspiration}. Aí escolhi esse nome.`);
+    return answer([{speaker,text:'Que bom que você voltou. Quer ficar por aqui um pouco?'},
+      {speaker:'Raposinha',text:'Quero. Gostei de ficar com você da última vez.'}],75);
   }
   if(asking&&animal.kind==='bird'&&!fresh&&state.time>=(friend.nextFoodQuestion??0)) {
     friend.nextFoodQuestion=state.time+480;
