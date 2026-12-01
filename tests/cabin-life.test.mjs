@@ -105,3 +105,18 @@ test('a source that keeps failing is set aside so the next question can come',as
   noticeResearch(state,'lake');
   assert.equal(state.research.pending,undefined);
 });
+
+test('a link that redirects is read once, and a page outside Wikipedia is refused',async ()=>{
+  const state=fresh(0);
+  state.research={findings:[],pending:{topic:'wiki:Anfíbios',title:'Anfíbios',open:true,question:'O que é Anfíbios?',atComputer:true}};
+  const get=async url=>url.includes('/w/api.php')?Response.json({}):
+    Response.json({type:'standard',title:'Anfíbio',extract:'Anfíbio é um vertebrado.'});
+  assert.equal(await researchAtComputer(state,10,get),true);
+  assert.deepEqual(state.research.read,['Anfíbio','Anfíbios']);
+  state.research.findings[0].leads=['Anfíbios','Girino'];
+  assert.equal(nextLead(state).lead,'Girino');
+  state.research.pending={topic:'wiki:Girino',title:'Girino',open:true,question:'O que é Girino?',atComputer:true};
+  const away=async()=>{const response=Response.json({type:'standard',extract:'x'});Object.defineProperty(response,'url',{value:'https://example.com/x'});return response;};
+  assert.equal(await researchAtComputer(state,20,away),false);
+  assert.equal(state.research.pending.failures,1);
+});

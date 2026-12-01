@@ -66,7 +66,8 @@ export function nextLead(state) {
   for(const finding of research?.findings??[]) for(const lead of finding.leads??[]) {
     if(seen.has(lead.toLowerCase())) continue;
     const name=lead.toLowerCase();
-    const score=likes.filter(word=>name.includes(word.slice(0,5))).length+hash(lead+state.time)*.9;
+    const parts=name.split(/[\s-]+/u);
+    const score=likes.filter(word=>parts.some(part=>part.startsWith(word.slice(0,5)))).length+hash(lead+state.time)*.9;
     if(!best||score>best.score) best={lead,from:finding.title,score};
   }
   return best;
