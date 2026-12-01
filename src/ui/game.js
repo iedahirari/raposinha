@@ -152,18 +152,20 @@ function toggleCamera() {
   announce(camera.mode==='overhead'?'Vista de cima.':'Vista baixa da clareira.');
 }
 cameraButton.onclick=toggleCamera;
-document.querySelector('#focus-fox').onclick=()=>{
-  camera.x=state.x;
-  camera.z=state.z;
-};
 const foxButton=document.querySelector('#fox-menu');
 const foxPanel=document.querySelector('#fox-panel');
 const activities=document.querySelector('#fox-activities');
 let activitySignature='';
-foxButton.onclick=()=>{
-  foxPanel.hidden=!foxPanel.hidden;
-  foxButton.setAttribute('aria-expanded',String(!foxPanel.hidden));
-  foxButton.setAttribute('aria-label',foxPanel.hidden?'Abrir painel da raposinha':'Fechar painel da raposinha');
+function showFoxMenu(open) {
+  foxPanel.hidden=!open;
+  foxButton.setAttribute('aria-expanded',String(open));
+}
+foxButton.onclick=()=>showFoxMenu(foxPanel.hidden);
+document.querySelector('#focus-fox').onclick=()=>{
+  camera.x=state.x;
+  camera.z=state.z;
+  showFoxMenu(false);
+  foxButton.focus({preventScroll:true});
 };
 const filters=[...document.querySelectorAll('[data-filter]')];
 for(const button of filters) button.onclick=()=>{
