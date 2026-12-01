@@ -1,4 +1,4 @@
-import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,researchTopics,wonder} from './cabin-life.mjs';
+import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
 import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
@@ -177,7 +177,8 @@ function choose(state,player,grid,water) {
   const usedByBirds=place=>place.type==='birdhouse'||(place.x===house.x&&place.z===house.z);
   const pending=state.research?.pending;
   if(pending&&!pending.atComputer&&state.hunger<65&&state.energy>32) {
-    candidates.push({kind:'research',to:access(home),score:(state.perception.rain?61:88)-distance(state,home)*1.2});
+    // Dúvidas da clareira têm prioridade; as que vêm de leituras entram no meio das outras atividades.
+    candidates.push({kind:'research',to:access(home),score:(pending.open?52:state.perception.rain?61:88)-distance(state,home)*1.2});
   }
   for(const [id,b] of Object.entries(state.memory)) {
     if(usedByBirds(b)) continue;
@@ -607,8 +608,9 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(state.time%4===0) reflectOnWorld(state,grid.water);
   if(state.perception.rain) noticeResearch(state,'rain');
   if(state.time%30===0) {
-    const topic=wonder(state);
-    if(topic) addThought(state,`Fiquei curiosa: ${researchTopics[topic].question}`,{sense:'curiosidade'});
+    const idea=wonder(state);
+    if(idea) addThought(state,idea.from?`Lendo sobre ${idea.from}, fiquei curiosa: ${idea.question}`:
+      `Fiquei curiosa: ${idea.question}`,{sense:'curiosidade'});
   }
   if(state.perception.rain&&!state.rainExperience) {
     state.rainExperience={time:state.time,phase:state.perception.phase};

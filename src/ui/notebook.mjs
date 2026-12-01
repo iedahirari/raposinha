@@ -214,13 +214,13 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       const {pending,findings=[]}=state.research??{};
       if(pending) {
         const item=element('li',null,'notebook-research');
-        item.append(element('strong',`Estou curiosa: ${pending.question}`),
+        item.append(element('strong',pending.from?`Lendo sobre ${pending.from}, fiquei curiosa: ${pending.question}`:`Estou curiosa: ${pending.question}`),
           element('span',pending.atComputer?' Estou lendo sobre isso no computador da toca.':' Vou pesquisar no computador da toca.'));
         node.prepend(item);
       }
       for(const finding of findings) {
         const item=element('li',null,'notebook-research');
-        item.append(element('strong',`Tive curiosidade: ${finding.question}`),element('span',` Pesquisei e aprendi: ${finding.summary} `));
+        item.append(element('strong',finding.from?`Lendo sobre ${finding.from}, tive curiosidade: ${finding.question}`:`Tive curiosidade: ${finding.question}`),element('span',` Pesquisei e aprendi: ${finding.summary} `));
         if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
           const link=element('a','(fonte)');
           link.href=finding.url;
