@@ -1,13 +1,14 @@
+import {birdhouse,foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
-import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=cabanas-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=clareira-v2';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=cabanas-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,makeNotebook} from './notebook.mjs?v=clareira-v2';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,wildlife} from '../sim/simulation.mjs?v=clareira-v2';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=pesquisas-2';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=cabanas-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -19,6 +20,7 @@ const satietyStatus=document.querySelector('#satiety-status');
 const energy=document.querySelector('#energy');
 const energyStatus=document.querySelector('#energy-status');
 const action=document.querySelector('#action');
+const computerStatus=document.querySelector('#computer-status');
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const feed=document.querySelector('#feed');
 const play=document.querySelector('#play');
@@ -81,7 +83,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=clareira-v2',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=cabanas-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -161,12 +163,15 @@ function showFoxMenu(open) {
   foxButton.setAttribute('aria-expanded',String(open));
 }
 foxButton.onclick=()=>showFoxMenu(foxPanel.hidden);
-document.querySelector('#focus-fox').onclick=()=>{
-  camera.x=state.x;
-  camera.z=state.z;
+function focusPlace(place) {
+  camera.x=place.x;
+  camera.z=place.z;
   showFoxMenu(false);
   foxButton.focus({preventScroll:true});
-};
+}
+document.querySelector('#focus-fox').onclick=()=>focusPlace(state);
+document.querySelector('#focus-computer').onclick=()=>focusPlace(foxHome);
+document.querySelector('#focus-birds').onclick=()=>focusPlace(birdhouse(state.buildings));
 const filters=[...document.querySelectorAll('[data-filter]')];
 for(const button of filters) button.onclick=()=>{
   for(const filter of filters) {
@@ -202,7 +207,8 @@ const foodCopy={good:'Saciada',low:'Com fome',urgent:'Muita fome'};
 const energyCopy={good:'Descansada',low:'Cansada',urgent:'Exausta'};
 function updateStatus() {
   ui.role(owner,revision!==null,busy||returning);
-  action.textContent=state.action;
+  action.textContent=state.action??'Explorando a clareira';
+  computerStatus.textContent=lastComputerUse(state.research);
   const foodAction=['Comendo','Procurando frutas','Correndo para buscar frutas'].includes(state.action)?state.action:null;
   const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
   updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
@@ -565,6 +571,18 @@ function structure(list,{x,z,type},hasFruit=true) {
     box(list,x,1.25,z,1.95,.36,1.8,['#60483b','#594439','#75523e','#9e7550','#b78b56']);
     box(list,x,.045,z-.78,1.14,.09,.37,bark);
     box(list,x,1.47,z,1.66,.14,1.67,canopy);
+    if(x===foxHome.x&&z===foxHome.z) {
+      box(list,x,.22,z+.47,1,.44,.36,['#693e2b']);
+      box(list,x,.66,z+.54,.57,.39,.12,['#263c3e']);
+      box(list,x,.66,z+.472,.49,.31,.025,['#799e8e']);
+      box(list,x,.46,z+.35,.35,.035,.14,['#ccbb8e']);
+    }
+  } else if(type==='birdhouse') {
+    for(const side of [-.35,.35]) box(list,x+side,.46,z,.15,.92,.18,bark);
+    box(list,x,1.26,z,.89,.70,.77,['#b48a5c']);
+    form(list,x,1.38,z-.39,.33,.34,.054,['#30271f'],0,roundProfile,8);
+    box(list,x,1.29,z-.55,.84,.09,.41,['#d1a16d']);
+    box(list,x,1.67,z,1.13,.17,1.05,canopy);
   } else {
     box(list,x,.10,z,1.7,.20,1.45,bark);
     box(list,x,.21,z,1.42,.035,1.22,['#684e35']);
@@ -679,8 +697,8 @@ function draw() {
     foxCard.style.left=Math.max(half,Math.min(width-half,foxTarget.x))+'px';
     foxCard.style.top=Math.max(60,foxTarget.y-foxTarget.radius)+'px';
   }
-  const water=hasPond(state.buildings);
-  const places=[...wildlife,...state.buildings];
+  const places=worldBuildings(state);
+  const water=hasPond(places);
   const model=drawWorldModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now(),
     water,places,seeds:seedSpots,daylight,showFox,readOnly:!canCare()||returning});
   if(model) {

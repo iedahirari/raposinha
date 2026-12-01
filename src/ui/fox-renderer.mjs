@@ -1,4 +1,5 @@
-import {faunaPose,stepFauna} from '../sim/fauna.mjs';
+import {foxHome} from '../sim/cabin-life.mjs';
+import {faunaPose,stepFauna} from '../sim/fauna.mjs?v=cabanas-1';
 import {activeRipples} from '../sim/investigation.mjs';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
@@ -85,6 +86,29 @@ export async function loadWorldRenderer() {
   rustlingLeaf.scale.set(1,.18,.56);
   rustlingLeaf.visible=false;
   scene.add(rustlingLeaf);
+  function block(group,color,x,y,z,w,h,d,emissive=0) {
+    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,emissive}));
+    mesh.position.set(x,y,z);
+    group.add(mesh);
+  }
+  const computer=new T.Group();
+  block(computer,0x693e2b,0,.22,.47,1,.44,.36);
+  block(computer,0x263c3e,0,.66,.54,.57,.39,.12);
+  block(computer,0x799e8e,0,.66,.472,.49,.31,.025,0x3c7368);
+  block(computer,0xccbb8e,0,.46,.35,.35,.035,.14);
+  const birdCabin=new T.Group();
+  const roof=templates.TocaModelo.clone();
+  roof.position.y=.86;
+  roof.scale.setScalar(.64);
+  birdCabin.add(roof);
+  for(const x of [-.35,.35]) block(birdCabin,0x64452f,x,.46,0,.15,.92,.18);
+  block(birdCabin,0xb48a5c,0,1.25,-.2,.89,.71,.38);
+  const entrance=new T.Mesh(new T.CircleGeometry(.17,14),new T.MeshStandardMaterial({color:0x30271f,side:T.DoubleSide}));
+  entrance.position.set(0,1.37,-.401);
+  birdCabin.add(entrance);
+  block(birdCabin,0xd1a16d,0,1.29,-.55,.84,.09,.41);
+  templates.CasaPassaros=birdCabin;
+
   const objects=new Map();
   function place(id,kind,x,z) {
     if(!objects.has(id)) {
@@ -96,6 +120,11 @@ export async function loadWorldRenderer() {
         fruits.name='Frutas visíveis';
         fruits.traverse(lighting);
         object.add(fruits);
+      }
+      if(kind==='TocaModelo'&&x===foxHome.x&&z===foxHome.z) {
+        const terminal=computer.clone();
+        terminal.traverse(lighting);
+        object.add(terminal);
       }
       scene.add(object);
       objects.set(id,object);
@@ -155,7 +184,7 @@ export async function loadWorldRenderer() {
     const active=new Set();
     for(const {type,x,z} of places) {
       const id=`${type}:${x}:${z}`;
-      const kind=type==='horta'?'HortaModelo':'TocaModelo';
+      const kind=type==='horta'?'HortaModelo':type==='birdhouse'?'CasaPassaros':'TocaModelo';
       const object=place(id,kind,x,z);
       if(type==='horta') object.getObjectByName('Frutas visíveis').visible=(state.stores[id]??0)<=state.time;
       active.add(id);

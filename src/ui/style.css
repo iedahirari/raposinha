@@ -470,3 +470,9 @@ kbd {
   pointer-events: none;
 }
 #build-preview[data-valid="false"] { background: #9b3f31ad; border-color: #ffddc5; }
+
+#computer-status {
+  margin: .65rem 0 0;
+  color: #554132;
+  font-size: .82rem;
+}
