@@ -662,11 +662,9 @@ export function tick(state,player=null,summary=null,timestamp) {
       remember(state,place,'encontro',{animal:animal.kind,companion:task.animalIndex,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
-      {
-        noticeResearch(state,animal.kind);
-        const result=state.research?.findings.find(finding=>finding.topic===animal.kind&&!finding.observed);
-        if(result) result.observed=encounterNotes[animal.kind];
-      }
+      noticeResearch(state,animal.kind);
+      const result=state.research?.findings.find(finding=>finding.topic===animal.kind&&!finding.observed);
+      if(result) result.observed=encounterNotes[animal.kind];
       const previousMeeting=state.social.friends[task.animalIndex]?.last;
       const becameFriends=shareCompany(state,task.animalIndex,place);
       if(previousMeeting!==state.social.friends[task.animalIndex].last) rememberMeeting(animal,pose,context,state.time);

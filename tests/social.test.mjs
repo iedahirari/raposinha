@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {fresh,tick,upgrade} from '../src/sim/simulation.mjs';
-import {chooseIdentity,isTrustedFriend,shareCompany,talkToFoxWithTurns as talkToFox} from '../src/sim/social.mjs';
+import {chooseIdentity,isTrustedFriend,shareCompany,talkToFoxWithTurns as talkToFox,teachFriend} from '../src/sim/social.mjs';
 import {conversationLines} from '../src/ui/conversations.mjs';
 
 test('animals choose individual names, remember their origin and keep identity after saving',()=>{
@@ -133,4 +133,19 @@ test('friends learn what the fox read at the cabin computer, once per topic',()=
   shareCompany(state,1);
   assert.notEqual(talkToFox(state,1)?.topic,'cabin-teach');
   assert.equal(state.animals[1].lessons.length,1);
+});
+
+test('friends keep at most 30 recent lessons but never forget the clearing ones',()=>{
+  const state=fresh(42);
+  const animal=state.animals[1];
+  const friend={name:'Limi',meetings:5};
+  state.research={findings:[{topic:'rain',title:'Chuva',summary:'Chuva cai.'}]};
+  teachFriend(state,animal,friend);
+  for(let i=0;i<40;i++) {
+    state.research.findings.unshift({topic:`wiki:T${i}`,title:`T${i}`,summary:'Algo.'});
+    teachFriend(state,animal,friend);
+  }
+  assert.equal(animal.lessons.length,31);
+  assert(animal.lessons.some(lesson=>lesson.topic==='rain'));
+  assert.equal(animal.lessons.at(-1).topic,'wiki:T39');
 });

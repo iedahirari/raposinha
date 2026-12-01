@@ -119,11 +119,13 @@ export function firstSentence(text,limit=160) {
 export function teachFriend(state,animal,friend) {
   if(!friend?.name||(friend.meetings??0)<2) return null;
   const known=new Set((animal.lessons??[]).map(item=>item.topic));
-  const finding=(state.research?.findings??[]).find(item=>!known.has(item.topic));
+  const finding=(state.research?.findings??[]).slice(0,30).find(item=>!known.has(item.topic));
   if(!finding) return null;
   const lesson={topic:finding.topic,subject:researchTopics[finding.topic]?.subject??finding.title,
     fact:firstSentence(finding.summary),time:state.time};
-  (animal.lessons??=[]).push(lesson);
+  // Guarda as 30 últimas lições; as da clareira (que mudam o comportamento) ficam sempre.
+  const lessons=[...(animal.lessons??[]),lesson];
+  animal.lessons=lessons.filter((item,index)=>researchTopics[item.topic]||index>=lessons.length-30);
   return lesson;
 }
 

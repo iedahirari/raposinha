@@ -3,13 +3,16 @@ import {record} from '../../../src/sim/simulation.mjs';
 
 const wiki='https://pt.wikipedia.org';
 const userAgent={'User-Agent':'RaposaDePedra/1.0 (https://iedahirari.github.io/raposinha/)'};
+// Links costumam ser apelidos de outra página ("Anfíbios" → "Anfíbio"): segue o redirecionamento,
+// mas só dentro da Wikipédia em português.
+const offWiki=response=>Boolean(response.url)&&new URL(response.url).host!=='pt.wikipedia.org';
 
 // Ligações do artigo para outros assuntos: alimentam a curiosidade aberta da raposinha.
 async function articleLeads(title,fetchArticle) {
   try {
     const url=`${wiki}/w/api.php?action=query&format=json&origin=*&prop=links&plnamespace=0&pllimit=60&titles=${encodeURIComponent(title)}`;
-    const response=await fetchArticle(url,{signal:AbortSignal.timeout(4500),redirect:'error',headers:userAgent});
-    if(!response.ok) return [];
+    const response=await fetchArticle(url,{signal:AbortSignal.timeout(4500),redirect:'follow',headers:userAgent});
+    if(!response.ok||offWiki(response)) return [];
     const pages=Object.values((await response.json())?.query?.pages??{});
     return (pages[0]?.links??[]).map(link=>link.title)
       .filter(lead=>typeof lead==='string'&&lead.length<=40&&!/[\d:()]/u.test(lead)&&!/^lista/iu.test(lead))
@@ -27,7 +30,7 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
   const topic=known||(pending.open&&typeof pending.title==='string'&&{title:pending.title,question:pending.question});
   if(!topic) return false;
   const setAside=()=>{
-    (research.skipped??=[]).push(pending.topic);
+    research.skipped=[...(research.skipped??[]),pending.topic].slice(-2000);
     delete research.pending;
   };
 
@@ -35,7 +38,8 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
   try {
     const title=encodeURIComponent(topic.title);
     const response=await fetchArticle(`${wiki}/api/rest_v1/page/summary/${title}`,{
-      signal:AbortSignal.timeout(4500),redirect:'error',headers:userAgent});
+      signal:AbortSignal.timeout(4500),redirect:'follow',headers:userAgent});
+    if(offWiki(response)) throw new Error('Left Wikipedia');
     if(response.status===404) {
       setAside();
       return false;
@@ -65,8 +69,7 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
   delete research.pending;
   // O salvamento não pode crescer sem fim: guarda as 150 pesquisas mais recentes, as ligações
   // só das 20 últimas e uma lista compacta de tudo o que já leu, para não repetir assuntos.
-  (research.read??=[]).push(pageTitle);
-  research.read=research.read.slice(-2000);
+  research.read=[...(research.read??[]),pageTitle,...(pending.title&&pending.title!==pageTitle?[pending.title]:[])].slice(-2000);
   research.findings=research.findings.slice(0,150);
   for(const old of research.findings.slice(20)) delete old.leads;
   record(state,`Pesquisei na toca: ${topic.question}`,'aprendizado');
