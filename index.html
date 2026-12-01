@@ -7,45 +7,61 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="./manifest.webmanifest">
+<link rel="manifest" href="./manifest.webmanifest?v=clareira-v2">
+<link rel="apple-touch-icon" href="./assets/raposa-192.png">
 <script>
 /* Celular ou tablet em pé: o jogo é girado para paisagem antes do primeiro quadro. */
 (()=>{const q=matchMedia('(orientation: portrait) and (pointer: coarse)'),root=document.documentElement;
 const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventListener('change',sync);})();
 </script>
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>tailwind.config={corePlugins:{preflight:false}};</script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=historico-1">
+<link rel="stylesheet" href="./src/ui/style.css?v=clareira-v2">
 </head>
 <body>
-<main id="game" class="select-none [-webkit-touch-callout:none]">
+<main id="game">
   <canvas id="world" aria-label="Clareira da raposinha"></canvas>
   <div id="suzano-rain" aria-hidden="true" hidden></div>
+  <div id="clearing-ui" inert>
   <p id="suzano-weather">Suzano, SP</p>
-  <button id="fox-menu" class="dock-icon touch-manipulation" type="button" aria-label="Abrir painel da raposinha" aria-controls="fox-panel" aria-expanded="false"><span aria-hidden="true">🦊</span></button>
-  <section id="fox-panel" class="field-notes overscroll-contain [&_button]:touch-manipulation" aria-label="Acompanhar a raposinha" hidden>
+  <p id="visitor-role" hidden>Você está visitando</p>
+  <nav class="clearing-dock" aria-label="Ações da clareira">
+    <button id="feed" type="button" data-owner hidden>Alimentar</button>
+    <button id="play" type="button" data-owner hidden>Brincar</button>
+    <button id="call-fox" type="button" data-owner hidden>Chamar</button>
+    <button id="build-menu" type="button" aria-controls="build-options" aria-expanded="false" data-owner hidden>Construir</button>
+    <button type="button" data-notebook="thoughts" aria-haspopup="dialog">Caderno</button>
+    <button id="fox-menu" type="button" aria-controls="fox-panel" aria-expanded="false">Menu</button>
+  </nav>
+  <div id="build-options" class="clearing-popover" hidden>
+    <button data-build="toca" aria-pressed="false" type="button">Toca</button>
+    <button data-build="horta" aria-pressed="false" type="button">Horta · 1 semente</button>
+  </div>
+  <section id="fox-card" class="clearing-popover" aria-label="Cuidar da raposinha" hidden>
+    <button type="button" data-fox-care="feed">Alimentar</button>
+    <button type="button" data-fox-care="play">Brincar</button>
+    <button id="close-fox-card" type="button" aria-label="Fechar cuidados">×</button>
+  </section>
+  <div id="build-preview" aria-hidden="true" hidden></div>
+  <div id="fox-cue" aria-hidden="true" hidden></div>
+  <aside id="clearing-tip" hidden aria-label="Dica da clareira"><span></span><button type="button" aria-label="Dispensar dica">×</button></aside>
+  <section id="fox-panel" class="field-notes" aria-label="Acompanhar a raposinha" hidden>
     <h1>Raposa de Pedra</h1>
-    <p id="action"></p>
-    <nav class="panel-filters" aria-label="Filtros da raposinha">
+    <p id="action" data-snapshot hidden></p>
+    <nav class="panel-filters" data-snapshot hidden aria-label="Filtros da raposinha">
       <button type="button" data-filter="panel-needs" aria-controls="panel-needs" aria-pressed="true">Cuidados</button>
       <button type="button" data-filter="panel-profile" aria-controls="panel-profile" aria-pressed="false">Perfil</button>
       <button type="button" data-filter="panel-activities" aria-controls="panel-activities" aria-pressed="false">Atividades</button>
     </nav>
-    <section id="panel-needs" class="care-panel" aria-labelledby="care-title">
+    <section data-snapshot hidden id="panel-needs" class="care-panel" aria-labelledby="care-title">
       <h2 id="care-title">Necessidades</h2>
       <div class="need">
-        <div class="need-heading"><label for="satiety">Fome</label><span id="satiety-status"></span></div>
+        <div class="need-heading"><label for="satiety">Saciedade</label><span id="satiety-status"></span></div>
         <meter id="satiety" min="0" max="100" low="16" high="59" optimum="100" aria-label="Saciedade"></meter>
       </div>
       <div class="need">
         <div class="need-heading"><label for="energy">Energia</label><span id="energy-status"></span></div>
         <meter id="energy" min="0" max="100" low="16" high="59" optimum="100"></meter>
-      </div>
-      <div class="panel-actions">
-        <button id="feed" type="button">Alimentar</button>
-        <button id="play" type="button">Brincar</button>
       </div>
     </section>
     <section id="panel-profile" class="care-panel" aria-labelledby="profile-title" hidden>
@@ -65,7 +81,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
     <section id="cloud-panel" class="care-panel" aria-label="Progresso compartilhado" hidden>
       <p id="cloud-status" role="status"></p>
       <details id="cloud-login">
-        <summary>Entrar como responsável</summary>
+        <summary>Sou responsável</summary>
         <form id="cloud-form">
           <label>E-mail <input type="email" name="email" autocomplete="username" required></label>
           <label>Senha <input type="password" name="password" autocomplete="current-password" required></label>
@@ -79,18 +95,16 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
       <h2 id="world-controls-title">Comandos da clareira</h2>
       <div class="panel-actions world-actions">
         <button id="camera-mode" aria-pressed="false" type="button">Vista de cima</button>
-        <button id="focus-fox" type="button">Localizar raposinha</button>
-        <button data-build="toca" aria-pressed="false" type="button">Toca</button>
-        <button data-build="horta" aria-pressed="false" type="button">Horta</button>
+        <button data-snapshot hidden id="focus-fox" type="button">Localizar raposinha</button>
+        <button id="clearing-help" type="button">Ajuda</button>
+        <button id="install-game" type="button" hidden>Instalar</button>
       </div>
     </section>
   </section>
-  <nav class="notebook-dock [&>button]:touch-manipulation" aria-label="Caderninho da raposinha">
-    <button class="dock-icon" type="button" data-notebook="learning" aria-label="Abrir caderninho" title="Caderninho" aria-haspopup="dialog"><span aria-hidden="true">📒</span></button>
-    <button class="dock-icon" type="button" data-notebook="thoughts" aria-label="Ver pensamentos" title="Pensamentos" aria-haspopup="dialog"><span aria-hidden="true">💭</span></button>
-    <button class="dock-icon" type="button" data-notebook="away" aria-label="Ver atividades e descobertas da ausência" title="Enquanto você estava fora" aria-haspopup="dialog"><span aria-hidden="true">🔦</span></button>
+  <nav class="notebook-dock" aria-label="Diário da raposinha">
+    <button id="return-letter" type="button" data-notebook="away" aria-haspopup="dialog">Carta <span id="letter-unread" hidden>• Nova</span></button>
   </nav>
-  <dialog id="notebook" class="overscroll-contain [&_button]:touch-manipulation" aria-labelledby="notebook-title">
+  <dialog id="notebook" aria-labelledby="notebook-title">
     <header class="notebook-heading">
       <h2 id="notebook-title">Caderninho da raposinha</h2>
       <form method="dialog"><button type="submit" aria-label="Fechar caderninho">Fechar</button></form>
@@ -104,7 +118,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
     <section id="notebook-page" class="notebook-page"></section>
   </dialog>
   <p id="notice" role="status" hidden></p>
-  <details id="forest-chat" open>
+  <details id="forest-chat">
     <summary>Conversas da clareira</summary>
     <p>A próxima conversa da raposinha aparece aqui.</p>
     <button class="chat-older" type="button" hidden>Ver conversas anteriores</button>
@@ -114,7 +128,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
       <audio controls preload="none" aria-label="Áudio da conversa" hidden></audio>
     </div>
   </details>
-  <details id="keyboard-help" class="[@media(pointer:coarse)]:hidden">
+  <details id="keyboard-help">
     <summary aria-label="Comandos do teclado"><span aria-hidden="true">⌨</span></summary>
     <section class="keyboard-card" aria-labelledby="keyboard-title">
       <h2 id="keyboard-title">Comandos do teclado</h2>
@@ -128,10 +142,22 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
       <p>Clique no chão para centralizar a câmera. Use a roda do mouse para ajustar o zoom.</p>
     </section>
   </details>
+  </div>
+  <section id="arrival" aria-labelledby="arrival-title">
+    <div class="arrival-card">
+      <h1 id="arrival-title">Raposa de Pedra</h1>
+      <p>Ela vive mesmo quando você está fora.</p>
+      <p id="arrival-status" role="status">Buscando a raposinha…</p>
+      <div class="arrival-actions">
+        <button id="enter-clearing" type="button" disabled>Visitar a raposinha</button>
+        <button id="retry-clearing" type="button" hidden>Tentar novamente</button>
+      </div>
+    </div>
+  </section>
 </main>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=historico-1"></script>
+<script type="module" src="./src/ui/game.js?v=clareira-v3"></script>
 </body>
 </html>
