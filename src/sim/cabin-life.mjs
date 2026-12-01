@@ -14,9 +14,9 @@ export function cabinBuildings(owned) {
 export const birdPerch=house=>({x:house.x,y:1.34,z:house.z-.61});
 
 export const researchTopics={
-  frog:{title:'Anura',question:'O que a internet conta sobre os sapos e sua relação com a água?'},
-  bird:{title:'Ninho',question:'Como os pássaros usam os ninhos?'},
-  rain:{title:'Chuva',question:'Como se formam as gotas de chuva?'}
+  frog:{title:'Anura',question:'O que a internet conta sobre os sapos e sua relação com a água?',subject:'os sapos e a água'},
+  bird:{title:'Ninho',question:'Como os pássaros usam os ninhos?',subject:'os ninhos'},
+  rain:{title:'Chuva',question:'Como se formam as gotas de chuva?',subject:'a chuva'}
 };
 
 export function noticeResearch(state,topic) {

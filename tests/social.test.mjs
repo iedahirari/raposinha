@@ -116,3 +116,21 @@ test('a friend compares the lake with a real earlier observation after loading',
   shareCompany(state,0,'margem do lago');
   assert.equal(talkToFox(state,0),null);
 });
+
+test('friends learn what the fox read at the cabin computer, once per topic',()=>{
+  const state=fresh(42);
+  state.research={findings:[{topic:'rain',title:'Chuva',question:'Como se formam as gotas de chuva?',
+    summary:'Chuva é a queda de gotas de água. Ela acontece quando o vapor condensa.',url:'https://pt.wikipedia.org/wiki/Chuva',at:1}]};
+  shareCompany(state,1);
+  talkToFox(state,1);
+  state.time=200;
+  shareCompany(state,1);
+  const lesson=talkToFox(state,1);
+  assert.equal(lesson.topic,'cabin-teach');
+  assert.match(lesson.turns[0].text,/a chuva: Chuva é a queda de gotas de água\.$/);
+  assert.deepEqual(state.animals[1].lessons.map(item=>item.topic),['rain']);
+  state.time=400;
+  shareCompany(state,1);
+  assert.notEqual(talkToFox(state,1)?.topic,'cabin-teach');
+  assert.equal(state.animals[1].lessons.length,1);
+});

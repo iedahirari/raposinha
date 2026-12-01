@@ -1,5 +1,5 @@
 import {foxHome} from '../sim/cabin-life.mjs';
-import {faunaPose,stepFauna} from '../sim/fauna.mjs?v=cabanas-1';
+import {faunaPose,stepFauna} from '../sim/fauna.mjs?v=licoes-1';
 import {activeRipples} from '../sim/investigation.mjs';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
