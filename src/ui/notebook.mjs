@@ -1,4 +1,4 @@
-import {isTrustedFriend} from '../sim/social.mjs?v=licoes-1';
+import {isTrustedFriend} from '../sim/social.mjs';
 import {preference,rememberPreference} from './clearing-ui.mjs';
 
 const thoughts={
