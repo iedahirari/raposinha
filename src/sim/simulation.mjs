@@ -1,9 +1,9 @@
 import {birdhouse,cabinBuildings,foxHome as home,noticeResearch} from './cabin-life.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
-import * as social from './social.mjs?v=licoes-1';
+import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
-import {faunaPose,newFauna,stepFauna} from './fauna.mjs?v=licoes-1';
+import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
 import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
 import {meetingContext,rememberMeeting} from './meeting-memory.mjs';
