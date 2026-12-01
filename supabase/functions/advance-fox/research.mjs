@@ -72,6 +72,6 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
   research.read=[...(research.read??[]),pageTitle,...(pending.title&&pending.title!==pageTitle?[pending.title]:[])].slice(-2000);
   research.findings=research.findings.slice(0,150);
   for(const old of research.findings.slice(20)) delete old.leads;
-  record(state,`Pesquisei na toca: ${topic.question}`,'aprendizado');
+  record(state,`Pesquisei na toca: ${topic.question}`,'pesquisa');
   return true;
 }

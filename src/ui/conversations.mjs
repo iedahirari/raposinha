@@ -36,13 +36,14 @@ export function recentConversations(state,count=12) {
 
 const clock=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'});
 
-export function makeConversationPanel(panel,speak) {
+export function makeConversationPanel(panel,speak,readOlder) {
   const list=panel.querySelector('ol');
   const empty=panel.querySelector('p');
   const player=panel.querySelector('audio');
   const status=panel.querySelector('[role="status"]');
   const older=panel.querySelector('.chat-older');
-  let loading=false;
+  let loading=false,loadingOlder=false,archiveExhausted=false;
+  let loadedHistory=[],previousLive=[];
   let signature;
   let count=12,latestState,latestCanListen;
   function scrollToLatest() {
@@ -68,9 +69,37 @@ export function makeConversationPanel(panel,speak) {
       loading=false;
     }
   }
-  older?.addEventListener('click',()=>{
+  function key(event) {
+    return JSON.stringify([event.time,event.message]);
+  }
+
+  function combine(olderEntries,recentEntries) {
+    const unique=new Map([...olderEntries,...recentEntries].map(event=>[key(event),event]));
+    return [...unique.values()].sort((a,b)=>a.time-b.time||
+      (a.message<b.message?-1:a.message>b.message?1:0));
+  }
+
+  older?.addEventListener('click',async()=>{
+    if(loadingOlder||!latestState) return;
     const height=list.scrollHeight;
     const top=list.scrollTop;
+    const history=combine(loadedHistory,previousLive);
+    if(history.length<count+12&&latestState.hasConversationArchive&&readOlder&&!archiveExhausted&&history.length) {
+      loadingOlder=true;
+      older.disabled=true;
+      try {
+        const page=await readOlder(history[0]);
+        loadedHistory=combine(page,loadedHistory);
+        archiveExhausted=page.length<12;
+        status.textContent='';
+      } catch {
+        status.textContent='Não consegui carregar as conversas anteriores. Tente novamente.';
+        return;
+      } finally {
+        loadingOlder=false;
+        older.disabled=false;
+      }
+    }
     count+=12;
     render(latestState,latestCanListen);
     list.scrollTop=top+list.scrollHeight-height;
@@ -79,9 +108,17 @@ export function makeConversationPanel(panel,speak) {
   function render(state,canListen=false) {
     latestState=state;
     latestCanListen=canListen;
-    const window=recentConversations(state,count+1);
-    const entries=window.slice(-count);
-    if(older) older.hidden=window.length<=count;
+    const live=state.conversationHistory??collectConversationHistory(state);
+    if(state.hasConversationArchive&&live.length&&previousLive.length&&count>12) {
+      const oldest=live[0];
+      const displaced=previousLive.filter(event=>event.time<oldest.time||
+        event.time===oldest.time&&event.message<oldest.message);
+      if(displaced.length) loadedHistory=combine(loadedHistory,displaced);
+    }
+    previousLive=live.slice();
+    const history=loadedHistory.length?combine(loadedHistory,live):live;
+    const entries=history.slice(-count);
+    if(older) older.hidden=history.length<=count&&!(state.hasConversationArchive&&!archiveExhausted&&readOlder);
     const next=JSON.stringify([canListen,entries]);
     if(next===signature) return;
     signature=next;

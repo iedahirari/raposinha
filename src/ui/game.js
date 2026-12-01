@@ -1,15 +1,15 @@
 import {birdhouse,foxHome} from '../sim/cabin-life.mjs';
-import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
+import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=arquivo-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
-import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs';
+import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs?v=arquivo-1';
 import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=curiosa-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
-import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
+import {makeConversationPanel} from './conversations.mjs?v=arquivo-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=curiosa-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=aprendizados-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=curiosa-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=arquivo-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -47,7 +47,8 @@ let returning=false,savedAbsences=[];
 const visual={x:state.x,z:state.z,angle:state.angle};
 const notebook=makeNotebook(()=>state,()=>returning,()=>{keys.clear();ui.completeTip('notebook');},
   ()=>revision===null?null:owner?'owner':'visitor',()=>savedAbsences);
-const refreshConversations=makeConversationPanel(document.querySelector('#forest-chat'),text=>cloud.speak(text));
+const refreshConversations=makeConversationPanel(document.querySelector('#forest-chat'),
+  text=>cloud.speak(text),before=>cloud.olderConversations(before));
 
 let noticeTimer;
 function announce(message) {
@@ -84,7 +85,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=curiosa-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=arquivo-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -195,9 +196,10 @@ function researchNow() {
   const pending=state.research?.pending;
   if(researching||!canCare()||returning||!pending?.atComputer||Date.now()<(pending.retryAt??0)) return;
   researching=true;
-  researchAtComputer(state,Date.now(),browserFetch).then(done=>{
-    if(!done) return;
-    const finding=state.research.findings[0];
+  const snapshot=state;
+  researchAtComputer(snapshot,Date.now(),browserFetch).then(done=>{
+    if(!done||state!==snapshot) return;
+    const finding=snapshot.research.findings[0];
     announce(`A raposinha terminou a pesquisa: ${finding.question}`);
     updateStatus();
     notebook.refresh();
@@ -999,10 +1001,16 @@ async function startCloud() {
       do {
         savePending=false;
         const actionCount=pendingCareActions.length;
-        const outgoing=structuredClone(state);
-        const next=await cloud.publish(outgoing,revision);
-        if(next!==null) {
-          revision=next;
+        const snapshot=state;
+        const outgoing=structuredClone(snapshot);
+        const saved=await cloud.publish(outgoing,revision);
+        if(saved) {
+          revision=saved.revision;
+          if(saved.has_archive&&state===snapshot) {
+            const overflow=(outgoing.conversationHistory?.length??0)-200;
+            if(overflow>0) state.conversationHistory.splice(0,overflow);
+            state.hasConversationArchive=true;
+          }
           savedAbsences=outgoing.absences??[];
           notebook.refresh();
           pendingCareActions.splice(0,actionCount);

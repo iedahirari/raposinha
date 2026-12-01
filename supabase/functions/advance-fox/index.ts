@@ -1,5 +1,4 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.98.0';
-import {upgrade} from '../../../src/sim/simulation.mjs';
 import {fetchSuzanoWeather} from '../../../src/sim/suzano.mjs';
 import {runUnattended} from './progress.mjs';
 import {reflectOnEncounter} from './reflection.mjs';
@@ -26,29 +25,25 @@ Deno.serve(async request=>{
   if(!data) return Response.json({advanced:false,reason:'waiting-for-first-save'});
 
   const now=Date.now();
-  const recent=now-data.state.savedAt<60_000;
-  const pending=data.state.research?.pending;
-  if(recent&&(!pending?.atComputer||now<(pending.retryAt??0))) {
+  if(now-data.state.savedAt<60_000) {
     return Response.json({advanced:false,reason:'recent-save'});
   }
-  if(!recent&&now-data.state.savedAt<=60*60_000) {
+  if(now-data.state.savedAt<=60*60_000) {
     try {data.state.suzanoWeather=await fetchSuzanoWeather();} catch {
       console.warn('Current Suzano weather unavailable');
     }
   }
-  const state=recent?upgrade(data.state):runUnattended(data.state,now);
+  const state=runUnattended(data.state,now);
   if(!state) return Response.json({advanced:false,reason:'recent-save'});
   const researched=await researchAtComputer(state,now);
-  if(!recent) {
-    const gemini=Deno.env.get('GEMINI_API_KEY');
-    if(gemini) await enrichDialogue(state,data.state.time,now,gemini);
-    else await reflectOnEncounter(state,data.state.time,now,Deno.env.get('OPENAI_API_KEY'));
-  }
+  const gemini=Deno.env.get('GEMINI_API_KEY');
+  if(gemini) await enrichDialogue(state,data.state.time,now,gemini);
+  else await reflectOnEncounter(state,data.state.time,now,Deno.env.get('OPENAI_API_KEY'));
   const result=await table().update({state,revision:data.revision+1})
     .eq('id',1).eq('revision',data.revision).select('revision').maybeSingle();
   if(result.error) {
     console.error('Failed to update the fox snapshot',result.error.code);
     return new Response(null,{status:502});
   }
-  return Response.json({advanced:!recent&&Boolean(result.data),researched:researched&&Boolean(result.data)});
+  return Response.json({advanced:Boolean(result.data),researched:researched&&Boolean(result.data)});
 });
