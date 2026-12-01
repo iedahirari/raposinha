@@ -195,6 +195,7 @@ kbd {
 .notebook-card h5 { margin: 0; font: 700 1rem Georgia, serif; }
 .notebook-card p { margin: .35rem 0; }
 .notebook-card a { color: #4a5e49; font-weight: 650; }
+.notebook-page a { color: #4a5e49; }
 .notebook-date { color: #7a6450; font-size: .8rem; margin: .1rem 0 .35rem; }
 .notebook-observed { padding-left: .6rem; border-left: 3px solid #a8c582; }
 .notebook-page details > summary { font-weight: 650; padding: .2rem 0; }
