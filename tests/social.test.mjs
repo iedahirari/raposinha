@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {fresh,tick,upgrade} from '../src/sim/simulation.mjs';
-import {chooseIdentity,shareCompany,talkToFoxWithTurns as talkToFox} from '../src/sim/social.mjs';
+import {chooseIdentity,isTrustedFriend,shareCompany,talkToFoxWithTurns as talkToFox} from '../src/sim/social.mjs';
 import {conversationLines} from '../src/ui/conversations.mjs';
 
 test('animals choose individual names, remember their origin and keep identity after saving',()=>{
@@ -21,21 +21,23 @@ test('animals choose individual names, remember their origin and keep identity a
   assert.deepEqual(conversationLines(introduction.message,undefined,introduction.turns),introduction.turns);
   assert.equal(talkToFox(restored,0),null);
   const reunion=upgrade(JSON.parse(JSON.stringify(restored)));
-  reunion.time=80;
+  reunion.time=120;
   shareCompany(reunion,0);
-  reunion.time=160;
+  reunion.time=240;
+  shareCompany(reunion,0);
+  reunion.time=360;
   shareCompany(reunion,0);
   const friendly=talkToFox(reunion,0);
   const name=identities[0].name;
   assert.equal(friendly.turns[0].speaker,name);
   assert(friendly.turns.every(turn=>!turn.text.includes(name)));
-  reunion.time=240;
+  reunion.time=440;
   assert.equal(talkToFox(reunion,0),null);
-  reunion.animals[0].lastMeetingWait={time:235,context:'dia',found:true};
+  reunion.animals[0].lastMeetingWait={time:435,context:'dia',found:true};
   const waiting=talkToFox(reunion,0);
   assert.equal(waiting.turns[0].speaker,name);
   assert(waiting.turns.every(turn=>!turn.text.includes(name)));
-  reunion.time=320;
+  reunion.time=520;
   reunion.perception={rain:true};
   const rain=talkToFox(reunion,0);
   assert.equal(rain.turns[1].speaker,name);
@@ -67,4 +69,50 @@ test('a completed contact creates a public conversation and guidance gets a resp
   assert.match(talkToFox(fox,birdIndex).turns[0].text,/Obrigada/);
   fox.time=330;
   assert.doesNotMatch(talkToFox(fox,birdIndex).message,/Obrigada/);
+});
+
+
+test('trust values varied encounters and preserves existing friendships',()=>{
+  const state=fresh(42);
+  state.perception={phase:'dia',rain:false,hearsWater:true};
+  assert.equal(shareCompany(state,0,'margem do lago'),false);
+  state.time=60;
+  shareCompany(state,0,'margem do lago');
+  state.time=120;
+  shareCompany(state,0,'margem do lago');
+  assert.equal(state.social.friends[0].trust,1);
+  assert.equal(isTrustedFriend(state.social.friends[0]),false);
+  state.time=180;
+  shareCompany(state,0,'clareira:0:0');
+  assert.equal(state.social.friends[0].trust,3);
+  state.time=240;
+  state.perception.phase='noite';
+  assert.equal(shareCompany(state,0,'clareira:0:0'),true);
+  assert.equal(isTrustedFriend(upgrade(structuredClone(state)).social.friends[0]),true);
+  assert.equal(isTrustedFriend({meetings:3}),true);
+});
+
+test('a friend compares the lake with a real earlier observation after loading',()=>{
+  let state=fresh(42);
+  state.perception={phase:'dia',rain:false,hearsWater:true};
+  shareCompany(state,0,'margem do lago');
+  talkToFox(state,0);
+  state.time=80;
+  shareCompany(state,0,'margem do lago');
+  assert.equal(talkToFox(state,0).topic,'shared-lake');
+  state=upgrade(structuredClone(state));
+  state.time=160;
+  shareCompany(state,0,'margem do lago');
+  assert.equal(talkToFox(state,0),null);
+  state.time=240;
+  state.perception={phase:'dia',rain:true,hearsWater:false};
+  state.social.friends[0].talkedAboutRain=true;
+  shareCompany(state,0,'margem do lago');
+  const comparison=talkToFox(state,0);
+  assert.equal(comparison.topic,'shared-lake');
+  assert.equal(comparison.turns[0].speaker,state.animals[0].identity.name);
+  assert.match(comparison.turns[0].text,/Da outra vez estava sem chuva/);
+  state.time=320;
+  shareCompany(state,0,'margem do lago');
+  assert.equal(talkToFox(state,0),null);
 });

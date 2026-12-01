@@ -1,3 +1,4 @@
+import {isTrustedFriend} from '../sim/social.mjs?v=amizades-1';
 import {preference,rememberPreference} from './clearing-ui.mjs';
 
 const thoughts={
@@ -85,7 +86,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience],
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends],
       learning:[learned,state.shore,state.memoryGraph,largestModel],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
@@ -117,6 +118,12 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         if(label==='Natureza'&&state.rainExperience&&!discoveries.some(event=>event.type==='clima'))
           messages.push('Percebi a chuva na clareira.');
         content.append(element('h4',label),messages.length?list(new Set(messages)):element('p',clue));
+        if(label==='Animais') {
+          const companions=Object.values(state.social?.friends??{}).filter(friend=>friend.name);
+          if(companions.length) content.append(list(companions.map(friend=>
+            isTrustedFriend(friend)?`Gosto de passar um tempo com ${friend.name}.`:
+              `Estou começando a conhecer ${friend.name}.`)));
+        }
       }
       const others=discoveries.filter(event=>!groups.some(([,types])=>types.includes(event.type)));
       if(others.length) content.append(element('h4','Outros achados'),list(new Set(others.map(event=>event.message))));

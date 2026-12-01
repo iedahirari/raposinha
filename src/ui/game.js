@@ -1,13 +1,13 @@
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
-import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=amizades-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=clareira-v2';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,makeNotebook} from './notebook.mjs?v=clareira-v2';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,wildlife} from '../sim/simulation.mjs?v=clareira-v2';
+import {groupActivities,makeNotebook} from './notebook.mjs?v=amizades-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,wildlife} from '../sim/simulation.mjs?v=amizades-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -81,7 +81,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=clareira-v2',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=amizades-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});

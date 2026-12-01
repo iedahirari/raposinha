@@ -1,5 +1,5 @@
 import {learnSurroundings,novelty} from './development.mjs';
-import * as social from './social.mjs';
+import * as social from './social.mjs?v=amizades-1';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
@@ -8,7 +8,7 @@ import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigatio
 import {meetingContext,rememberMeeting} from './meeting-memory.mjs';
 import {cancelInvestigation,finishInvestigation,planInvestigation,startInvestigation} from './investigation.mjs';
 import {collectConversationHistory} from './conversation-history.mjs';
-const {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
+const {foodHint,friendName,isTrustedFriend,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
 export const stepSeconds=.5;
@@ -236,7 +236,7 @@ function choose(state,player,grid,water) {
     const previous=past.find(visit=>visit.outcome==='água'&&visit.phase&&visit.phase!==phase);
     const checked=state.shoreChecks?.[phase]||past.some(visit=>visit.outcome==='água'&&visit.phase===phase);
     const wantsCompany=state.social?.company<40&&
-      Object.values(state.social.friends).some(friend=>friend.meetings>=3&&friend.atShore);
+      Object.values(state.social.friends).some(friend=>isTrustedFriend(friend)&&friend.atShore);
     const question=previous&&!checked&&state.energy>32&&state.hunger<65?
       {phase,previousPhase:previous.phase,time:previous.time}:undefined;
     candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score+(question?state.curiosity*.24:0)+(wantsCompany?19:0),
@@ -257,7 +257,7 @@ function choose(state,player,grid,water) {
         if(state.time-(friend?.last??-Infinity)<45) continue;
         const meetings=friend?.meetings??0;
         candidates.push({kind:'investigate',animalIndex,to,score:45+state.curiosity*.25-gap*3+
-          (meetings===0?8:0)+(meetings>=3&&state.social.company<45?12:0)+(100-(state.social?.company??55))*.11});
+          (meetings===0?8:0)+(isTrustedFriend(friend)&&state.social.company<45?12:0)+(100-(state.social?.company??55))*.11});
       }
     }
   }
@@ -629,9 +629,8 @@ export function tick(state,player=null,summary=null,timestamp) {
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
       const previousMeeting=state.social.friends[task.animalIndex]?.last;
-      const becameFriends=shareCompany(state,task.animalIndex);
+      const becameFriends=shareCompany(state,task.animalIndex,place);
       if(previousMeeting!==state.social.friends[task.animalIndex].last) rememberMeeting(animal,pose,context,state.time);
-      if(place===shoreId) state.social.friends[task.animalIndex].atShore=true;
       // A browser may have the previous social module cached during a Pages deployment.
       const conversation=(social.talkToFoxWithTurns??talkToFox)(state,task.animalIndex);
       if(conversation) {
@@ -646,7 +645,7 @@ export function tick(state,player=null,summary=null,timestamp) {
       }
       if(becameFriends) {
         const name=state.social.friends[task.animalIndex].name;
-        const message=`Passei um tempo com ${name??friendName(animal)} em três encontros. Agora me sinto em casa com essa companhia.`;
+        const message=`Passei um tempo com ${name??friendName(animal)} em vários encontros. Agora me sinto em casa com essa companhia.`;
         addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'companhia',summary);
       }
