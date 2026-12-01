@@ -30,6 +30,8 @@ A clareira é um ambiente interativo para observar e testar a autonomia da Rapos
 - **Faz previsões.** Uma rede neural pequena por horta estima a disponibilidade de frutas usando o período e as visitas recentes. Ela aprende ao chegar a um lugar e encontrar frutas ou vê-lo vazio. A estimativa entra na escolha junto com fome, distância e memória. Se o erro continuar alto e parar de cair em duas janelas de 12 visitas, a camada intermediária ganha um neurônio. Cada rede começa com seis e cresce sem um teto fixo. O novo neurônio começa com contribuição zero e aprende nas visitas seguintes. A estrutura e os pesos ficam no salvamento do Supabase.
 - **Convive com a fauna.** Pássaros e outros animais da clareira também aprendem com os sentidos e a exploração. A raposinha pode seguir a pista de um pássaro até uma horta e conversar com os animais que encontra.
 - **Registra o motivo das escolhas.** Os pensamentos no caderninho são escritos a partir das decisões e experiências da simulação. Você também pode consultar descobertas, aprendizados e atividades de até 24 horas de ausência, simuladas ao reabrir o protótipo.
+- **Faz amizades e retoma conversas.** Encontros em lugares, horários ou climas diferentes ajudam a criar confiança. O caderno mostra quem ela está conhecendo e com quem gosta de passar tempo.
+- **Pesquisa no computador da toca.** Ela leva dúvidas sobre sapos, ninhos e chuva à toca. O servidor consulta a Wikipédia em português e guarda a fonte no caderno. A segunda cabana tem um poleiro que os pássaros podem escolher para pousar.
 - **Continua vivendo com o jogo fechado.** Uma Edge Function no Supabase avança a simulação a cada cinco minutos, mesmo sem ninguém olhando.
 
 ## Como jogar
@@ -39,7 +41,9 @@ Ao abrir o link, uma tela de abertura mostra a clareira ao vivo. Um toque em **V
 Existem dois papéis:
 
 - **Visitante:** move a câmera, acompanha a raposinha e lê o caderninho e as conversas da clareira.
-- **Responsável:** depois de entrar com a conta configurada no Supabase, também alimenta, brinca, constrói tocas e hortas e publica o progresso.
+- **Responsável:** depois de entrar com a conta configurada no Supabase, também pode alimentar, brincar, chamar a raposinha e construir. Uma horta nova custa uma semente quando instalada em um lugar válido. Construir uma toca é gratuito.
+
+Abra **Caderno → Pesquisas** para conferir as perguntas, as fontes e as observações posteriores. No **Menu**, você pode localizar a toca com o computador e a casa dos pássaros.
 
 ### Controles no computador
 
@@ -91,6 +95,7 @@ O jogo também pode ser instalado na tela inicial como aplicativo (PWA), com íc
 | [Google Gemini API](https://ai.google.dev/gemini-api/docs) | Transforma cumprimentos e perguntas em falas do chat (`gemini-3.5-flash-lite`) |
 | [Inworld TTS](https://docs.inworld.ai/quickstart-tts) | Narração das conversas em áudio (`inworld-tts-2-flash`) |
 | [Open-Meteo](https://open-meteo.com/) | Temperatura, nuvens e chuva de Suzano em tempo real |
+| [Wikipédia em português](https://pt.wikipedia.org/) | Resumos e links das pesquisas iniciadas pela raposinha na toca |
 | [GitHub Pages](https://pages.github.com/) | Hospedagem do site estático |
 
 ### Desenvolvimento
@@ -139,7 +144,7 @@ python3 -m http.server 8000
 
 Abra [localhost:8000](http://localhost:8000). Para testar no celular, conecte-o na mesma rede Wi-Fi e abra `http://IP-DO-COMPUTADOR:8000`. No computador, o modo de dispositivo das ferramentas de desenvolvedor do navegador (F12) simula telas de celular.
 
-Sem o Supabase configurado, dá para explorar a clareira e acompanhar a raposinha, mas alimentar, brincar e construir exigem a conta responsável (veja a seção do Supabase).
+Sem um salvamento público disponível no Supabase, o jogo mostra a clareira enquanto aguarda o progresso. A raposinha e o caderno aparecem depois que o salvamento é carregado.
 
 ## Testes e integração contínua
 
@@ -165,13 +170,13 @@ Com a nuvem configurada, o GitHub Pages exibe um único progresso. Visitantes po
    Substitua o UUID de exemplo pelo UUID da conta.
 
 3. Em [src/cloud/supabase-config.mjs](src/cloud/supabase-config.mjs), preencha a URL do projeto e a chave pública **Publishable** disponíveis em **Connect**. Use somente a chave pública no repositório. Publique a configuração no GitHub Pages.
-4. No navegador onde a raposinha já está salva, abra o jogo publicado e use **Entrar como responsável → Publicar salvamento deste navegador**. Abra o link em uma janela anônima para conferir a visão de visitante.
+4. No navegador onde a raposinha já está salva, abra o jogo publicado e use **Menu → Sou responsável → Publicar salvamento deste navegador**. Abra o link em uma janela anônima para conferir a visão de visitante.
 
-A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Se o servidor tiver avançado a revisão nesse meio-tempo, o navegador recarrega só a revisão e publica de novo quando o estado local for mais recente. Quando a pessoa responsável volta, o navegador simula a ausência. O navegador mantém a sessão em memória e lê salvamentos locais antigos apenas para a importação inicial. Novas gravações vão ao Supabase.
+A conta responsável envia o progresso a cada 15 segundos com o jogo aberto. A revisão no banco evita que uma aba desatualizada sobrescreva uma versão mais nova. Se o servidor tiver avançado a revisão nesse meio-tempo, o navegador carrega o estado mais recente, reaplica as ações de cuidado ainda pendentes e tenta salvar novamente. Quando a pessoa responsável volta, o navegador simula a ausência. O navegador mantém a sessão em memória e lê salvamentos locais antigos apenas para a importação inicial. Novas gravações vão ao Supabase.
 
 ### Continuar a simulação com o jogo fechado
 
-A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança as decisões, memórias e o treino da rede neural e reúne as atividades do servidor no diário. A função aguarda o primeiro salvamento público e pula a atualização quando a conta responsável acabou de salvar. Se outra atualização vencer a corrida pela mesma revisão, esse ciclo do servidor é descartado.
+A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança as decisões, memórias e o treino da rede neural e reúne as atividades do servidor no diário. A função aguarda o primeiro salvamento público. Quando a conta responsável acabou de salvar, a função pode concluir uma pesquisa que já chegou ao computador. Se outra atualização vencer a corrida pela mesma revisão, esse ciclo do servidor é descartado.
 
 1. Com o projeto Supabase configurado, crie o segredo `FOX_CRON_SECRET` em **Edge Functions → Secrets**. Use um valor aleatório forte e compartilhe-o somente com o agendador.
 2. Na raiz do repositório, publique com a CLI do Supabase. A função autentica o agendador pelo próprio segredo.
@@ -183,7 +188,7 @@ A Edge Function `advance-fox` usa a mesma simulação do navegador. Ela avança 
 3. Em **Integrations → Cron**, crie uma tarefa de HTTP POST a cada cinco minutos (`*/5 * * * *`). Aponte para `https://SEU_PROJECT_REF.supabase.co/functions/v1/advance-fox` e envie o cabeçalho `Authorization: Bearer SEU_FOX_CRON_SECRET`. A chave de serviço fica no ambiente da função.
 4. Depois de publicar o primeiro salvamento, feche o jogo e confira se a revisão e as atividades avançam ao longo dos próximos ciclos. O agendamento depende de o projeto Supabase estar ativo.
 
-Cada execução simula até dez minutos. Após uma interrupção do agendamento, os ciclos seguintes podem recuperar o atraso gradualmente.
+Cada execução pode simular até 30 minutos, em blocos de cinco minutos e dentro de um limite de tempo de processamento. Após uma interrupção do agendamento, os ciclos seguintes podem recuperar o atraso gradualmente.
 
 ## Inteligência artificial nas Edge Functions
 
@@ -191,7 +196,7 @@ As chaves de API ficam só no Supabase, em **Edge Functions → Secrets** (ou co
 
 | Função | Segredos | O que faz |
 | --- | --- | --- |
-| `advance-fox` | `FOX_CRON_SECRET` (obrigatório), `GEMINI_API_KEY`, `OPENAI_API_KEY` | Avança a simulação; usa o Gemini para as falas do chat e a OpenAI para perguntas de acompanhamento |
+| `advance-fox` | `FOX_CRON_SECRET` (obrigatório), `GEMINI_API_KEY`, `OPENAI_API_KEY` | Avança a simulação e consulta a Wikipédia. Usa o Gemini para falas do chat ou a OpenAI para perguntas de acompanhamento. |
 | `fox-voice` | `OPENAI_API_KEY`, `OPENAI_MODEL` (opcional) | Gera falas e pensamentos curtos da raposinha em eventos de clima e encontro |
 | `fox-speech` | `INWORLD_API_KEY`, `INWORLD_VOICE_ID` (opcional) | Narra uma conversa em áudio quando a responsável toca em **Ouvir** |
 
