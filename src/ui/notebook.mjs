@@ -1,4 +1,4 @@
-import {isTrustedFriend} from '../sim/social.mjs?v=cabanas-1';
+import {isTrustedFriend} from '../sim/social.mjs?v=licoes-1';
 import {preference,rememberPreference} from './clearing-ui.mjs';
 
 const thoughts={
@@ -58,10 +58,31 @@ function section(title,items,empty) {
   const node=element('section',null,'notebook-section');
   const unique=[...new Set(items)];
   node.append(element('h4',unique.length?`${title} · ${unique.length}`:title));
-  node.append(unique.length?list(unique):element('p',empty,'notebook-empty'));
+  if(unique.length) node.append(list(unique));
+  else if(empty) node.append(element('p',empty,'notebook-empty'));
   return node;
 }
 
+
+// O que sabemos de cada amigo: quem é, de onde veio, como está a amizade e o que aprendeu com a raposinha.
+const kinds={frog:'sapinho',bird:'pássaro',fish:'peixe'};
+function friendList(companions) {
+  const node=element('ul',null,'notebook-friends');
+  for(const friend of companions) {
+    const item=element('li');
+    const kind=kinds[friend.animal?.kind];
+    item.append(element('strong',kind?`${friend.name}, ${kind}`:friend.name));
+    const facts=[];
+    if(friend.origin) facts.push(`Veio ${friend.origin}.`);
+    facts.push(isTrustedFriend(friend)?'Gosta de passar um tempo com a raposinha.':'Está começando a conhecer a raposinha.');
+    if(friend.atShore) facts.push('Já se encontraram na margem do lago.');
+    item.append(element('p',facts.join(' ')));
+    const lessons=friend.animal?.lessons??[];
+    if(lessons.length) item.append(element('p',`Aprendeu com a raposinha: ${lessons.map(lesson=>lesson.subject).join(', ')}.`,'notebook-observed'));
+    node.append(item);
+  }
+  return node;
+}
 
 export function groupActivities(messages) {
   const counts=new Map();
@@ -127,7 +148,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends],
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
       learning:[learned,state.shore,state.memoryGraph,neurons,state.research],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
@@ -164,7 +185,8 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       recent.append(activities.length?list(activities):element('p','Ela ainda não fez nada que valha anotar.','notebook-empty'));
       content.append(recent);
     } else if(page==='discoveries') {
-      const companions=Object.values(state.social?.friends??{}).filter(friend=>friend.name)
+      const companions=Object.entries(state.social?.friends??{}).filter(([,friend])=>friend.name)
+        .map(([index,friend])=>({...friend,animal:state.animals?.[index]}))
         .sort((a,b)=>Number(isTrustedFriend(b))-Number(isTrustedFriend(a)));
       content.append(chips([['Sementes',state.seeds??0],['Descobertas',new Set(discoveries.map(event=>event.message)).size],
         ['Amigos',companions.filter(isTrustedFriend).length]]));
@@ -172,9 +194,8 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         const messages=discoveries.filter(event=>types.includes(event.type)).map(event=>event.message);
         if(label==='Natureza'&&state.rainExperience&&!discoveries.some(event=>event.type==='clima'))
           messages.push('Percebi a chuva na clareira.');
-        if(label==='Animais') messages.push(...companions.map(friend=>isTrustedFriend(friend)?
-          `Gosto de passar um tempo com ${friend.name}.`:`Estou começando a conhecer ${friend.name}.`));
-        content.append(section(label,messages,clue));
+        content.append(section(label,messages,label==='Animais'&&companions.length?'':clue));
+        if(label==='Animais'&&companions.length) content.lastChild.append(friendList(companions));
       }
       const others=discoveries.filter(event=>!groups.some(([,types])=>types.includes(event.type)));
       if(others.length) content.append(section('Outros achados',others.map(event=>event.message)));
@@ -189,8 +210,17 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       if(state.shore) items.push('Sei o caminho até a margem do lago.');
       const node=element('ul');
       for(const text of new Set(items)) node.append(element('li',text));
-      for(const finding of state.research?.findings??[]) {
-        const item=element('li',`${finding.summary} `);
+      // Cada pesquisa mostra a curiosidade que levou ao computador e o que ela aprendeu lendo.
+      const {pending,findings=[]}=state.research??{};
+      if(pending) {
+        const item=element('li',null,'notebook-research');
+        item.append(element('strong',`Estou curiosa: ${pending.question}`),
+          element('span',pending.atComputer?' Estou lendo sobre isso no computador da toca.':' Vou pesquisar no computador da toca.'));
+        node.prepend(item);
+      }
+      for(const finding of findings) {
+        const item=element('li',null,'notebook-research');
+        item.append(element('strong',`Tive curiosidade: ${finding.question}`),element('span',` Pesquisei e aprendi: ${finding.summary} `));
         if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
           const link=element('a','(fonte)');
           link.href=finding.url;

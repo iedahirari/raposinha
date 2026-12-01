@@ -1,5 +1,6 @@
 import {faunaPose} from './fauna.mjs';
 import {distance} from './navigation.mjs';
+import {researchTopics} from './cabin-life.mjs';
 
 const names={frog:'o sapinho',bird:'um pássaro',fish:'um peixe'};
 export const friendName=animal=>names[animal.kind];
@@ -104,6 +105,28 @@ export function foodHint(state,id) {
   return {...news,weight:24*trust*freshness};
 }
 
+// A raposinha ensina aos amigos o que leu no computador da toca. Cada animal guarda as lições
+// em animal.lessons, e isso muda um pouco o comportamento dele (veja fauna.mjs).
+const lessonReplies={frog:'Não sabia disso! Vou pensar nisso quando estiver na água.',
+  bird:'Que interessante! Vou prestar atenção nisso quando voar.',
+  fish:'Daqui do lago eu nunca tinha pensado nisso.'};
+
+export function firstSentence(text,limit=160) {
+  const sentence=(text??'').trim().split(/(?<=[.!?])\s/u)[0]??'';
+  return sentence.length>limit?sentence.slice(0,limit).replace(/\s+\S*$/u,'')+'…':sentence;
+}
+
+export function teachFriend(state,animal,friend) {
+  if(!friend?.name||(friend.meetings??0)<2) return null;
+  const known=new Set((animal.lessons??[]).map(item=>item.topic));
+  const finding=(state.research?.findings??[]).find(item=>!known.has(item.topic));
+  if(!finding) return null;
+  const lesson={topic:finding.topic,subject:researchTopics[finding.topic]?.subject??finding.title,
+    fact:firstSentence(finding.summary),time:state.time};
+  (animal.lessons??=[]).push(lesson);
+  return lesson;
+}
+
 export function talkToFox(state,index) {
   return talkToFoxWithTurns(state,index)?.message??null;
 }
@@ -181,6 +204,9 @@ export function talkToFoxWithTurns(state,index) {
     return answer([{speaker,text:'Que bom que você voltou. Quer ficar por aqui um pouco?'},
       {speaker:'Raposinha',text:'Quero. Gostei de ficar com você da última vez.'}],75);
   }
+  const lesson=teachFriend(state,animal,friend);
+  if(lesson) return answer([{speaker:'Raposinha',text:`Li no computador da toca sobre ${lesson.subject}: ${lesson.fact}`},
+    {speaker,text:lessonReplies[animal.kind]}],75,'cabin-teach');
   const finding=state.research?.findings.find(item=>item.topic===animal.kind&&item.observed);
   if(finding&&isTrustedFriend(friend)&&!friend.discussedResearch) {
     friend.discussedResearch=true;

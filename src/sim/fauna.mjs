@@ -88,7 +88,13 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     const learned=startled?0:(estimate(animal.model,inputs)-.5)*2.5;
     const score=random(animal)*2+learned+(startled?0:novelty(animal,point)*.7)+(!startled&&company?.8:0)-Number(familiar)*1.25+
       (startled?Math.min(safe,4):Math.min(safe,2)*.25);
-    const preferred=score+(house&&point.y===1.34&&!startled?1.1+(1-(animal.energy??1))*2:0);
+    const lessons=new Set((animal.lessons??[]).map(item=>item.topic));
+    const perch=house&&point.y===1.34&&!startled;
+    // O que aprendeu com a raposinha: pássaros buscam a casa (ninho), ainda mais na chuva;
+    // o sapinho que aprendeu sobre a água prefere ficar nela.
+    const taught=(perch&&lessons.has('bird')?.6:0)+(perch&&lessons.has('rain')&&fox.perception?.rain?1.5:0)+
+      (kind==='frog'&&lessons.has('frog')&&point.y>0?.5:0);
+    const preferred=score+taught+(perch?1.1+(1-(animal.energy??1))*2:0);
     if(!best||preferred>best.score) best={point,score:preferred,inputs};
   }
   return best;
