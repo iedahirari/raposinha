@@ -181,6 +181,15 @@ export function talkToFoxWithTurns(state,index) {
     return answer([{speaker,text:'Que bom que você voltou. Quer ficar por aqui um pouco?'},
       {speaker:'Raposinha',text:'Quero. Gostei de ficar com você da última vez.'}],75);
   }
+  const finding=state.research?.findings.find(item=>item.topic===animal.kind&&item.observed);
+  if(finding&&isTrustedFriend(friend)&&!friend.discussedResearch) {
+    friend.discussedResearch=true;
+    const subject=animal.kind==='frog'?'sapos e água':'ninhos de pássaros';
+    const reply=animal.kind==='frog'?'Podemos ir até a margem e observar juntos.':
+      'Podemos olhar a entrada da casa dos pássaros quando eu pousar por lá.';
+    return exchange(`Li sobre ${subject} na toca. Você me mostra o que vê aqui na clareira?`,reply,
+      75,speaker,'cabin-research');
+  }
   const moment=friend.lastMoment;
   if(friend.meetings>=2&&friend.last===state.time&&moment?.place==='margem do lago'&&
     typeof moment.rain==='boolean'&&typeof moment.hearsWater==='boolean'&&
