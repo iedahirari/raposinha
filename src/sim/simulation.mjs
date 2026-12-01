@@ -1,18 +1,24 @@
+import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
-import {foodHint,friendName,noticeFood,shareCompany,socializeFauna,talkToFox} from './social.mjs';
+import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
 import {animalCue,hasOwnTrail,perceive,rememberStep} from './perception.mjs';
 import {faunaPose,newFauna,stepFauna} from './fauna.mjs';
 import {foodMemory,fruitPattern,lastEmptyGarden,remember,shoreId,shoreMemory} from './memory.mjs';
 import {distance,hasPond,inPond,makeGrid,route,trees,walkable} from './navigation.mjs';
+import {meetingContext,rememberMeeting} from './meeting-memory.mjs';
+import {cancelInvestigation,finishInvestigation,planInvestigation,startInvestigation} from './investigation.mjs';
+import {collectConversationHistory} from './conversation-history.mjs';
+const {foodHint,friendName,isTrustedFriend,noticeFood,shareCompany,socializeFauna,talkToFox}=social;
 export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
 export const stepSeconds=.5;
-const home={type:'toca',name:'toca da clareira',x:5,z:-4};
+
 export const wildlife=[
   {type:'horta',name:'arbusto silvestre',x:-5,z:2},
   home
 ];
+export const worldBuildings=state=>[...wildlife,...cabinBuildings(state.buildings)];
 const identity={species:'raposa',capabilities:['farejar','correr','observar','descansar']};
 const clamp=value=>Math.max(0,Math.min(100,value));
 const key=({type,x,z})=>`${type}:${x}:${z}`;
@@ -67,6 +73,7 @@ export function upgrade(saved) {
     }),
     discoveries:uniqueKnowledge(history.filter(event=>discoveryTypes.has(event.type)).sort((a,b)=>a.time-b.time)).reverse(),
     events:uniqueKnowledge(state.events.filter(foxEvent)),
+    conversationHistory:collectConversationHistory(state),
     journal:state.journal.filter((message,index,journal)=>foxMessage(message)&&
       (!knowledge.has(message)||journal.indexOf(message)===index)),
     absences:(state.forestDiary===1?absences:[]).slice().reverse().map(absence=>{
@@ -97,8 +104,8 @@ function upgradeWorld(saved) {
     events:[],stores:{},activity:null,greetAfter:0,seedReady:seedSpots.map(()=>0)};
 }
 
-export function record(state,message,type='interação',summary=null) {
-  const event={time:state.time,type,message};
+export function record(state,message,type='interação',summary=null,details={}) {
+  const event={time:state.time,type,message,...details};
   if(isKnowledge(event)) {
     if(state.knowledge.includes(message)) return;
     state.knowledge.push(message);
@@ -109,6 +116,7 @@ export function record(state,message,type='interação',summary=null) {
     if(summary.entries.length>12) summary.entries.pop();
   }
   if(discoveryTypes.has(type)) state.discoveries.unshift(event);
+  if(type==='conversa') (state.conversationHistory??=[]).push(event);
   state.journal.unshift(message);
   state.journal.length=Math.min(state.journal.length,12);
   state.events.unshift(event);
@@ -130,7 +138,23 @@ function discover(state,buildings,summary) {
   }
 }
 
+export function callFox(state,point) {
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.z)||distance(state,point)>6||
+    state.action==='Dormindo'||state.hunger>=75||state.energy<=30||state.time<state.greetAfter) return;
+  state.activity=null;
+  if(state.affinity>=55&&distance(state,point)>1.45) {
+    state.callTarget={...point,until:state.time+14};
+  } else {
+    state.angle=Math.atan2(point.x-state.x,point.z-state.z);
+    state.greetAfter=state.time+24;
+    delete state.callTarget;
+    state.activity={kind:'greeting',until:state.time+2};
+    state.action='Cumprimentando você';
+  }
+}
+
 export function reward(state,play) {
+  if(state.action==='Dormindo'||(play?(state.energy<=25||state.hunger>=80):state.hunger<=8)) return;
   state.affinity=clamp(state.affinity+(play?7:4));
   if(play) {
     state.energy=clamp(state.energy-5);
@@ -140,7 +164,8 @@ export function reward(state,play) {
   } else {
     state.hunger=clamp(state.hunger-32);
     record(state,'Ganhei uma fruta de você.');
-    if(state.activity?.kind==='eat') state.activity=null;
+    state.activity={kind:'chew',until:state.time+1.5};
+    state.action='Comendo';
   }
 }
 
@@ -148,7 +173,15 @@ function choose(state,player,grid,water) {
   const candidates=[];
   const day=state.perception.phase==='dia';
   const active=['entardecer','noite'].includes(state.perception.phase);
+  const house=birdhouse(state.buildings);
+  const usedByBirds=place=>place.type==='birdhouse'||(place.x===house.x&&place.z===house.z);
+  const pending=state.research?.pending;
+  if(pending&&!pending.atComputer&&state.hunger<65&&state.energy>32) {
+    // Dúvidas da clareira têm prioridade; as que vêm de leituras entram no meio das outras atividades.
+    candidates.push({kind:'research',to:access(home),score:(pending.open?52:state.perception.rain?61:88)-distance(state,home)*1.2});
+  }
   for(const [id,b] of Object.entries(state.memory)) {
+    if(usedByBirds(b)) continue;
     const kind=b.type==='toca'?'sleep':'eat';
     const need=kind==='eat'?state.hunger:100-state.energy;
     const memory=kind==='eat'?foodMemory(state,id):null;
@@ -162,9 +195,28 @@ function choose(state,player,grid,water) {
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
     candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,tip,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?16:0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+      score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?.weight??0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
   }
-  const obstacles=[...wildlife,...state.buildings];
+  if(state.perception.rain&&state.hunger<75&&state.energy>15&&state.time>=(state.shelterAfter??0)) {
+    const options=[...Object.values(state.memory).filter(place=>place.type==='toca'&&!usedByBirds(place)),
+      ...trees.map(([x,z],index)=>({type:'copa',name:`sombra da árvore em (${x}, ${z})`,x:x+1,z,index}))];
+    for(const b of options) {
+      const id=key(b);
+      const gap=distance(state,b);
+      const visits=state.memoryGraph?.[id]?.filter(edge=>edge.intention==='shelter')??[];
+      if((b.type==='copa'&&gap>6&&!visits.length)||gap>18) continue;
+      const dry=visits.filter(edge=>edge.outcome==='seco').length;
+      const learned=(dry+1)/(visits.length+2);
+      candidates.push({kind:'shelter',id,b,to:access(b),reason:{place:id,evidence:visits[0]},
+        score:66+learned*35+(visits.length?0:6)-gap*2});
+    }
+  }
+  const obstacles=worldBuildings(state);
+  if(state.energy>38&&state.hunger<50) {
+    const study=planInvestigation(state,'fox',state,state,water,obstacles);
+    const heardRecently=state.time-(state.lastWaterStory??-Infinity)<120;
+    if(study) candidates.push({kind:'field-study',study,to:study.point,score:66+state.curiosity*.06+(heardRecently?8:0)});
+  }
   if(day&&state.energy<76&&state.hunger<55&&state.time>=(state.restAfter??0)) {
     for(const [x,z] of trees) {
       const to={x:x+1,z};
@@ -181,7 +233,7 @@ function choose(state,player,grid,water) {
       score:61+state.curiosity*.12+(last?.outcome==='fruta caída'?10:0)});
   }
   if(player && distance(state,player)<6 && state.time>=state.greetAfter) {
-    candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:37+state.affinity*.43});
+    candidates.push({kind:'greet',to:{x:player.x,z:player.z},score:player===state.callTarget?130:37+state.affinity*.43});
   }
   seedSpots.forEach(([x,z],id)=>{
     if(state.seedReady[id]<=state.time && distance(state,{x,z})<=4)
@@ -194,7 +246,7 @@ function choose(state,player,grid,water) {
     const previous=past.find(visit=>visit.outcome==='água'&&visit.phase&&visit.phase!==phase);
     const checked=state.shoreChecks?.[phase]||past.some(visit=>visit.outcome==='água'&&visit.phase===phase);
     const wantsCompany=state.social?.company<40&&
-      Object.values(state.social.friends).some(friend=>friend.meetings>=3&&friend.atShore);
+      Object.values(state.social.friends).some(friend=>isTrustedFriend(friend)&&friend.atShore);
     const question=previous&&!checked&&state.energy>32&&state.hunger<65?
       {phase,previousPhase:previous.phase,time:previous.time}:undefined;
     candidates.push({kind:'shore',to:{x:2,z:4},score:34+memory.score+(question?state.curiosity*.24:0)+(wantsCompany?19:0),
@@ -211,9 +263,11 @@ function choose(state,player,grid,water) {
       const fraction=(gap-.95)/gap;
       const to={x:state.x+(pose.x-state.x)*fraction,z:state.z+(pose.z-state.z)*fraction};
       if(walkable(to.x,to.z,obstacles,water)) {
-        const meetings=state.social?.friends[animalIndex]?.meetings??0;
+        const friend=state.social?.friends[animalIndex];
+        if(state.time-(friend?.last??-Infinity)<45) continue;
+        const meetings=friend?.meetings??0;
         candidates.push({kind:'investigate',animalIndex,to,score:45+state.curiosity*.25-gap*3+
-          (meetings<3?8:0)+(100-(state.social?.company??55))*.11});
+          (meetings===0?8:0)+(isTrustedFriend(friend)&&state.social.company<45?12:0)+(100-(state.social?.company??55))*.11});
       }
     }
   }
@@ -243,7 +297,53 @@ function choose(state,player,grid,water) {
 }
 
 function finish(state,task,buildings,summary) {
+  if(task.kind==='research') {
+    const pending=state.research?.pending;
+    if(pending&&!pending.atComputer) {
+      pending.atComputer=true;
+      state.angle=0;
+      addThought(state,pending.question,{place:key(home)});
+      state.activity={kind:'reading',until:state.time+4};
+      state.action='Pesquisando na toca';
+    }
+    return;
+  }
   const existing=task.id && buildings.find(b=>key(b)===task.id);
+  if(task.kind==='field-study') {
+    const result=finishInvestigation(state,state,state);
+    if(!result) cancelInvestigation(state);
+    if(result?.discovery) {
+      const episode=result.episode;
+      const message=`Conferi ${episode.place}. ${episode.result}`;
+      addThought(state,message,episode);
+      record(state,message,'aprendizado',summary);
+    }
+    state.activity=null;
+    return;
+  }
+  if(task.kind==='shelter') {
+    state.activity=null;
+    if(!state.perception.rain||(task.b.type==='toca'&&!existing)) return;
+    const {index}=task.b;
+    const canopyScale=index===2?1.48:.88+(index%3)*.16;
+    // shortcut: a copa tem cobertura circular aproximada, até a simulação usar a geometria do cenário.
+    const dry=task.b.type==='toca'||1.06*canopyScale>=distance(state,{x:task.b.x-1,z:task.b.z});
+    const outcome=dry?'seco':'molhado';
+    const evidence=task.reason.evidence;
+    remember(state,task.id,outcome,{intention:'shelter',weather:'chuva'});
+    if(evidence?.outcome!==outcome) {
+      const message=dry?`Fiquei seca neste abrigo durante a chuva: ${task.b.name}.`:
+        `Ainda caíram gotas neste ponto: ${task.b.name}. Vou procurar um abrigo melhor.`;
+      addThought(state,message,{place:task.id,outcome});
+      record(state,message,'aprendizado',summary);
+    }
+    state.shelterAfter=state.time+(dry?60:20);
+    if(dry) {
+      state.activity={kind:'rest',until:state.time+16};
+      state.action='Descansando';
+    }
+    return;
+  }
   if(task.kind==='eat'||task.kind==='sleep') {
     if(!existing) {
       delete state.memory[task.id];
@@ -254,8 +354,20 @@ function finish(state,task,buildings,summary) {
       const prediction=task.reason?.prediction;
       const empty=task.kind==='eat'&&(state.stores[task.id]??0)>state.time;
       if(task.kind==='eat') {
-        if(state.foodTips) delete state.foodTips[task.id];
         const found=!empty;
+        const tip=task.reason?.tip;
+        if(tip) {
+          const age=state.time-tip.seen;
+          remember(state,`pistas:${tip.from}`,found?'confirmada':'desatualizada',
+            {intention:'check-tip',place:task.id,seen:tip.seen,age});
+          const message=found?`A pista do pássaro me levou a frutas em ${existing.name}.`:
+            `Quando cheguei a ${existing.name}, já não havia frutas. A pista pode ter envelhecido no caminho.`;
+          addThought(state,message,{place:task.id,companion:tip.from,found,age});
+          record(state,message,'aprendizado',summary);
+        }
+        if(tip&&state.foodTips?.[task.id]?.seen===tip.seen&&state.foodTips[task.id].from===tip.from) {
+          delete state.foodTips[task.id];
+        }
         learnFruit(state,task.id,found);
         reflectOnVisit(state,task,existing.name,found);
       }
@@ -313,6 +425,7 @@ function finish(state,task,buildings,summary) {
     return;
   } else if(task.kind==='greet') {
     state.greetAfter=state.time+24;
+    delete state.callTarget;
     state.activity={kind:'greeting',until:state.time+2};
     state.action='Cumprimentando você';
     record(state,'Cheguei perto de você para dar oi.');
@@ -339,6 +452,7 @@ function observeFauna(state,water,preferred) {
   if(!interested&&state.time<(state.observeAfter??0)) return false;
   for(const [index,animal] of state.animals.entries()) {
     if(interested&&index!==preferred) continue;
+    if(state.time-(state.social.friends[index]?.last??-Infinity)<45) continue;
     const pose=contactPose(state,animal,water,interested);
     if(!pose) continue;
     state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
@@ -352,7 +466,7 @@ function observeFauna(state,water,preferred) {
   return false;
 }
 
-function addThought(state,message,reason) {
+export function addThought(state,message,reason) {
   state.thoughts??=[];
   if(state.thoughts.some(thought=>thought.message===message)) return;
   state.thoughts=[{time:state.time,message,reason},...state.thoughts].slice(0,10);
@@ -408,6 +522,7 @@ function think(state,task,water) {
   // Repeating a routine doesn't produce a new observation.
   if((task.kind==='sleep'&&evidence)||(task.kind==='shore'&&evidence?.outcome==='água'&&!task.reason?.question&&!task.reason?.wantsCompany)) return;
   const ideas={
+    research:()=>'Quero levar minha pergunta para o computador da toca.',
     eat:()=>task.reason?.tip?'O pássaro viu frutas em '+task.b.name+'. Vou conferir se ainda tem.':
       empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
@@ -421,9 +536,12 @@ function think(state,task,water) {
       'Quero descobrir de onde vem esse barulho de água.',
     sniff:()=> 'Senti um cheiro diferente. Vou investigar de onde vem.',
     shade:()=> 'Ainda está claro. Vou descansar num canto protegido pelas árvores.',
+    shelter:()=>evidence?.outcome==='seco'?`Já fiquei seca neste abrigo: ${task.b.name}. Vou voltar para lá.`:
+      `Será que as gotas chegam até este ponto? Vou conferir: ${task.b.name}.`,
     patrol:()=> 'A luz baixou. Vou conferir uma trilha por onde já passei.',
     stalk:()=> 'Algo mexeu no capim. Vou escutar e me aproximar devagar.',
     investigate:()=> 'Percebi movimento por perto. Quero chegar devagar e descobrir quem está ali.',
+    'field-study':()=>`${task.study.question} ${task.study.intention}`,
     greet:()=> 'Vi companhia por perto. Vou chegar mais perto.',
     explore:()=>state.perception.ownTrail&&!task.knownTrail?'Reconheço meu cheiro aqui. Vou farejar outro canto.':
       state.perception.phase==='noite'?'Está escuro. Vou farejar o caminho enquanto exploro.':
@@ -431,18 +549,21 @@ function think(state,task,water) {
       'Quero conhecer melhor a clareira. Vou explorar outro canto.'
   };
   const message=ideas[task.kind]();
-  if(message) addThought(state,message,task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
+  if(message) addThought(state,message,task.study??task.reason??{phase:state.perception.phase,ownTrail:state.perception.ownTrail});
 }
 
-const labels={eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
-  shade:'Procurando sombra',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
-  greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago'};
+const labels={research:'Indo pesquisar na toca',eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
+  shade:'Procurando sombra',shelter:'Investigando um abrigo',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
+  greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago',
+  'field-study':'Investigando a água'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
   state.hunger=clamp(state.hunger+.32);
-  const buildings=[...wildlife,...state.buildings];
+  if(state.callTarget&&(state.callTarget.until<=state.time||state.hunger>=75||state.energy<=30)) delete state.callTarget;
+  player??=state.callTarget;
+  const buildings=worldBuildings(state);
   let grid=grids.get(state);
-  const layout=state.buildings.map(key).join('|');
+  const layout=buildings.map(key).join('|');
   if(!grid || grid.layout!==layout) {
     if(grid && state.activity?.path) state.activity=null;
     const water=hasPond(buildings);
@@ -451,12 +572,13 @@ export function tick(state,player=null,summary=null,timestamp) {
     grids.set(state,grid);
   }
   state.animals??=newFauna(state.time,state.rng);
-  stepFauna(state.animals,state.time,state,grid.water,buildings);
+  state.perception=perceive(state,grid.water,timestamp);
+  const context=meetingContext(state);
+  stepFauna(state.animals,state.time,state,grid.water,buildings,context);
   socializeFauna(state.animals,state.time,grid.water);
   noticeFood(state.animals,buildings,state.stores,state.time);
   state.social??={company:55,friends:{}};
   state.social.company=Math.max(0,state.social.company-.045);
-  state.perception=perceive(state,grid.water,timestamp);
   if(state.time%4===0) {
     for(const animal of state.animals) {
       if(grid.water||animal.kind==='bird') {
@@ -475,17 +597,30 @@ export function tick(state,player=null,summary=null,timestamp) {
     }
   }
   let task=state.activity;
+  if(task?.b?.type==='toca'&&buildings.some(place=>
+    place.type==='birdhouse'&&place.x===task.b.x&&place.z===task.b.z)) state.activity=task=null;
+  if(task?.kind==='shelter'&&!state.perception.rain) state.activity=task=null;
   if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
     state.energy=clamp(state.energy+(state.perception.phase==='dia'?1.7:3));
     return;
   }
   state.energy=clamp(state.energy-.23);
   if(state.time%4===0) reflectOnWorld(state,grid.water);
+  if(state.perception.rain) noticeResearch(state,'rain');
+  if(state.time%30===0) {
+    const idea=wonder(state);
+    if(idea) addThought(state,idea.from?`Lendo sobre ${idea.from}, fiquei curiosa: ${idea.question}`:
+      `Fiquei curiosa: ${idea.question}`,{sense:'curiosidade'});
+  }
   if(state.perception.rain&&!state.rainExperience) {
     state.rainExperience={time:state.time,phase:state.perception.phase};
-    const thought='O céu está pingando! Será que o chão muda de cheiro quando chove? Quero farejar quando passar.';
+    const thought='O céu está pingando! Será que encontro um canto onde as gotas não chegam?';
     addThought(state,thought,{sense:'chuva',phase:state.perception.phase});
-    record(state,'Percebi a chuva pela primeira vez e fiquei curiosa com os cheiros da clareira.','clima',summary);
+    record(state,'Percebi a chuva pela primeira vez e fiquei curiosa com os abrigos da clareira.','clima',summary);
+  }
+  if(state.perception.rain&&distance(state,home)>2) {
+    const result=state.research?.findings.find(finding=>finding.topic==='rain'&&!finding.observed);
+    if(result) result.observed='Vi gotas caindo na clareira depois da pesquisa.';
   }
   rememberStep(state);
   const urgent=state.hunger>=85||state.energy<=15;
@@ -524,18 +659,32 @@ export function tick(state,player=null,summary=null,timestamp) {
       state.angle=Math.atan2(pose.x-state.x,pose.z-state.z);
       if(state.time<task.until) return;
       const place=distance(state,{x:2,z:4})<=2?shoreId:`clareira:${Math.round(state.x/3)}:${Math.round(state.z/3)}`;
-      remember(state,place,'encontro',{animal:animal.kind,intention:'observe',sense:'visão'});
+      remember(state,place,'encontro',{animal:animal.kind,companion:task.animalIndex,intention:'observe',sense:'visão'});
       addThought(state,encounterNotes[animal.kind],{phase:state.perception.phase,place,sense:'visão'});
       record(state,encounterNotes[animal.kind],'encontro',summary);
-      const becameFriends=shareCompany(state,task.animalIndex);
-      if(place===shoreId) state.social.friends[task.animalIndex].atShore=true;
-      const conversation=talkToFox(state,task.animalIndex);
+      {
+        noticeResearch(state,animal.kind);
+        const result=state.research?.findings.find(finding=>finding.topic===animal.kind&&!finding.observed);
+        if(result) result.observed=encounterNotes[animal.kind];
+      }
+      const previousMeeting=state.social.friends[task.animalIndex]?.last;
+      const becameFriends=shareCompany(state,task.animalIndex,place);
+      if(previousMeeting!==state.social.friends[task.animalIndex].last) rememberMeeting(animal,pose,context,state.time);
+      // A browser may have the previous social module cached during a Pages deployment.
+      const conversation=(social.talkToFoxWithTurns??talkToFox)(state,task.animalIndex);
       if(conversation) {
-        addThought(state,conversation,{place,companion:task.animalIndex});
-        record(state,conversation,'conversa',summary);
+        const message=conversation.message??conversation;
+        if(conversation.topic==='field-discovery') {
+          if(animal.kind!=='bird') state.lastWaterStory=state.time;
+          addThought(state,conversation.turns[1].text,{place,companion:task.animalIndex,heard:conversation.turns[0].text});
+        } else addThought(state,message,{place,companion:task.animalIndex});
+        record(state,message,'conversa',summary,
+          {at:timestamp,turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic,
+            sharedQuestion:conversation.sharedQuestion});
       }
       if(becameFriends) {
-        const message=`Passei um tempo com ${friendName(animal)} em três encontros. Agora me sinto em casa perto dele.`;
+        const name=state.social.friends[task.animalIndex].name;
+        const message=`Passei um tempo com ${name??friendName(animal)} em vários encontros. Agora me sinto em casa com essa companhia.`;
         addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'companhia',summary);
       }
@@ -559,16 +708,18 @@ export function tick(state,player=null,summary=null,timestamp) {
     state.activity=task=null;
   }
   if(task?.until>state.time && !urgent && task.kind!=='linger') return;
-  if(!urgent && state.hunger<68 && state.energy>30 &&
+  if(!state.callTarget && !urgent && state.hunger<68 && state.energy>30 &&
     (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
-      !['eat','sleep','stalk'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
+      !['eat','sleep','stalk','shelter','field-study','research'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;
   if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
+  if(task?.kind!=='field-study') cancelInvestigation(state);
   discover(state,buildings,summary);
   if(!task) {
     task=choose(state,player,grid.cells,grid.water);
     if(task) {
+      if(task.study) startInvestigation(state,task.study,state.time);
       think(state,task,grid.water);
       if(task.kind==='investigate') state.seekAnimalAfter=state.time+25;
       if(['sniff','stalk'].includes(task.kind)&&!urgent) task.alertUntil=state.time+1.5;

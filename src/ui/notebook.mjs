@@ -1,3 +1,6 @@
+import {isTrustedFriend} from '../sim/social.mjs';
+import {preference,rememberPreference} from './clearing-ui.mjs';
+
 const thoughts={
   'Explorando':'Vou dar uma volta e ver o que encontro na clareira.',
   'Farejando':'Tem alguma coisa escondida por aqui. Vou seguir o cheiro.',
@@ -10,18 +13,74 @@ const thoughts={
   'Indo te cumprimentar':'Olha quem está ali! Vou chegar mais perto.',
   'Descansando':'Vou ficar por aqui e descansar um pouco.'
 };
-const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Diário de atividades'};
-const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short'});
+const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',away:'Carta da clareira'};
+const intros={
+  thoughts:'O que a raposinha está pensando agora e o que fez há pouco.',
+  discoveries:'Lugares, animais e mudanças da natureza que ela encontrou.',
+  learning:'O que ela aprendeu.',
+  away:'O que aconteceu na clareira enquanto você estava fora.'
+};
+const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
 
-function element(tag,text) {
+export function lastComputerUse(research) {
+  const at=research?.findings?.[0]?.at;
+  if(Number.isFinite(at)) return `Última pesquisa concluída em ${date.format(at)}.`;
+  if(research?.pending?.atComputer) return 'A raposinha chegou ao computador. A consulta está em andamento.';
+  return 'A raposinha ainda não concluiu uma pesquisa.';
+}
+
+function element(tag,text,className) {
   const node=document.createElement(tag);
   if(text) node.textContent=text;
+  if(className) node.className=className;
   return node;
 }
 
 function list(items) {
   const node=element('ul');
   for(const item of items) node.append(element('li',item));
+  return node;
+}
+
+// Linha de resumo no topo de cada página: "Sementes 4 · Amigos 2".
+function chips(pairs) {
+  const node=element('ul',null,'notebook-chips');
+  for(const [label,value] of pairs) {
+    const chip=element('li');
+    chip.append(element('span',label),element('strong',String(value)));
+    node.append(chip);
+  }
+  return node;
+}
+
+// Seção com título, contagem opcional e um texto para quando ainda não há nada.
+function section(title,items,empty) {
+  const node=element('section',null,'notebook-section');
+  const unique=[...new Set(items)];
+  node.append(element('h4',unique.length?`${title} · ${unique.length}`:title));
+  if(unique.length) node.append(list(unique));
+  else if(empty) node.append(element('p',empty,'notebook-empty'));
+  return node;
+}
+
+
+// O que sabemos de cada amigo: quem é, de onde veio, como está a amizade e o que aprendeu com a raposinha.
+const kinds={frog:'sapinho',bird:'pássaro',fish:'peixe'};
+function friendList(companions) {
+  const node=element('ul',null,'notebook-friends');
+  for(const friend of companions) {
+    const item=element('li');
+    const kind=kinds[friend.animal?.kind];
+    item.append(element('strong',kind?`${friend.name}, ${kind}`:friend.name));
+    const facts=[];
+    if(friend.origin) facts.push(`Veio ${friend.origin}.`);
+    facts.push(isTrustedFriend(friend)?'Gosta de passar um tempo com a raposinha.':'Está começando a conhecer a raposinha.');
+    if(friend.atShore) facts.push('Já se encontraram na margem do lago.');
+    item.append(element('p',facts.join(' ')));
+    const lessons=friend.animal?.lessons??[];
+    if(lessons.length) item.append(element('p',`Aprendeu com a raposinha: ${lessons.map(lesson=>lesson.subject).join(', ')}.`,'notebook-observed'));
+    node.append(item);
+  }
   return node;
 }
 
@@ -38,79 +97,159 @@ function elapsed(seconds) {
   return hours?`${hours} h ${minutes%60} min`:`${minutes} min`;
 }
 
-export function makeNotebook(getState,isReturning,stopPlayer) {
+const groups=[
+  ['Lugares',['lugar'],'Um caminho novo pode levar a comida ou abrigo.'],
+  ['Animais',['encontro','companhia'],'Um encontro da raposinha pode virar amizade.'],
+  ['Natureza',['clima','semente','natureza'],'Vale observar o que muda com o tempo.']
+];
+
+export function returnLetter(absences) {
+  const meaningful=['lugar','encontro','companhia','clima','semente','natureza'];
+  for(const session of absences) {
+    const notable=(session.entries??[]).filter(event=>meaningful.includes(event.type));
+    const ordinary=(session.entries??[]).filter(event=>!meaningful.includes(event.type));
+    const messages=[...new Set([...notable.map(event=>event.message),...(session.learned??[]),
+      ...ordinary.map(event=>event.message)].filter(Boolean))].slice(0,3);
+    if(messages.length&&Number.isFinite(session.at)) return {at:session.at,messages,key:JSON.stringify([session.serverDay??session.at,messages])};
+  }
+  return null;
+}
+
+export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbsences) {
   const dialog=document.querySelector('#notebook');
   const content=document.querySelector('#notebook-page');
   const buttons=[...dialog.querySelectorAll('[data-page]')];
+  const unread=document.querySelector('#letter-unread');
   let page='thoughts',renderedPage,signature='';
 
   function refresh() {
+    const role=getRole();
+    const absences=getSavedAbsences();
+    const letter=returnLetter(absences);
+    const marker=role&&'letter:'+role;
+    if(marker&&letter&&dialog.open&&page==='away'&&preference(marker)!==letter.key)
+      rememberPreference(marker,letter.key);
+    unread.hidden=!marker||!letter||preference(marker)===letter.key;
+    // O botão 📒 do canto abre direto na Carta quando há uma carta nova; senão, nos Pensamentos.
+    const corner=document.querySelector('#return-letter');
+    if(corner) {
+      corner.dataset.notebook=unread.hidden?'thoughts':'away';
+      corner.setAttribute('aria-label',unread.hidden?'Abrir caderninho':'Abrir caderninho: carta nova');
+    }
     if(!dialog.open) return;
+    if(!role) {
+      content.replaceChildren(element('h3',titles[page]),element('p','O caderno aparece quando o progresso compartilhado estiver disponível.'));
+      signature='';
+      return;
+    }
     const state=getState();
     const returning=isReturning();
-    const discoveries=state.discoveries??state.events.filter(event=>['semente','lugar','encontro'].includes(event.type));
+    const discoveries=[...(state.discoveries??[]),...state.events.filter(event=>['clima','companhia'].includes(event.type))];
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
-    const largestModel=Math.max(0,...models.map(([,model])=>model.hidden.length));
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries],
-      learning:[learned,state.shore,state.memoryGraph,largestModel],away:[state.absences,returning]};
+    const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
+      learning:[learned,state.shore,state.memoryGraph,neurons,state.research],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
-    const openDetails=renderedPage===page?[...content.querySelectorAll('details')].map(node=>node.open):[];
+    // Guarda quais "details" estavam abertos, pelo nome, para não fechá-los a cada atualização.
+    const openDetails=new Map(renderedPage===page?
+      [...content.querySelectorAll('details[data-key]')].map(node=>[node.dataset.key,node.open]):[]);
+    const details=(key,summary,opened=false)=>{
+      const node=element('details');
+      node.dataset.key=key;
+      node.open=openDetails.get(key)??opened;
+      node.append(element('summary',summary));
+      return node;
+    };
     renderedPage=page;
-    content.replaceChildren(element('h3',titles[page]));
+    content.replaceChildren(element('h3',titles[page]),element('p',intros[page],'notebook-intro'));
+
     if(page==='thoughts') {
       const phase=state.perception?.phase;
-      if(phase&&state.identity) content.append(element('p',`Raposa · ${phase}`));
       content.append(element('blockquote',state.thoughts?.[0]?.message??thoughts[state.action]??thoughts.Explorando));
-      if(state.thoughts?.length>1) {
-        const earlier=element('details');
-        earlier.open=openDetails[0]??false;
-        earlier.append(element('summary','Pensamentos anteriores'),list(state.thoughts.slice(1).map(thought=>thought.message)));
-        content.append(earlier);
+      const status=[['Agora',state.action||'Explorando']];
+      if(phase) status.push(['Período',phase]);
+      if(state.social) status.push(['Humor',state.social.company<40?'quer companhia':'à vontade']);
+      status.push(['Afinidade',`${state.affinity}%`]);
+      content.append(chips(status));
+      const earlier=state.thoughts?.slice(1).map(thought=>thought.message)??[];
+      if(earlier.length) {
+        const node=details('earlier',`Pensamentos anteriores · ${earlier.length}`,true);
+        node.append(list(earlier));
+        content.append(node);
       }
-      if(state.social) content.append(element('p',state.social.company<40?
-        'Está com vontade de companhia.':'Está à vontade na clareira.'));
-      content.append(element('p',`Afinidade com você · ${state.affinity}%`));
-      const recent=element('details');
-      recent.open=openDetails[state.thoughts?.length>1?1:0]??false;
-      recent.append(element('summary','Atividades recentes'),list(groupActivities(state.journal)));
+      const activities=groupActivities(state.journal??[]);
+      const recent=details('recent',`Atividades recentes · ${activities.length}`);
+      recent.append(activities.length?list(activities):element('p','Ela ainda não fez nada que valha anotar.','notebook-empty'));
       content.append(recent);
     } else if(page==='discoveries') {
-      content.append(element('p',`Sementes encontradas · ${state.seeds}`));
-      content.append(discoveries.length?list(discoveries.map(event=>event.message)):element('p','Os próximos achados da clareira vão aparecer aqui.'));
+      const companions=Object.entries(state.social?.friends??{}).filter(([,friend])=>friend.name)
+        .map(([index,friend])=>({...friend,animal:state.animals?.[index]}))
+        .sort((a,b)=>Number(isTrustedFriend(b))-Number(isTrustedFriend(a)));
+      content.append(chips([['Sementes',state.seeds??0],['Descobertas',new Set(discoveries.map(event=>event.message)).size],
+        ['Amigos',companions.filter(isTrustedFriend).length]]));
+      for(const [label,types,clue] of groups) {
+        const messages=discoveries.filter(event=>types.includes(event.type)).map(event=>event.message);
+        if(label==='Natureza'&&state.rainExperience&&!discoveries.some(event=>event.type==='clima'))
+          messages.push('Percebi a chuva na clareira.');
+        content.append(section(label,messages,label==='Animais'&&companions.length?'':clue));
+        if(label==='Animais'&&companions.length) content.lastChild.append(friendList(companions));
+      }
+      const others=discoveries.filter(event=>!groups.some(([,types])=>types.includes(event.type)));
+      if(others.length) content.append(section('Outros achados',others.map(event=>event.message)));
     } else if(page==='learning') {
-      if(largestModel) content.append(element('p',`Maior rede de previsão · ${largestModel} neurônios`));
-      const visits=new Map();
-      for(const place of learned) {
-        const use=place.type==='toca'?'dormir':'encontrar frutas';
-        const note=`Aprendi que posso ${use} aqui: ${place.name}.`;
-        visits.set(note,(visits.get(note)??0)+place.uses);
+      content.append(chips([['Neurônios',neurons]]));
+      // Uma lista só, com tudo o que ela aprendeu: vivendo na clareira e lendo no computador da toca.
+      const items=[];
+      for(const place of [...learned].sort((a,b)=>b.uses-a.uses))
+        items.push(`${place.type==='toca'?'Posso descansar':'Encontro frutas'} em ${place.name}.`);
+      for(const [id,edges] of Object.entries(state.memoryGraph??{}))
+        if(state.memory[id]&&edges[0]?.outcome==='vazia') items.push(`Na última visita, não havia frutas em ${state.memory[id].name}.`);
+      if(state.shore) items.push('Sei o caminho até a margem do lago.');
+      const node=element('ul');
+      for(const text of new Set(items)) node.append(element('li',text));
+      // Cada pesquisa mostra a curiosidade que levou ao computador e o que ela aprendeu lendo.
+      const {pending,findings=[]}=state.research??{};
+      if(pending) {
+        const item=element('li',null,'notebook-research');
+        item.append(element('strong',pending.from?`Lendo sobre ${pending.from}, fiquei curiosa: ${pending.question}`:`Estou curiosa: ${pending.question}`),
+          element('span',pending.atComputer?' Estou lendo sobre isso no computador da toca.':' Vou pesquisar no computador da toca.'));
+        node.prepend(item);
       }
-      const notes=[...visits].map(([note,count])=>`${note} Visitas úteis: ${count}.`);
-      for(const [id,edges] of Object.entries(state.memoryGraph??{})) {
-        if(state.memory[id]&&edges[0]?.outcome==='vazia') {
-          notes.push(`Na última visita, não encontrei frutas no local: ${state.memory[id].name}.`);
+      for(const finding of findings) {
+        const item=element('li',null,'notebook-research');
+        item.append(element('strong',finding.from?`Lendo sobre ${finding.from}, tive curiosidade: ${finding.question}`:`Tive curiosidade: ${finding.question}`),element('span',` Pesquisei e aprendi: ${finding.summary} `));
+        if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
+          const link=element('a','(fonte)');
+          link.href=finding.url;
+          link.target='_blank';
+          link.rel='noopener noreferrer';
+          link.setAttribute('aria-label',`Fonte: ${finding.title} na Wikipédia`);
+          item.append(link);
         }
+        node.append(item);
       }
-      if(state.shore) notes.push(`Aprendi o caminho até a margem do lago. Visitas: ${state.shore.visits}.`);
-      content.append(notes.length?list(new Set(notes)):element('p','Quando eu usar um abrigo ou achar comida, vou lembrar do lugar.'));
+      content.append(node.childElementCount?node:element('p','Quando ela aprender algo, vai aparecer aqui.','notebook-empty'));
     } else {
-      if(returning) content.append(element('p','Reunindo as atividades da sua ausência…'));
-      const absences=state.absences??[];
-      if(!absences.length && !returning) content.append(element('p','Ao voltar depois de ficar fora, você poderá ler o que fiz na clareira.'));
-      for(const [index,absence] of absences.entries()) {
-        const session=element('details');
-        session.open=openDetails[index]??(index===0);
-        session.append(element('summary',`${date.format(absence.at)} · ${elapsed(absence.seconds)} simulados`));
-        session.append(element('p',`Refeições: ${absence.meals} · Cochilos: ${absence.naps} · Sementes: ${absence.seeds}`));
-        if(absence.learned?.length) {
-          session.append(element('h4','O que aprendi'),list(absence.learned));
+      if(returning) content.append(element('p','Reunindo as atividades da sua ausência…','notebook-empty'));
+      const latestLetter=element('section',null,'notebook-section notebook-letter');
+      latestLetter.append(element('h4','Carta mais recente'));
+      if(letter) latestLetter.append(element('p',date.format(letter.at),'notebook-date'),list(letter.messages));
+      else if(!returning) latestLetter.append(element('p','Ao voltar depois de ficar fora, você poderá ler o que ela fez na clareira.','notebook-empty'));
+      content.append(latestLetter);
+      if(absences.length) {
+        const diary=details('diary',`Diário completo · ${absences.length} ${absences.length===1?'ausência':'ausências'}`);
+        for(const [index,absence] of absences.entries()) {
+          const session=details(`absence-${absence.at}`,`${date.format(absence.at)} · ${elapsed(absence.seconds)} na clareira`,index===0);
+          session.append(chips([['Refeições',absence.meals],['Cochilos',absence.naps],['Sementes',absence.seeds]]));
+          if(absence.learned?.length) session.append(section('O que aprendi',absence.learned));
+          if(absence.entries?.length) session.append(section('O que fiz',groupActivities(absence.entries.map(event=>event.message))));
+          else if(!absence.learned?.length) session.append(element('p','Passeei pela clareira nesse período.','notebook-empty'));
+          diary.append(session);
         }
-        if(absence.entries.length) session.append(list(groupActivities(absence.entries.map(event=>event.message))));
-        else if(!absence.learned?.length) session.append(element('p','Passeei pela clareira nesse período.'));
-        content.append(session);
+        content.append(diary);
       }
     }
   }
@@ -124,7 +263,7 @@ export function makeNotebook(getState,isReturning,stopPlayer) {
     stopPlayer();
     dialog.showModal();
     signature='';
-    select(trigger.dataset.notebook);
+    select(trigger.dataset.notebook==='research'?'learning':trigger.dataset.notebook);
   };
   for(const button of buttons) button.onclick=()=>select(button.dataset.page);
   return {refresh,isOpen:()=>dialog.open};

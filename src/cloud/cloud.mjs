@@ -34,6 +34,9 @@ export async function openCloud() {
     },
     async ask(body) {
       return check(await client.functions.invoke('fox-voice',{body}));
+    },
+    async speak(text) {
+      return check(await client.functions.invoke('fox-speech',{body:{text}}));
     }
   };
 }

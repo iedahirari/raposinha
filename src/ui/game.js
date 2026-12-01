@@ -1,10 +1,15 @@
-import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=nuvem-1';
+import {birdhouse,foxHome} from '../sim/cabin-life.mjs';
+import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
+import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=curiosa-1';
+import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
+import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=rotina-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=curiosa-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,makeNotebook} from './notebook.mjs?v=floresta-1';
-import {advance,distance,fresh,mapRadius,reward,seedSpots,trees,upgrade,walkable,wildlife} from '../sim/simulation.mjs?v=rotina-1';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=curiosa-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=curiosa-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -16,6 +21,7 @@ const satietyStatus=document.querySelector('#satiety-status');
 const energy=document.querySelector('#energy');
 const energyStatus=document.querySelector('#energy-status');
 const action=document.querySelector('#action');
+const computerStatus=document.querySelector('#computer-status');
 const buildButtons=[...document.querySelectorAll('[data-build]')];
 const feed=document.querySelector('#feed');
 const play=document.querySelector('#play');
@@ -32,11 +38,16 @@ try {
   }
 } catch {}
 let cloud,revision=null,owner=false,busy=false,publishing=false,savePending=false,lastVoiceEvent=null,asking=false;
+const pendingCareActions=[];
+let careSession,careSequence=0;
 let publishProgress;
-const canCare=()=>cloudConfigured&&owner&&revision!==null&&!busy;
-let returning=false;
+const ui=makeClearingUI(enterClearing);
+const canCare=()=>ui.entered&&owner&&revision!==null&&!busy;
+let returning=false,savedAbsences=[];
 const visual={x:state.x,z:state.z,angle:state.angle};
-const notebook=makeNotebook(()=>state,()=>returning,()=>keys.clear());
+const notebook=makeNotebook(()=>state,()=>returning,()=>{keys.clear();ui.completeTip('notebook');},
+  ()=>revision===null?null:owner?'owner':'visitor',()=>savedAbsences);
+const refreshConversations=makeConversationPanel(document.querySelector('#forest-chat'),text=>cloud.speak(text));
 
 let noticeTimer;
 function announce(message) {
@@ -48,7 +59,7 @@ function announce(message) {
 
 function catchUp() {
   const now=Date.now();
-  if(!canCare() || returning || now-state.savedAt<15000) return;
+  if(!canCare() || returning || publishing || now-state.savedAt<15000) return;
   returning=true;
   keys.clear();
   notebook.refresh();
@@ -73,7 +84,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=rotina-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=curiosa-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -112,11 +123,19 @@ function cameraView() {
   };
 }
 
-function groundAt(event) {
+// Ponto do toque/clique em coordenadas do canvas, desfazendo o giro de 90° do celular em pé.
+function canvasPoint(event) {
+  if(document.documentElement.hasAttribute('data-rotated'))
+    return {x:event.clientY,y:canvas.clientHeight-event.clientX};
   const bounds=canvas.getBoundingClientRect();
+  return {x:event.clientX-bounds.left,y:event.clientY-bounds.top};
+}
+
+function groundAt(event) {
+  const {x,y}=canvasPoint(event);
   const view=cameraView();
-  const horizontal=(event.clientX-bounds.left-bounds.width/2)/view.focal;
-  const vertical=(bounds.height/2-event.clientY+bounds.top)/view.focal;
+  const horizontal=(x-canvas.clientWidth/2)/view.focal;
+  const vertical=(canvas.clientHeight/2-y)/view.focal;
   const {cp,sp}=view;
   if(view.perspective) {
     const downward=sp+vertical*cp;
@@ -136,19 +155,24 @@ function toggleCamera() {
   announce(camera.mode==='overhead'?'Vista de cima.':'Vista baixa da clareira.');
 }
 cameraButton.onclick=toggleCamera;
-document.querySelector('#focus-fox').onclick=()=>{
-  camera.x=state.x;
-  camera.z=state.z;
-};
 const foxButton=document.querySelector('#fox-menu');
 const foxPanel=document.querySelector('#fox-panel');
 const activities=document.querySelector('#fox-activities');
 let activitySignature='';
-foxButton.onclick=()=>{
-  foxPanel.hidden=!foxPanel.hidden;
-  foxButton.setAttribute('aria-expanded',String(!foxPanel.hidden));
-  foxButton.setAttribute('aria-label',foxPanel.hidden?'Abrir painel da raposinha':'Fechar painel da raposinha');
-};
+function showFoxMenu(open) {
+  foxPanel.hidden=!open;
+  foxButton.setAttribute('aria-expanded',String(open));
+}
+foxButton.onclick=()=>showFoxMenu(foxPanel.hidden);
+function focusPlace(place) {
+  camera.x=place.x;
+  camera.z=place.z;
+  showFoxMenu(false);
+  foxButton.focus({preventScroll:true});
+}
+document.querySelector('#focus-fox').onclick=()=>focusPlace(state);
+document.querySelector('#focus-computer').onclick=()=>focusPlace(foxHome);
+document.querySelector('#focus-birds').onclick=()=>focusPlace(birdhouse(state.buildings));
 const filters=[...document.querySelectorAll('[data-filter]')];
 for(const button of filters) button.onclick=()=>{
   for(const filter of filters) {
@@ -160,6 +184,33 @@ for(const button of filters) button.onclick=()=>{
 
 function save() {
   if(canCare()&&publishProgress) void publishProgress();
+}
+
+// Quando a raposinha chega ao computador, o navegador da dona busca o artigo na hora,
+// sem esperar o próximo ciclo do servidor (que continua cuidando disso com o jogo fechado).
+// O navegador não pode trocar o User-Agent, então a consulta vai só com o sinal de tempo limite.
+let researching=false;
+const browserFetch=(url,{signal,redirect}={})=>fetch(url,{signal,redirect});
+function researchNow() {
+  const pending=state.research?.pending;
+  if(researching||!canCare()||returning||!pending?.atComputer||Date.now()<(pending.retryAt??0)) return;
+  researching=true;
+  researchAtComputer(state,Date.now(),browserFetch).then(done=>{
+    if(!done) return;
+    const finding=state.research.findings[0];
+    announce(`A raposinha terminou a pesquisa: ${finding.question}`);
+    updateStatus();
+    notebook.refresh();
+    save();
+  }).catch(()=>{}).finally(()=>{researching=false;});
+}
+
+function queueCareAction(details) {
+  careSession??=crypto.randomUUID();
+  const action={...details,session:careSession,sequence:++careSequence,at:state.savedAt};
+  if(!applyCareAction(state,action)) return false;
+  pendingCareActions.push(action);
+  return true;
 }
 
 function updateNeed(meter,status,value,active,copy,unit) {
@@ -175,7 +226,9 @@ function updateNeed(meter,status,value,active,copy,unit) {
 const foodCopy={good:'Saciada',low:'Com fome',urgent:'Muita fome'};
 const energyCopy={good:'Descansada',low:'Cansada',urgent:'Exausta'};
 function updateStatus() {
-  action.textContent=state.action;
+  ui.role(owner,revision!==null,busy||returning);
+  action.textContent=state.action??'Explorando a clareira';
+  computerStatus.textContent=lastComputerUse(state.research);
   const foodAction=['Comendo','Procurando frutas','Correndo para buscar frutas'].includes(state.action)?state.action:null;
   const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
   updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
@@ -195,6 +248,7 @@ function updateStatus() {
   }
   listen();
   notebook.refresh();
+  refreshConversations(state,owner);
 }
 
 // The fox voices a thought only on new weather or meeting events, and only for its owner.
@@ -210,16 +264,54 @@ async function listen(){
   }catch{}finally{asking=false;}
 }
 
+const buildMenu=document.querySelector('#build-menu');
+const buildOptions=document.querySelector('#build-options');
+const foxCard=document.querySelector('#fox-card');
+const buildPreview=document.querySelector('#build-preview');
+let foxTarget,buildPointer,suppressClick=0;
+function showBuildMenu(open) {
+  buildOptions.hidden=!open;
+  buildMenu.setAttribute('aria-expanded',String(open));
+}
+buildMenu.onclick=()=>{foxCard.hidden=true;showBuildMenu(buildOptions.hidden);};
+document.querySelector('#close-fox-card').onclick=()=>{foxCard.hidden=true;};
+for(const button of foxCard.querySelectorAll('[data-fox-care]')) {
+  button.onclick=()=>{care(button.dataset.foxCare==='play');foxCard.hidden=true;};
+}
+document.querySelector('#call-fox').onclick=()=>{
+  if(!canCare()||returning) return;
+  const point={x:camera.x,z:camera.z};
+  if(distance(state,point)>6) {announce('Chegue mais perto para chamar a raposinha.');return;}
+  queueCareAction({call:point});
+  announce(state.activity?.kind==='greeting'?'A raposinha respondeu com um gesto.':
+    state.callTarget?'A raposinha ouviu o chamado.':'A raposinha está ocupada agora.');
+  updateStatus();
+  save();
+};
+
 function selectBuild(type) {
+  if(type==='horta'&&buildType!==type&&state.seeds<1) {
+    announce('Você precisa de 1 semente para fazer uma horta.');
+    return;
+  }
   buildType=buildType===type?null:type;
   canvas.classList.toggle('placing',Boolean(buildType));
   for(const button of buildButtons) button.setAttribute('aria-pressed',String(button.dataset.build===buildType));
-  if(buildType) announce('Clique no chão para colocar '+(buildType==='toca'?'a toca.':'a horta.'));
+  if(buildType) announce('Escolha um lugar no chão para colocar '+(buildType==='toca'?'a toca.':'a horta.'));
+  else buildPointer=null;
 }
 
 function care(playing) {
   if(!canCare()||returning) return;
-  reward(state,playing);
+  if(state.action==='Dormindo') {
+    announce('A raposinha está dormindo.');return;
+  }
+  if(playing&&(state.energy<=25||state.hunger>=80)) {
+    announce('A raposinha precisa descansar ou comer antes de brincar.');return;
+  }
+  if(!playing&&state.hunger<=8) {announce('A raposinha está saciada.');return;}
+  queueCareAction({playing});
+  ui.completeTip('care');
   announce(playing?'A raposinha deu um pulinho.':'A raposinha comeu uma fruta.');
   updateStatus();
   save();
@@ -229,42 +321,108 @@ feed.onclick=()=>care(false);
 play.onclick=()=>care(true);
 for(const button of buildButtons) button.onclick=()=>{if(canCare()&&!returning) selectBuild(button.dataset.build);};
 canvas.addEventListener('click',event=>{
-  if(returning) return;
+  if(!ui.entered||returning||performance.now()<suppressClick) return;
+  const screen=canvasPoint(event);
+  if(canCare()&&!buildType&&foxTarget&&Math.hypot(screen.x-foxTarget.x,screen.y-foxTarget.y)<=foxTarget.radius) {
+    foxCard.hidden=!foxCard.hidden;
+    showBuildMenu(false);
+    return;
+  }
+  foxCard.hidden=true;
   const point=groundAt(event);
   if(!point) return;
-  const buildings=[...wildlife,...state.buildings];
   if(canCare()&&buildType) {
     const x=Math.round(point.x),z=Math.round(point.z);
     const spot={x,z};
-    if(!walkable(x,z)||(hasPond(buildings)&&!hasPond([spot]))||distance(state,spot)<1.2||
-      buildings.some(building=>distance(building,spot)<2)) {
+    if(!canPlaceBuilding(state,spot)) {
       announce('Escolha um espaço livre na clareira.');
       return;
     }
     const den=buildType==='toca';
-    state.buildings.push({x,z,type:buildType,name:den?'toca de madeira':'horta de frutas'});
+    if(!queueCareAction({building:{x,z,type:buildType,name:den?'toca de madeira':'horta de frutas'}})) {
+      announce('Você precisa de 1 semente para fazer uma horta.');
+      return;
+    }
+    showBuildMenu(false);
+    updateStatus();
     selectBuild(buildType);
     announce(den?'Toca instalada.':'Horta instalada.');
     save();
     return;
   }
   if(Math.abs(point.x)>=mapRadius||Math.abs(point.z)>=mapRadius) return;
+  ui.completeTip('camera');
   camera.x=point.x;
   camera.z=point.z;
 });
 
+const zoomBy=factor=>{camera.zoom=Math.max(.72,Math.min(1.8,camera.zoom*factor));};
 canvas.addEventListener('wheel',event=>{
-  if(event.ctrlKey||event.metaKey) return;
+  if(!ui.entered||event.ctrlKey||event.metaKey) return;
+  ui.completeTip('zoom');
   event.preventDefault();
-  camera.zoom=Math.max(.72,Math.min(1.8,camera.zoom*Math.exp(-event.deltaY*.0015)));
+  zoomBy(Math.exp(-event.deltaY*.0015));
 },{passive:false});
+
+// Pinça com dois dedos ajusta o zoom (a distância entre os dedos não muda com o giro da tela).
+const touches=new Map();
+let pinch=0,dragStart;
+const spread=()=>{const [a,b]=[...touches.values()];return Math.hypot(a.x-b.x,a.y-b.y);};
+canvas.addEventListener('pointerdown',event=>{
+  if(!ui.entered||event.pointerType!=='touch') return;
+  canvas.setPointerCapture(event.pointerId);
+  if(!touches.size) dragStart=canvasPoint(event);
+  if(buildType) buildPointer=event;
+  touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(touches.size===2) pinch=spread();
+});
+canvas.addEventListener('pointermove',event=>{
+  if(buildType) buildPointer=event;
+  if(!touches.has(event.pointerId)) return;
+  touches.set(event.pointerId,{x:event.clientX,y:event.clientY});
+  if(touches.size===2&&pinch) {
+    const now=spread();
+    if(now>0) zoomBy(now/pinch);
+    pinch=now;
+    dragStart=null;
+    suppressClick=performance.now()+350;
+    ui.completeTip('zoom');
+  } else if(dragStart&&touches.size===1&&!buildType) {
+    const point=canvasPoint(event);
+    const dx=point.x-dragStart.x,dy=point.y-dragStart.y;
+    if(Math.hypot(dx,dy)<8) return;
+    const scale=4/cameraView().focal;
+    camera.x=Math.max(-mapRadius,Math.min(mapRadius,camera.x+(-dx*cy+dy*sy)*scale));
+    camera.z=Math.max(-mapRadius,Math.min(mapRadius,camera.z+(dx*sy+dy*cy)*scale));
+    dragStart=point;
+    suppressClick=performance.now()+350;
+    ui.completeTip('camera');
+  }
+});
+for(const type of ['pointerup','pointercancel','pointerleave']) canvas.addEventListener(type,event=>{
+  if(touches.delete(event.pointerId)&&(!dragStart||performance.now()<suppressClick)) suppressClick=performance.now()+350;
+  if(touches.size<2) pinch=0;
+  if(event.type==='pointerleave') buildPointer=null;
+});
+
+// No celular, o primeiro toque pede tela cheia e trava em paisagem onde o navegador deixa (Android).
+// No iPhone, que não permite travar, o giro feito pelo CSS continua valendo.
+const coarse=matchMedia('(pointer: coarse)');
+function enterClearing(){
+  if(!coarse.matches||!document.documentElement.hasAttribute('data-rotated')) return;
+  if(!document.fullscreenEnabled||document.fullscreenElement||!screen.orientation?.lock) return;
+  document.documentElement.requestFullscreen({navigationUI:'hide'})
+    .then(()=>screen.orientation.lock('landscape'))
+    .catch(()=>{});
+}
 document.addEventListener('keyup',event=>keys.delete(event.code));
 window.addEventListener('blur',()=>keys.clear());
 document.addEventListener('keydown',event=>{
-  if(notebook.isOpen() || event.target.closest?.('input, textarea, select') || returning || event.altKey || event.ctrlKey || event.metaKey) return;
+  if(!ui.entered || notebook.isOpen() || event.target.closest?.('input, textarea, select') || returning || event.altKey || event.ctrlKey || event.metaKey) return;
   if(directions[event.code]) {
     event.preventDefault();
     keys.add(event.code);
+    ui.completeTip('camera');
   }
   if(event.repeat) return;
   if(event.code==='KeyC') toggleCamera();
@@ -277,6 +435,8 @@ document.addEventListener('keydown',event=>{
       keyboardHelp.open=false;
       keyboardHelp.querySelector('summary').focus();
     } else if(buildType) selectBuild(buildType);
+    else if(!buildOptions.hidden) showBuildMenu(false);
+    else if(!foxCard.hidden) foxCard.hidden=true;
     else if(!foxPanel.hidden) foxButton.click();
   }
 });
@@ -431,6 +591,18 @@ function structure(list,{x,z,type},hasFruit=true) {
     box(list,x,1.25,z,1.95,.36,1.8,['#60483b','#594439','#75523e','#9e7550','#b78b56']);
     box(list,x,.045,z-.78,1.14,.09,.37,bark);
     box(list,x,1.47,z,1.66,.14,1.67,canopy);
+    if(x===foxHome.x&&z===foxHome.z) {
+      box(list,x,.22,z+.47,1,.44,.36,['#693e2b']);
+      box(list,x,.66,z+.54,.57,.39,.12,['#263c3e']);
+      box(list,x,.66,z+.472,.49,.31,.025,['#799e8e']);
+      box(list,x,.46,z+.35,.35,.035,.14,['#ccbb8e']);
+    }
+  } else if(type==='birdhouse') {
+    for(const side of [-.35,.35]) box(list,x+side,.46,z,.15,.92,.18,bark);
+    box(list,x,1.26,z,.89,.70,.77,['#b48a5c']);
+    form(list,x,1.38,z-.39,.33,.34,.054,['#30271f'],0,roundProfile,8);
+    box(list,x,1.29,z-.55,.84,.09,.41,['#d1a16d']);
+    box(list,x,1.67,z,1.13,.17,1.05,canopy);
   } else {
     box(list,x,.10,z,1.7,.20,1.45,bark);
     box(list,x,.21,z,1.42,.035,1.22,['#684e35']);
@@ -455,7 +627,8 @@ function fox(list) {
   const time=performance.now();
   const hop=!reducedMotion.matches && state.action==='Brincando'?Math.max(0,Math.sin(time/65))*.16:0;
   const sniff=state.action==='Farejando' ? .25 : 0;
-  const headDown=sleeping ? .16 : sniff;
+  const chewing=state.action==='Comendo';
+  const headDown=chewing?(reducedMotion.matches?.13:.13+Math.sin(time/68)*.035):sleeping?.16:state.energy<=27?.10:sniff;
   const wag=greeting&&!reducedMotion.matches?Math.sin(time/73)*.45:0;
   const c=Math.cos(visual.angle),s=Math.sin(visual.angle);
   shadow(list,visual.x,visual.z,.53,.44);
@@ -526,10 +699,28 @@ function draw() {
   ctx.fillStyle=sky;
   ctx.fillRect(0,0,width,height);
   const view=cameraView();
-  const water=hasPond(state.buildings);
-  const places=[...wildlife,...state.buildings];
+  const showFox=revision!==null;
+  foxTarget=showFox?projectPoint(view,visual,width,height,sy,cy):null;
+  const ground=buildType&&canCare()&&!returning&&buildPointer&&groundAt(buildPointer);
+  const spot=ground&&{x:Math.round(ground.x),z:Math.round(ground.z)};
+  const preview=spot&&projectPoint(view,spot,width,height,sy,cy,0);
+  buildPreview.hidden=!preview;
+  if(preview) {
+    buildPreview.style.left=preview.x+'px';
+    buildPreview.style.top=preview.y+'px';
+    buildPreview.dataset.valid=String(canPlaceBuilding(state,spot)&&(buildType!=='horta'||state.seeds>0));
+  }
+  ui.cue(state,foxTarget,performance.now());
+  if(!foxTarget||!canCare()||returning) foxCard.hidden=true;
+  if(!foxCard.hidden) {
+    const half=foxCard.offsetWidth/2+8;
+    foxCard.style.left=Math.max(half,Math.min(width-half,foxTarget.x))+'px';
+    foxCard.style.top=Math.max(60,foxTarget.y-foxTarget.radius)+'px';
+  }
+  const places=worldBuildings(state);
+  const water=hasPond(places);
   const model=drawWorldModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now(),
-    water,places,seeds:seedSpots,daylight,readOnly:!canCare()||returning});
+    water,places,seeds:seedSpots,daylight,showFox,readOnly:!canCare()||returning});
   if(model) {
     // Match the existing controls' right-facing projection.
     ctx.save();
@@ -553,7 +744,7 @@ function draw() {
   seedMeshes.forEach((faces,index)=>{
     if(state.seedReady[index]<=state.time) scene.push(...faces);
   });
-  fox(scene);
+  if(showFox) fox(scene);
   const {focal,sp,cp}=view;
   const viewKey=[view.x,view.y,view.z,focal,sp,width,height,water];
   function project(faces) {
@@ -655,9 +846,9 @@ async function updateSuzanoWeather() {
   showSuzano();
 }
 
-function syncSuzano() {
-  state.suzanoClock=true;
-  if(weather) state.suzanoWeather=weather;
+function syncSuzano(target=state) {
+  target.suzanoClock=true;
+  if(weather) target.suzanoWeather=weather;
 }
 
 showSuzano();
@@ -675,6 +866,7 @@ function frame(time) {
   if(!document.hidden&&canCare()) syncSuzano();
   if(!document.hidden) catchUp();
   if(canCare() && !returning && !document.hidden && advance(state,now)) updateStatus();
+  researchNow();
   const blend=1-Math.exp(-dt*9);
   visual.x+=(state.x-visual.x)*blend;
   visual.z+=(state.z-visual.z)*blend;
@@ -684,8 +876,7 @@ function frame(time) {
     save();
     lastSave=now;
   }
-  feed.disabled=returning||!canCare();
-  play.disabled=returning||!canCare();
+  ui.role(owner,revision!==null,returning||busy);
   for(const button of buildButtons) button.disabled=returning||!canCare();
   draw();
   requestAnimationFrame(frame);
@@ -715,53 +906,44 @@ async function startCloud() {
   async function refresh() {
     const snapshot=await cloud.read();
     if(snapshot&&snapshot.revision!==revision) {
+      const first=revision===null;
       state=upgrade(snapshot.state);
+      savedAbsences=state.absences??[];
       syncSuzano();
       revision=snapshot.revision;
-      updateStatus();
+      if(first) {
+        Object.assign(visual,{x:state.x,z:state.z,angle:state.angle});
+        Object.assign(camera,{x:state.x,z:state.z});
+        lastVoiceEvent=state.events?.[0];
+      }
     }
+    ui.arrival(revision===null?'empty':'ready');
+    updateStatus();
     login.hidden=owner;
     logout.hidden=!owner;
     publishButton.hidden=!owner||revision!==null||!localSave;
     status.textContent=revision===null?
       (owner&&!localSave?'Abra o jogo no navegador que guarda o progresso original.':'Aguardando a primeira publicação do progresso.'):
       owner?'Você pode cuidar da raposinha.':'Modo visitante · progresso compartilhado.';
+    refreshConversations(state,owner);
   }
 
-  async function publish(snapshot,expectedRevision) {
-    if(publishing) return;
-    publishing=true;
+  async function connect() {
+    ui.arrival('loading');
     try {
-      const next=await cloud.publish(snapshot,expectedRevision);
-      if(next===null) {
-        const previous=revision;
-        revision=null;
-        // Keep the old revision if reading fails, so care does not stop.
-        try { await refresh(); } catch(error) { revision=previous; throw error; }
-        status.textContent='Outro aparelho atualizou a raposinha. Carreguei a versão mais recente.';
-      } else {
-        revision=next;
-      }
-    } catch(error) {
-      if(error.code==='23505') { await refresh(); return; }
-      status.textContent='Não consegui publicar agora. Confira a conexão e a conta.';
-    } finally {
-      publishing=false;
+      cloud=await openCloud();
+      owner=await cloud.isOwner();
+      await refresh();
+    } catch {
+      status.textContent='O progresso compartilhado está indisponível.';
+      ui.arrival('error');
     }
   }
-
-  try {
-    cloud=await openCloud();
-    owner=await cloud.isOwner();
-    lastVoiceEvent=state.events?.[0];
-    await refresh();
-  } catch {
-    status.textContent='O progresso compartilhado está indisponível.';
-    return;
-  }
+  ui.retry(()=>void connect());
 
   form.onsubmit=async event=>{
     event.preventDefault();
+    if(!cloud) {await connect();if(!cloud) return;}
     const data=new FormData(form);
     busy=true;
     try {
@@ -779,6 +961,10 @@ async function startCloud() {
   };
   logout.onclick=async ()=>{
     if(publishing) return;
+    if(pendingCareActions.length) {
+      await publishProgress();
+      if(pendingCareActions.length) return;
+    }
     try {
       await cloud.signOut();
       location.reload();
@@ -790,11 +976,14 @@ async function startCloud() {
     if(busy||!owner||revision!==null||!localSave) return;
     busy=true;
     try {
-      await publish(localState,null);
-      if(revision!==null) {
-        revision=null;
-        await refresh();
+      try {
+        await cloud.publish(localState,null);
+      } catch(error) {
+        if(error.code!=='23505') throw error;
       }
+      await refresh();
+    } catch {
+      status.textContent='Não consegui publicar agora. Confira a conexão e a conta.';
     } finally {
       busy=false;
     }
@@ -804,14 +993,49 @@ async function startCloud() {
       savePending=true;
       return;
     }
-    do {
-      savePending=false;
-      await publish(structuredClone(state),revision);
-    } while(savePending&&canCare());
+    publishing=true;
+    try {
+      let rebased=false;
+      do {
+        savePending=false;
+        const actionCount=pendingCareActions.length;
+        const outgoing=structuredClone(state);
+        const next=await cloud.publish(outgoing,revision);
+        if(next!==null) {
+          revision=next;
+          savedAbsences=outgoing.absences??[];
+          notebook.refresh();
+          pendingCareActions.splice(0,actionCount);
+          status.textContent='Você pode cuidar da raposinha.';
+          rebased=false;
+          continue;
+        }
+        if(rebased) {
+          status.textContent='O progresso mudou de novo no servidor. Vou tentar salvar no próximo ciclo.';
+          break;
+        }
+        const latest=await cloud.read();
+        if(!latest) throw new Error('Progresso compartilhado indisponível');
+        const updated=upgrade(latest.state);
+        savedAbsences=updated.absences??[];
+        syncSuzano(updated);
+        const rejectedBuilding=replayCareActions(updated,pendingCareActions,state.savedAt);
+        state=updated;
+        revision=latest.revision;
+        updateStatus();
+        if(rejectedBuilding) announce('O espaço ou a semente já não estão disponíveis.');
+        savePending=rebased=true;
+      } while(savePending&&canCare());
+    } catch {
+      status.textContent='Não consegui salvar agora. Vou tentar de novo enquanto esta aba estiver aberta.';
+    } finally {
+      publishing=false;
+    }
   };
 
+  void connect();
   setInterval(async ()=>{
-    if(document.hidden||busy||returning||publishing) return;
+    if(!cloud||document.hidden||busy||returning||publishing) return;
     try {
       if(!owner||revision===null) await refresh();
     } catch {
@@ -824,5 +1048,5 @@ updateStatus();
 catchUp();
 if(!returning) save();
 if(cloudConfigured) startCloud();
-else announce('Progresso compartilhado indisponível.');
+else ui.arrival('error');
 requestAnimationFrame(frame);

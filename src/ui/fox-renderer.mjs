@@ -1,4 +1,6 @@
+import {foxHome} from '../sim/cabin-life.mjs';
 import {faunaPose,stepFauna} from '../sim/fauna.mjs';
+import {activeRipples} from '../sim/investigation.mjs';
 export async function loadWorldRenderer() {
   const [T,{GLTFLoader}]=await Promise.all([import('three'),import('three/addons/loaders/GLTFLoader.js')]);
   const loader=new GLTFLoader();
@@ -37,6 +39,15 @@ export async function loadWorldRenderer() {
   const templates=Object.fromEntries(['HortaModelo','FrutasModelo','TocaModelo','AbrigoModelo','SementeModelo']
     .map(name=>[name,clearing.getObjectByName(name)]));
   if(!waterModel||!ripples||Object.values(templates).some(item=>!item)) throw Error('Cenário incompleto.');
+  const shoreWaveGeometry=new T.RingGeometry(.89,1,28);
+  shoreWaveGeometry.rotateX(-Math.PI/2);
+  const shoreWaves=[0,1,2].map(()=>{
+    const wave=new T.Mesh(shoreWaveGeometry,new T.MeshBasicMaterial({
+      color:'#b6e2db',transparent:true,opacity:.55,depthWrite:false
+    }));
+    scene.add(wave);
+    return wave;
+  });
   for(const item of Object.values(templates)) item.removeFromParent();
   function lighting(node) {
     if(!node.isMesh) return;
@@ -75,6 +86,29 @@ export async function loadWorldRenderer() {
   rustlingLeaf.scale.set(1,.18,.56);
   rustlingLeaf.visible=false;
   scene.add(rustlingLeaf);
+  function block(group,color,x,y,z,w,h,d,emissive=0) {
+    const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,emissive}));
+    mesh.position.set(x,y,z);
+    group.add(mesh);
+  }
+  const computer=new T.Group();
+  block(computer,0x693e2b,0,.22,.47,1,.44,.36);
+  block(computer,0x263c3e,0,.66,.54,.57,.39,.12);
+  block(computer,0x799e8e,0,.66,.472,.49,.31,.025,0x3c7368);
+  block(computer,0xccbb8e,0,.46,.35,.35,.035,.14);
+  const birdCabin=new T.Group();
+  const roof=templates.TocaModelo.clone();
+  roof.position.y=.86;
+  roof.scale.setScalar(.64);
+  birdCabin.add(roof);
+  for(const x of [-.35,.35]) block(birdCabin,0x64452f,x,.46,0,.15,.92,.18);
+  block(birdCabin,0xb48a5c,0,1.25,-.2,.89,.71,.38);
+  const entrance=new T.Mesh(new T.CircleGeometry(.17,14),new T.MeshStandardMaterial({color:0x30271f,side:T.DoubleSide}));
+  entrance.position.set(0,1.37,-.401);
+  birdCabin.add(entrance);
+  block(birdCabin,0xd1a16d,0,1.29,-.55,.84,.09,.41);
+  templates.CasaPassaros=birdCabin;
+
   const objects=new Map();
   function place(id,kind,x,z) {
     if(!objects.has(id)) {
@@ -86,6 +120,11 @@ export async function loadWorldRenderer() {
         fruits.name='Frutas visíveis';
         fruits.traverse(lighting);
         object.add(fruits);
+      }
+      if(kind==='TocaModelo'&&x===foxHome.x&&z===foxHome.z) {
+        const terminal=computer.clone();
+        terminal.traverse(lighting);
+        object.add(terminal);
       }
       scene.add(object);
       objects.set(id,object);
@@ -118,10 +157,19 @@ export async function loadWorldRenderer() {
     return preview;
   }
 
-  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,readOnly}) {
+  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,showFox,readOnly}) {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
+    const activeSpot=water&&activeRipples(state);
+    shoreWaves.forEach((wave,index)=>{
+      wave.visible=Boolean(activeSpot);
+      if(!activeSpot) return;
+      const progress=((reducedMotion.matches?0:time/1700)+index/3)%1;
+      wave.position.set(activeSpot.x,.044+index*.0003,activeSpot.z);
+      wave.scale.setScalar(.12+progress*.36);
+      wave.material.opacity=.55*(1-progress);
+    });
     const cue=state.rustle;
     rustlingLeaf.visible=Boolean(cue);
     if(cue) {
@@ -136,7 +184,7 @@ export async function loadWorldRenderer() {
     const active=new Set();
     for(const {type,x,z} of places) {
       const id=`${type}:${x}:${z}`;
-      const kind=type==='horta'?'HortaModelo':'TocaModelo';
+      const kind=type==='horta'?'HortaModelo':type==='birdhouse'?'CasaPassaros':'TocaModelo';
       const object=place(id,kind,x,z);
       if(type==='horta') object.getObjectByName('Frutas visíveis').visible=(state.stores[id]??0)<=state.time;
       active.add(id);
@@ -166,18 +214,23 @@ export async function loadWorldRenderer() {
     const watchingAnimal=state.action==='Observando a clareira';
     const stalking=state.action==='Espreitando no capim';
     const sniffing=state.action==='Farejando'||stalking;
+    const playing=state.action==='Brincando';
     const jump=state.action==='Dando um bote'&&!reducedMotion.matches?
       Math.sin(Math.PI*T.MathUtils.clamp(1-((state.activity?.until??state.time)-state.time
-        -Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)))/.65,0,1))*.45:0;
+        -Math.min(.5,Math.max(0,(Date.now()-state.savedAt)/1000)))/.65,0,1))*.45:playing&&!reducedMotion.matches?Math.max(0,Math.sin(time/85))*.15:0;
     const alert=state.action==='Em alerta';
     const running=state.action==='Correndo para buscar frutas';
     const swing=moving&&!lying?(running?.67:.38):0;
+    model.visible=showFox;
     model.position.set(visual.x,jump,visual.z);
     model.rotation.y=visual.angle;
     root.position.y=smooth(root.position.y,lying?-.33:stalking?-.14:swing&&!reducedMotion.matches?Math.max(0,Math.sin(phase*2))*.055:0);
     root.scale.z=smooth(root.scale.z,alert?1.09:1);
     head.position.y=smooth(head.position.y,neck-(lying?.16:sniffing?.22:0)+(alert?.09:0));
-    head.rotation.x=smooth(head.rotation.x,sniffing?.62:sleeping?.28:watching?.16:watchingAnimal?.09:alert?-.17:0);
+    const chewing=state.action==='Comendo';
+    const tired=state.energy<=27;
+    const chew=reducedMotion.matches?.32:.34+Math.sin(time/68)*.12;
+    head.rotation.x=smooth(head.rotation.x,chewing?chew:sniffing?.62:sleeping?.28:watching?.16:watchingAnimal?.09:alert?-.17:tired?.19:0);
     const lakeHeading=Math.atan2(pond.x-visual.x,pond.z-visual.z)-visual.angle;
     const look=T.MathUtils.clamp(Math.atan2(Math.sin(lakeHeading),Math.cos(lakeHeading)),-.85,.85);
     head.rotation.y=smooth(head.rotation.y,watching?look:sleeping?.36:0);

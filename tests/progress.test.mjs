@@ -12,18 +12,19 @@ test('não roda com menos de um minuto ou save inválido', () => {
   assert.equal(runUnattended({savedAt:'x'},minute*5),null);
 });
 
-test('cada execução simula no máximo 10 minutos', () => {
+test('a recuperação processa no máximo 30 minutos sem saltar passos', () => {
   const state=runUnattended(save(0),5*60*minute);
-  assert.equal(state.savedAt,10*minute);
-  assert.equal(state.absences[0].seconds,600);
+  assert(state.savedAt>=5*minute&&state.savedAt<=30*minute);
+  assert.equal(state.time,state.savedAt/1000);
+  assert.equal(state.absences[0].seconds,state.time);
   assert.equal(state.suzanoClock,true);
 });
 
 test('execuções no mesmo dia somam na mesma ausência', () => {
   const first=runUnattended(save(0),60*minute);
   const second=runUnattended(first,60*minute);
-  assert.equal(second.savedAt,20*minute);
-  assert.equal(second.absences[0].seconds,1200);
+  assert(second.savedAt>first.savedAt);
+  assert.equal(second.absences[0].seconds,second.time);
   assert.equal(second.absences.length,first.absences.length);
 });
 

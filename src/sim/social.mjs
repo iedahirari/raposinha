@@ -1,8 +1,32 @@
 import {faunaPose} from './fauna.mjs';
 import {distance} from './navigation.mjs';
+import {researchTopics} from './cabin-life.mjs';
 
 const names={frog:'o sapinho',bird:'um pássaro',fish:'um peixe'};
 export const friendName=animal=>names[animal.kind];
+const origins=['da vitória-régia do lago','do poleiro perto da margem',
+  'do poleiro perto do arbusto silvestre','do poleiro perto da toca',
+  'do lado leste do lago','do lado sul do lago','do lado norte do lago'];
+const firstSounds=['Lu','Li','Na','Mi','Ta','Aru'];
+const lastSounds=['ma','ri','lu','na','mi','vi','ra'];
+
+export function chooseIdentity(animals,index) {
+  const animal=animals[index];
+  if(animal.identity) return animal.identity;
+  const concepts=animal.worldLearning?.concepts??{};
+  const inspiration=['água','árvores','grama','chuva'].sort((a,b)=>
+    (concepts[b]?.visits??0)-(concepts[a]?.visits??0)).find(cue=>concepts[cue]?.visits>0);
+  const place=origins[index]??'da clareira';
+  let preference=animal.seed>>>0;
+  for(const letter of inspiration??place) preference=(Math.imul(preference,31)+letter.codePointAt(0))>>>0;
+  const count=firstSounds.length*lastSounds.length;
+  const used=new Set(animals.map(other=>other.identity?.name));
+  for(let offset=0;offset<count;offset++) {
+    const choice=(preference+offset)%count;
+    const name=firstSounds[Math.floor(choice/lastSounds.length)]+lastSounds[choice%lastSounds.length];
+    if(!used.has(name)) return animal.identity={name,origin:place,inspiration};
+  }
+}
 
 function meet(animal,id,time) {
   animal.acquaintances??={};
@@ -26,16 +50,31 @@ export function socializeFauna(animals,time,water) {
   }
 }
 
-export function shareCompany(state,index) {
+export function isTrustedFriend(friend) {
+  return (friend?.trust??(friend?.meetings>=3?4:friend?.meetings??0))>=4;
+}
+
+export function shareCompany(state,index,place) {
   const animal=state.animals[index];
   state.social??={company:55,friends:{}};
   const previous=state.social.friends[index];
   if(previous&&state.time-previous.last<45) return false;
   const meetings=(previous?.meetings??0)+1;
-  state.social.friends[index]={...previous,meetings,last:state.time,atShore:previous?.atShore??false};
-  state.social.company=Math.min(100,state.social.company+(meetings>=3?32:18));
+  const {phase,rain,hearsWater}=state.perception??{};
+  const moment=place?{place,phase,rain,hearsWater}:undefined;
+  const previousMoment=previous?.lastMoment;
+  const different=moment&&previousMoment&&(moment.place!==previousMoment.place||
+    moment.rain!==previousMoment.rain||moment.phase!==previousMoment.phase);
+  const earned=!previous||different||state.time-previous.last>=120;
+  const trust=(previous?.trust??(isTrustedFriend(previous)?4:previous?.meetings??0))+
+    (earned?(different?2:1):0);
+  const friend={...previous,meetings,trust,last:state.time,lastMoment:moment??previousMoment,
+    atShore:Boolean(previous?.atShore||place==='margem do lago')};
+  state.social.friends[index]=friend;
+  state.social.company=Math.min(100,state.social.company+(isTrustedFriend(friend)?32:18));
   meet(animal,'fox',state.time);
-  return meetings===3;
+  if(state.time>=animal.arrive) animal.next=Math.max(animal.next??state.time,state.time+3);
+  return !isTrustedFriend(previous)&&isTrustedFriend(friend);
 }
 
 const newsLifetime=90;
@@ -58,34 +97,149 @@ export function noticeFood(animals,buildings,stores,time) {
 
 export function foodHint(state,id) {
   const news=state.foodTips?.[id];
-  return news&&state.time-news.seen<newsLifetime?news:null;
+  if(!news||state.time-news.seen>=newsLifetime) return null;
+  const results=state.memoryGraph?.[`pistas:${news.from}`]??[];
+  const confirmed=results.filter(edge=>edge.outcome==='confirmada').length;
+  const trust=(confirmed+1)/(results.length+2);
+  const freshness=1-(state.time-news.seen)/newsLifetime;
+  return {...news,weight:24*trust*freshness};
+}
+
+// A raposinha ensina aos amigos o que leu no computador da toca. Cada animal guarda as lições
+// em animal.lessons, e isso muda um pouco o comportamento dele (veja fauna.mjs).
+const lessonReplies={frog:'Não sabia disso! Vou pensar nisso quando estiver na água.',
+  bird:'Que interessante! Vou prestar atenção nisso quando voar.',
+  fish:'Daqui do lago eu nunca tinha pensado nisso.'};
+
+export function firstSentence(text,limit=160) {
+  const sentence=(text??'').trim().split(/(?<=[.!?])\s/u)[0]??'';
+  return sentence.length>limit?sentence.slice(0,limit).replace(/\s+\S*$/u,'')+'…':sentence;
+}
+
+export function teachFriend(state,animal,friend) {
+  if(!friend?.name||(friend.meetings??0)<2) return null;
+  const known=new Set((animal.lessons??[]).map(item=>item.topic));
+  const finding=(state.research?.findings??[]).find(item=>!known.has(item.topic));
+  if(!finding) return null;
+  const lesson={topic:finding.topic,subject:researchTopics[finding.topic]?.subject??finding.title,
+    fact:firstSentence(finding.summary),time:state.time};
+  (animal.lessons??=[]).push(lesson);
+  return lesson;
 }
 
 export function talkToFox(state,index) {
+  return talkToFoxWithTurns(state,index)?.message??null;
+}
+
+export function talkToFoxWithTurns(state,index) {
   const animal=state.animals[index];
   const friend=state.social.friends[index];
   if(state.time<(friend.nextTalk??0)) return null;
+  const identity=chooseIdentity(state.animals,index);
+  const speaker=friend.name??{frog:'Sapinho',bird:'Pássaro',fish:'Peixe'}[animal.kind];
+  const answer=(turns,seconds,topic)=>{
+    friend.nextTalk=state.time+seconds;
+    return {message:turns.map(turn=>`${turn.speaker}: “${turn.text}”`).join(' '),topic,turns};
+  };
+  const exchange=(fox,reply,seconds=75,label=speaker,topic)=>{
+    return answer([{speaker:'Raposinha',text:fox},{speaker:label,text:reply}],seconds,topic);
+  };
   const asking=state.hunger>=35;
   const news=animal.foodNews;
   const fresh=news&&state.time-news.seen<newsLifetime;
-  if(fresh&&!foodHint(state,news.id)) {
+  const results=state.memoryGraph?.[`pistas:${index}`]??[];
+  const checked=fresh&&results.some(edge=>edge.place===news.id&&edge.seen===news.seen);
+  if(fresh&&!checked&&!foodHint(state,news.id)) {
     state.foodTips??={};
     state.foodTips[news.id]={seen:news.seen,from:index};
     state.memory[news.id]??={...news.garden,uses:0};
-    friend.nextTalk=state.time+60;
-    const reply=`“Vi frutas em ${news.garden.name} há pouco.”`;
-    return asking?`Perguntei ao pássaro onde tinha comida. Ele respondeu: ${reply}`:
-      `O pássaro me chamou para avisar: ${reply}`;
+    const reply=`Vi frutas neste lugar há pouco: ${news.garden.name}.`;
+    if(asking) return exchange('Você viu frutas por aqui?',reply,60,speaker,'food-question');
+    return answer([{speaker,text:reply},{speaker:'Raposinha',text:'Vou me lembrar desse lugar.'}],60);
   }
-  if(asking&&animal.kind==='bird'&&!fresh) {
-    friend.nextTalk=state.time+90;
-    return 'Perguntei ao pássaro se tinha visto comida. Ele respondeu: “Ainda não vi frutas por aqui hoje.”';
+  if(!friend.name&&identity) {
+    friend.name=identity.name;
+    friend.origin=identity.origin;
+    return exchange('Como você gosta de ser chamado? De onde você veio?',
+      `Pode me chamar de ${identity.name}. Vim ${identity.origin}.`,60,identity.name);
   }
-  if(!friend.nextTalk) {
-    friend.nextTalk=state.time+60;
-    const greeting={frog:'“Oi! Gosto de ficar perto da água.”',bird:'“Oi! Posso te avisar se vir frutas quando eu voar.”',
-      fish:'“Oi! Daqui da água eu vejo você passar pela margem.”'};
-    return `Cumprimentei ${friendName(animal)}. Ele respondeu: ${greeting[animal.kind]}`;
+  const discovery=animal.investigation?.discovery;
+  const discoveryKey=discovery&&`${discovery.context}|${discovery.place}|${discovery.good}`;
+  if(discovery&&friend.meetings>=2&&state.time-discovery.time<1500&&
+      !(friend.sharedDiscoveries??[]).includes(discoveryKey)) {
+    (friend.sharedDiscoveries??=[]).push(discoveryKey);
+    return {...answer([
+      {speaker,text:`Fui conferir ${discovery.place}. ${discovery.result}`},
+      {speaker:'Raposinha',text:'Será que vou perceber a mesma coisa quando passar por lá?'}
+    ],75,'field-discovery'),sharedQuestion:discovery.question};
+  }
+  const waiting=animal.lastMeetingWait;
+  const waitingTopic=waiting&&`${waiting.context}:${waiting.found}`;
+  if(waiting&&!(friend.waitingTopics??[]).includes(waitingTopic)&&state.time-waiting.time<600) {
+    (friend.waitingTopics??=[]).push(waitingTopic);
+    const when=waiting.context.endsWith('depois da chuva')?'depois da chuva':'nesse horário';
+    return waiting.found?
+      answer([{speaker,text:`Voltei a um lugar onde já encontrei você ${when}. Que bom que apareceu!`},
+        {speaker:'Raposinha',text:'Que bom te ver de novo! Posso ficar um pouco por aqui.'}],75):
+      answer([{speaker,text:'Esperei um pouco onde a gente já se encontrou. Como você não apareceu, segui meu caminho.'},
+        {speaker:'Raposinha',text:'Dessa vez a gente se encontrou aqui. Que bom te ver.'}],75);
+  }
+  const report=results.find(edge=>edge.intention==='check-tip'&&edge.time>(friend.lastTipReport??-1));
+  if(report) {
+    friend.lastTipReport=report.time;
+    return report.outcome==='confirmada'?
+      exchange('Encontrei as frutas que você me contou. Obrigada pela pista!',
+        'Que bom que você encontrou! Se eu vir mais frutas, eu aviso.') :
+      exchange('Quando cheguei lá, já não tinha mais fruta.',
+        'Entendi. Da próxima vez eu te conto há quanto tempo passei por lá.');
+  }
+  if(state.perception?.rain&&!friend.talkedAboutRain) {
+    friend.talkedAboutRain=true;
+    const reply={frog:'Gosto de ficar perto da água quando chove.',bird:'Prefiro pousar enquanto as gotas caem.',
+      fish:'Daqui de baixo eu vejo as gotas mexerem com a água.'};
+    return exchange('O que você percebe quando chove?',reply[animal.kind]);
+  }
+  if(isTrustedFriend(friend)&&!friend.talkedAsFriends) {
+    friend.talkedAsFriends=true;
+    return answer([{speaker,text:'Que bom que você voltou. Quer ficar por aqui um pouco?'},
+      {speaker:'Raposinha',text:'Quero. Gostei de ficar com você da última vez.'}],75);
+  }
+  const lesson=teachFriend(state,animal,friend);
+  if(lesson) return answer([{speaker:'Raposinha',text:`Li no computador da toca sobre ${lesson.subject}: ${lesson.fact}`},
+    {speaker,text:lessonReplies[animal.kind]}],75,'cabin-teach');
+  const finding=state.research?.findings.find(item=>item.topic===animal.kind&&item.observed);
+  if(finding&&isTrustedFriend(friend)&&!friend.discussedResearch) {
+    friend.discussedResearch=true;
+    const subject={frog:'sapos e água',bird:'ninhos de pássaros',fish:'peixes'}[animal.kind];
+    const reply={frog:'Podemos ir até a margem e observar juntos.',
+      bird:'Podemos olhar a entrada da casa dos pássaros quando eu pousar por lá.',
+      fish:'Fique na beira do lago que eu subo pertinho da superfície.'}[animal.kind];
+    return exchange(`Li sobre ${subject} na toca. Você me mostra o que vê aqui na clareira?`,reply,
+      75,speaker,'cabin-research');
+  }
+  const moment=friend.lastMoment;
+  if(friend.meetings>=2&&friend.last===state.time&&moment?.place==='margem do lago'&&
+    typeof moment.rain==='boolean'&&typeof moment.hearsWater==='boolean'&&
+    (moment.hearsWater||friend.lakeTalk)) {
+    const observation=`${moment.rain}:${moment.hearsWater}`;
+    const previous=friend.lakeTalk;
+    const heard=previous?.heard??[];
+    if(!heard.includes(observation)) {
+      friend.lakeTalk={rain:moment.rain,hearsWater:moment.hearsWater,heard:[...heard,observation]};
+      if(!previous) return exchange('Será que o lago faz esse mesmo barulho quando o tempo muda?',
+        'Vamos ficar por aqui um pouco para escutar.',75,speaker,'shared-lake');
+      const prompt=previous.rain!==moment.rain?
+        (moment.rain?'Da outra vez estava sem chuva. Você ainda ouve o lago com essas gotas?':
+          'Da outra vez estava chovendo. Você consegue ouvir melhor a água agora?'):
+        'Lembra de quando paramos para escutar o lago? O que você ouve agora?';
+      const reply=moment.hearsWater?'Daqui eu consigo ouvir a água. Vamos ficar mais um pouco.':
+        'Dessa vez eu mal ouço a água daqui. Vou ficar quietinha para tentar escutar.';
+      return answer([{speaker,text:prompt},{speaker:'Raposinha',text:reply}],75,'shared-lake');
+    }
+  }
+  if(asking&&animal.kind==='bird'&&!fresh&&state.time>=(friend.nextFoodQuestion??0)) {
+    friend.nextFoodQuestion=state.time+480;
+    return exchange('Você encontrou frutas enquanto voava?','Não tenho uma pista recente de frutas.',90,speaker,'food-question');
   }
   return null;
 }
