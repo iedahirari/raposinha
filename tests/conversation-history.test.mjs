@@ -31,3 +31,13 @@ test('legacy conversation records merge without duplicates and keep verified tim
     [epoch+10_000,undefined,'Você viu frutas?'],[epoch+20_000,true,undefined]
   ]);
 });
+
+test('loading a compacted snapshot does not put archived conversations back in the live history',()=>{
+  const state=fresh(epoch);
+  const older={time:1,type:'conversa',message:'Conversa arquivada'};
+  const newer={time:2,type:'conversa',message:'Conversa recente'};
+  state.hasConversationArchive=true;
+  state.events=[older];
+  state.conversationHistory=[newer];
+  assert.deepEqual(recentConversations(upgrade(state)).map(item=>item.message),[newer.message]);
+});

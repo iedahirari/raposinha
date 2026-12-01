@@ -25,12 +25,18 @@ export async function openCloud() {
     async read() {
       return check(await row().select('revision,state').eq('id',1).maybeSingle());
     },
+    async olderConversations(before) {
+      const rows=check(await client.rpc('older_fox_conversations',{
+        before_time:before.time,before_message:before.message
+      }));
+      return rows.map(row=>row.event).reverse();
+    },
     async publish(state,revision) {
       const data={state,revision:revision===null?1:revision+1};
       const query=revision===null?row().insert({id:1,...data}):
         row().update(data).eq('id',1).eq('revision',revision);
-      const saved=check(await query.select('revision').maybeSingle());
-      return saved?.revision??null;
+      const saved=check(await query.select('revision,has_archive:state->hasConversationArchive').maybeSingle());
+      return saved;
     },
     async ask(body) {
       return check(await client.functions.invoke('fox-voice',{body}));

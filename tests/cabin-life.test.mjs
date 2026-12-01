@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {birdPerch,foxHome,nextLead,noticeResearch,wonder} from '../src/sim/cabin-life.mjs';
-import {fresh,tick,worldBuildings} from '../src/sim/simulation.mjs';
+import {fresh,tick,upgrade,worldBuildings} from '../src/sim/simulation.mjs';
 import {stepFauna} from '../src/sim/fauna.mjs';
 import {researchAtComputer} from '../supabase/functions/advance-fox/research.mjs';
 
@@ -39,6 +39,12 @@ test('only a question taken to the computer can produce a sourced result',async 
   assert.equal(await researchAtComputer(state,100,get),true);
   assert.equal(state.research.pending,undefined);
   assert.equal(state.research.findings[0].url,'https://pt.wikipedia.org/wiki/Anura');
+  const note=`Pesquisei na toca: ${state.research.findings[0].question}`;
+  assert.equal(state.events[0].type,'pesquisa');
+  assert.equal(state.knowledge.includes(note),false);
+  state.knowledge.push(note);
+  assert.equal(upgrade(state).knowledge.includes(note),false);
+  assert.equal(state.research.findings.length,1);
   noticeResearch(state,'frog');
   assert.equal(await researchAtComputer(state,200,get),false);
   assert.equal(calls,1);

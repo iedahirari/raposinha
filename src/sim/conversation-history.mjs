@@ -1,6 +1,6 @@
 export function collectConversationHistory(state) {
   const history=new Map();
-  const sources=[
+  const sources=state.hasConversationArchive?[state.conversationHistory]:[
     ...(state.absences??[]).map(session=>session.entries),
     state.events,
     state.conversationHistory

@@ -60,11 +60,13 @@ export function upgrade(saved) {
   if(state.seeds>0&&!history.some(event=>event.type==='semente')) {
     history.push({time:0,type:'semente',message:seedDiscovery});
   }
+  const researchNotes=new Set((state.research?.findings??[]).map(finding=>`Pesquisei na toca: ${finding.question}`));
   const knowledge=new Set([...history.filter(isKnowledge).map(event=>event.message),
     ...absences.flatMap(absence=>absence.learned??[]).filter(foxMessage)]);
+  const savedKnowledge=[...(state.knowledge??[]).filter(foxMessage),...knowledge];
   const seen=new Set();
   const thoughtMessages=new Set();
-  return {...state,forestDiary:1,identity,traces:state.traces??[],animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set([...(state.knowledge??[]).filter(foxMessage),...knowledge])],
+  return {...state,forestDiary:1,identity,traces:state.traces??[],animals:state.animals??newFauna(state.time,state.rng),knowledge:[...new Set(savedKnowledge.filter(message=>!researchNotes.has(message)))],
     action:state.action==='Observando os bichinhos'?'Observando a clareira':state.action,
     thoughts:state.thoughts?.filter(thought=>{
       if(!foxEvent(thought)||thoughtMessages.has(thought.message)) return false;
