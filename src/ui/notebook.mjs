@@ -109,6 +109,12 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     if(marker&&letter&&dialog.open&&page==='away'&&preference(marker)!==letter.key)
       rememberPreference(marker,letter.key);
     unread.hidden=!marker||!letter||preference(marker)===letter.key;
+    // O botão 📒 do canto abre direto na Carta quando há uma carta nova; senão, nos Pensamentos.
+    const corner=document.querySelector('#return-letter');
+    if(corner) {
+      corner.dataset.notebook=unread.hidden?'thoughts':'away';
+      corner.setAttribute('aria-label',unread.hidden?'Abrir caderninho':'Abrir caderninho: carta nova');
+    }
     if(!dialog.open) return;
     if(!role) {
       content.replaceChildren(element('h3',titles[page]),element('p','O caderno aparece quando o progresso compartilhado estiver disponível.'));

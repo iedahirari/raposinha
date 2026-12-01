@@ -73,7 +73,7 @@ export function makeClearingUI(onEnter) {
     }
     chrome.inert=false;
     showTip();
-    document.querySelector('.clearing-dock [data-notebook]').focus({preventScroll:true});
+    document.querySelector('#return-letter').focus({preventScroll:true});
     onEnter();
   };
   let installPrompt;

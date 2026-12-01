@@ -410,8 +410,10 @@ kbd {
   font-size: .86rem;
 }
 .clearing-dock #feed { background: #e6b86d; color: #2b211b; border-color: #956733; }
-.clearing-dock #fox-menu { position: static; }
-.clearing-dock #fox-menu[aria-expanded="true"] { color: #2b211b; }
+/* 🦊 sozinho no canto inferior esquerdo; a barra de ações fica logo ao lado. */
+#fox-menu { z-index: 2; color: #2b211b; }
+.clearing-dock { left: calc(var(--left) + 3.4rem); }
+.clearing-dock:not(:has(button:not([hidden]))) { display: none; }
 .clearing-popover {
   display: flex;
   gap: .35rem;
@@ -431,7 +433,9 @@ kbd {
 .field-notes :focus-visible,.arrival-card :focus-visible,.clearing-dock :focus-visible { outline-color: #765023; }
 .field-notes button,#notebook button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
 .notebook-dock { z-index: 2; }
-#letter-unread { color: #f6c981; font-size: .76rem; }
+#return-letter { position: relative; font-size: 1.3rem; }
+#letter-unread { position: absolute; top: -.2rem; right: -.2rem; width: .8rem; height: .8rem; border-radius: 50%; background: #e0603a; border: 2px solid #fff6e7; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #visitor-role {
   position: absolute;
   left: var(--left);
