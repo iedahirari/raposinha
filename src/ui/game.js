@@ -1,13 +1,14 @@
 import {birdhouse,foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=audio-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
+import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs';
 import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=cabanas-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=clareira-v2';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=suzano-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=cabanas-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=pesquisas-2';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=caderno-2';
 import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=cabanas-1';
 
 const canvas=document.querySelector('canvas');
@@ -183,6 +184,25 @@ for(const button of filters) button.onclick=()=>{
 
 function save() {
   if(canCare()&&publishProgress) void publishProgress();
+}
+
+// Quando a raposinha chega ao computador, o navegador da dona busca o artigo na hora,
+// sem esperar o próximo ciclo do servidor (que continua cuidando disso com o jogo fechado).
+// O navegador não pode trocar o User-Agent, então a consulta vai só com o sinal de tempo limite.
+let researching=false;
+const browserFetch=(url,{signal,redirect}={})=>fetch(url,{signal,redirect});
+function researchNow() {
+  const pending=state.research?.pending;
+  if(researching||!canCare()||returning||!pending?.atComputer||Date.now()<(pending.retryAt??0)) return;
+  researching=true;
+  researchAtComputer(state,Date.now(),browserFetch).then(done=>{
+    if(!done) return;
+    const finding=state.research.findings[0];
+    announce(`A raposinha terminou a pesquisa: ${finding.question}`);
+    updateStatus();
+    notebook.refresh();
+    save();
+  }).catch(()=>{}).finally(()=>{researching=false;});
 }
 
 function queueCareAction(details) {
@@ -846,6 +866,7 @@ function frame(time) {
   if(!document.hidden&&canCare()) syncSuzano();
   if(!document.hidden) catchUp();
   if(canCare() && !returning && !document.hidden && advance(state,now)) updateStatus();
+  researchNow();
   const blend=1-Math.exp(-dt*9);
   visual.x+=(state.x-visual.x)*blend;
   visual.z+=(state.z-visual.z)*blend;

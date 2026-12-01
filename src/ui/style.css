@@ -180,6 +180,25 @@ kbd {
 .notebook-page blockquote { font: italic 1.25rem/1.45 Georgia, serif; margin: .7rem 0; }
 .notebook-page ul { padding-left: 1.25rem; }
 .notebook-page details { color: inherit; border-color: #c4ad8d; margin-top: .65rem; }
+.notebook-intro { margin: .25rem 0 .75rem; color: #6b5642; font-size: .92rem; }
+.notebook-page .notebook-chips { display: flex; flex-wrap: wrap; gap: .4rem; list-style: none; padding: 0; margin: .5rem 0 .85rem; }
+.notebook-chips li { display: flex; gap: .35rem; align-items: baseline; padding: .25rem .6rem; border: 1px solid #c4ad8d; border-radius: 999px; background: #efe2c8; font-size: .85rem; }
+.notebook-chips span { color: #6b5642; }
+.notebook-chips strong { color: #352a20; }
+.notebook-chips li + li { margin-top: 0; }
+.notebook-section { margin-top: 1rem; }
+.notebook-section h4 { margin: 0 0 .4rem; font: 700 1rem Georgia, serif; color: #4a3626; }
+.notebook-empty { color: #7a6450; font-style: italic; margin: .25rem 0; }
+.notebook-pending { padding: .7rem .85rem; border: 1px dashed #a58a6c; border-radius: .6rem; background: #f1e5cd; }
+.notebook-question { font: italic 1.05rem/1.4 Georgia, serif; margin: .2rem 0; }
+.notebook-card { padding: .75rem .85rem; margin-top: .6rem; border: 1px solid #d3bf9f; border-radius: .6rem; background: #fbf4e6; }
+.notebook-card h5 { margin: 0; font: 700 1rem Georgia, serif; }
+.notebook-card p { margin: .35rem 0; }
+.notebook-card a { color: #4a5e49; font-weight: 650; }
+.notebook-date { color: #7a6450; font-size: .8rem; margin: .1rem 0 .35rem; }
+.notebook-observed { padding-left: .6rem; border-left: 3px solid #a8c582; }
+.notebook-page details > summary { font-weight: 650; padding: .2rem 0; }
+.notebook-page details details { margin-left: .5rem; }
 
 #keyboard-help {
   position: absolute;
@@ -391,8 +410,10 @@ kbd {
   font-size: .86rem;
 }
 .clearing-dock #feed { background: #e6b86d; color: #2b211b; border-color: #956733; }
-.clearing-dock #fox-menu { position: static; }
-.clearing-dock #fox-menu[aria-expanded="true"] { color: #2b211b; }
+/* 🦊 sozinho no canto inferior esquerdo; a barra de ações fica logo ao lado. */
+#fox-menu { z-index: 2; color: #2b211b; }
+.clearing-dock { left: calc(var(--left) + 3.4rem); }
+.clearing-dock:not(:has(button:not([hidden]))) { display: none; }
 .clearing-popover {
   display: flex;
   gap: .35rem;
@@ -412,7 +433,9 @@ kbd {
 .field-notes :focus-visible,.arrival-card :focus-visible,.clearing-dock :focus-visible { outline-color: #765023; }
 .field-notes button,#notebook button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
 .notebook-dock { z-index: 2; }
-#letter-unread { color: #f6c981; font-size: .76rem; }
+#return-letter { position: relative; font-size: 1.3rem; }
+#letter-unread { position: absolute; top: -.2rem; right: -.2rem; width: .8rem; height: .8rem; border-radius: 50%; background: #e0603a; border: 2px solid #fff6e7; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #visitor-role {
   position: absolute;
   left: var(--left);

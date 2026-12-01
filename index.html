@@ -16,7 +16,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 </script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=pesquisas-2">
+<link rel="stylesheet" href="./src/ui/style.css?v=caderno-2">
 </head>
 <body>
 <main id="game">
@@ -30,9 +30,8 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
     <button id="play" type="button" data-owner hidden>Brincar</button>
     <button id="call-fox" type="button" data-owner hidden>Chamar</button>
     <button id="build-menu" type="button" aria-controls="build-options" aria-expanded="false" data-owner hidden>Construir</button>
-    <button type="button" data-notebook="thoughts" aria-haspopup="dialog">Caderno</button>
-    <button id="fox-menu" type="button" aria-controls="fox-panel" aria-expanded="false">Menu</button>
   </nav>
+  <button id="fox-menu" class="dock-icon" type="button" aria-label="Abrir menu da raposinha" title="Menu" aria-controls="fox-panel" aria-expanded="false"><span aria-hidden="true">🦊</span></button>
   <div id="build-options" class="clearing-popover" hidden>
     <button data-build="toca" aria-pressed="false" type="button">Toca</button>
     <button data-build="horta" aria-pressed="false" type="button">Horta · 1 semente</button>
@@ -106,7 +105,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
     </section>
   </section>
   <nav class="notebook-dock" aria-label="Diário da raposinha">
-    <button id="return-letter" type="button" data-notebook="away" aria-haspopup="dialog">Carta <span id="letter-unread" hidden>• Nova</span></button>
+    <button id="return-letter" class="dock-icon" type="button" data-notebook="thoughts" aria-haspopup="dialog" aria-label="Abrir caderninho" title="Caderninho"><span aria-hidden="true">📒</span><span id="letter-unread" hidden><span class="visually-hidden">Carta nova</span></span></button>
   </nav>
   <dialog id="notebook" aria-labelledby="notebook-title">
     <header class="notebook-heading">
@@ -118,7 +117,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
       <button type="button" data-page="discoveries" aria-pressed="false">Descobertas</button>
       <button type="button" data-page="learning" aria-pressed="false">Aprendizados</button>
       <button type="button" data-page="research" aria-pressed="false">Pesquisas</button>
-      <button type="button" data-page="away" aria-pressed="false">Enquanto você estava fora</button>
+      <button type="button" data-page="away" aria-pressed="false">Carta</button>
     </nav>
     <section id="notebook-page" class="notebook-page"></section>
   </dialog>
