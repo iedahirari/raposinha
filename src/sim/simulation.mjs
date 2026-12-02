@@ -1,3 +1,4 @@
+import {originalBush,wildFruitPatches} from './wild-fruit.mjs';
 import {retireUnrelatedResearch} from './curiosity.mjs';
 import {isDayRest,isFoodSearch,isHungry,needsAfterStep,sleepEnergy,urgentFatigue,urgentHunger} from './fox-needs.mjs';
 import {hearShelterObservation,observeShelter,rainQuestion,restoreRainQuestion,shelterWeight} from './reflection-tree.mjs';
@@ -17,11 +18,11 @@ export {distance,mapRadius,trees,walkable} from './navigation.mjs';
 
 export const stepSeconds=.5;
 
-export const wildlife=[
-  {type:'horta',name:'arbusto silvestre',x:-5,z:2},
-  home
-];
-export const worldBuildings=state=>[...wildlife,...cabinBuildings(state.buildings)];
+export const wildlife=[originalBush,home];
+export function worldBuildings(state) {
+  const occupied=[...wildlife,...cabinBuildings(state.buildings)];
+  return [...occupied,...wildFruitPatches(occupied)];
+}
 const identity={species:'raposa',capabilities:['farejar','correr','observar','descansar']};
 const clamp=value=>Math.max(0,Math.min(100,value));
 const key=({type,x,z})=>`${type}:${x}:${z}`;
@@ -142,9 +143,14 @@ function random(state) {
 function discover(state,buildings,summary) {
   for(const b of buildings) {
     const id=key(b);
-    if(!state.memory[id] && distance(state,b)<=3.5) {
+    if(state.memory[id]) continue;
+    const gap=distance(state,b);
+    const scented=b.wildFruit&&isHungry(state)&&gap<=5.6&&(state.stores[id]??0)<=state.time;
+    if(gap<=3.5||scented) {
       state.memory[id]={...b,uses:0};
-      record(state,`Encontrei um lugar novo na clareira: ${b.name}.`,'lugar',summary);
+      const message=scented?`Farejei frutas e encontrei ${b.name}.`:
+        `Encontrei um lugar novo na clareira: ${b.name}.`;
+      record(state,message,'lugar',summary);
     }
   }
 }
@@ -393,7 +399,7 @@ function finish(state,task,buildings,summary) {
       }
       if(empty) {
         remember(state,task.id,'vazia',{intention:'eat',expected:task.reason?.evidence?.outcome,prediction});
-        record(state,`Encontrei a horta sem frutas: ${existing.name}. Vou procurar em outro lugar.`,'horta vazia',summary);
+        record(state,`Não achei frutas em ${existing.name}. Vou procurar em outro lugar.`,'horta vazia',summary);
         state.activity=null;
         return;
       }
@@ -408,7 +414,7 @@ function finish(state,task,buildings,summary) {
       }
       if(task.kind==='eat') {
         state.hunger=8;
-        state.stores[task.id]=state.time+105;
+        state.stores[task.id]=state.time+(existing.regrowsIn??105);
         record(state,'Comi frutas no local: '+existing.name+'.','refeição',summary);
         if(summary) summary.meals++;
         state.activity={kind:'chew',until:state.time+1.5};

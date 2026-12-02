@@ -1,16 +1,17 @@
+import {wildFruitColors} from '../sim/wild-fruit.mjs';
 import {foodSearchHunger,sleepEnergy,urgentFatigue,urgentHunger} from '../sim/fox-needs.mjs';
 import {foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=arquivo-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
 import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs?v=duvidas-novas-1';
-import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=arvores-e-redes-1';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=frutas-na-clareira-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=arvores-e-redes-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=reflexao-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=arvores-e-redes-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=frutas-na-clareira-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=conversas-vivas-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=arvores-e-redes-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=frutas-na-clareira-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -86,7 +87,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=duvidas-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=frutas-na-clareira-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -597,9 +598,18 @@ function drawPond(scene) {
   }
 }
 
-function structure(list,{x,z,type,stone},hasFruit=true) {
+function structure(list,{x,z,type,stone,wildFruit},hasFruit=true) {
   shadow(list,x+.3,z+.15,1.1,.8);
-  if(stone) {
+  if(wildFruit) {
+    const color='#'+wildFruitColors[wildFruit].toString(16).padStart(6,'0');
+    for(const [dx,y,dz,radius] of [[-.47,.37,-.08,.42],[.04,.58,-.02,.50],[.49,.37,.02,.41],[.09,.37,.34,.37]]) {
+      form(list,x+dx,y,z+dz,radius*2,radius*1.6,radius*2,canopy,dx,roundProfile,7);
+      if(hasFruit) {
+        for(const [bx,by,bz] of [[-.15,.11,.35],[.14,.19,.32],[.06,.34,-.18],[-.12,.12,-.34]])
+          form(list,x+dx+bx*radius/.45,y+by*radius/.45,z+dz+bz*radius/.45,.15,.15,.15,[color],0,roundProfile,5);
+      }
+    }
+  } else if(stone) {
     box(list,x,.5,z-.68,1.2,1,.38,limestone);
     for(const side of [-1,1]) rock(list,x+side*.79,z,.62,1.18,1.65,side*.13);
     form(list,x,1.17,z,2.34,.79,1.88,limestone,0,rockProfile,8);
