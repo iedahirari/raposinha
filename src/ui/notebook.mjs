@@ -264,6 +264,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         for(const doubt of doubts) {
           const entry=element('li');
           entry.append(element('strong',doubt.name),element('p',doubt.question));
+          if(doubt.place) entry.append(element('p',doubt.place,'notebook-date'));
           if(doubt.reading) entry.append(element('p',`Lembrei da pesquisa sobre ${doubt.reading}.`));
           if(doubt.followUp) entry.append(element('p',`Depois, ${doubt.name} me contou o que observou. ${doubt.followUp.result}`));
           entries.append(entry);
