@@ -1,3 +1,4 @@
+import {isHungry} from './fox-needs.mjs';
 import {faunaPose} from './fauna.mjs';
 import {distance} from './navigation.mjs';
 import {researchTopics} from './cabin-life.mjs';
@@ -153,7 +154,7 @@ export function talkToFoxWithTurns(state,index) {
   const exchange=(fox,reply,seconds=75,label=speaker,topic)=>{
     return answer([{speaker:'Raposinha',text:fox},{speaker:label,text:reply}],seconds,topic);
   };
-  const asking=state.hunger>=35;
+  const asking=isHungry(state);
   const news=animal.foodNews;
   const fresh=news&&state.time-news.seen<newsLifetime;
   const results=state.memoryGraph?.[`pistas:${index}`]??[];

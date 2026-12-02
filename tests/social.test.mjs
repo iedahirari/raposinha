@@ -54,7 +54,7 @@ test('a completed contact creates a public conversation and guidance gets a resp
   assert.equal(fox.memoryGraph['margem do lago'][0].companion,0);
 
   const birdIndex=1;
-  fox.hunger=40;
+  fox.hunger=60;
   fox.time=100;
   shareCompany(fox,birdIndex);
   const bird=fox.animals[birdIndex];
@@ -148,4 +148,15 @@ test('friends keep at most 30 recent lessons but never forget the clearing ones'
   assert.equal(animal.lessons.length,31);
   assert(animal.lessons.some(lesson=>lesson.topic==='rain'));
   assert.equal(animal.lessons.at(-1).topic,'wiki:T39');
+});
+
+test('quando está saciada, a raposinha ouve uma dica sem pedir comida',()=>{
+  const fox=Object.assign(fresh(33),{hunger:40,time:100});
+  const birdIndex=1;
+  shareCompany(fox,birdIndex);
+  const garden={type:'horta',name:'arbusto silvestre',x:-5,z:2};
+  fox.animals[birdIndex].foodNews={id:'horta:-5:2',garden,seen:99};
+  const conversation=talkToFox(fox,birdIndex);
+  assert.notEqual(conversation.topic,'food-question');
+  assert.equal(conversation.turns[1].text,'Vou me lembrar desse lugar.');
 });

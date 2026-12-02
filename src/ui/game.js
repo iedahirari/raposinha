@@ -1,3 +1,4 @@
+import {foodSearchHunger,sleepEnergy,urgentFatigue,urgentHunger} from '../sim/fox-needs.mjs';
 import {birdhouse,foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=arquivo-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
@@ -9,7 +10,7 @@ import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=ref
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-reflexao-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=caderno-ux-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=duvidas-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=rotina-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -215,8 +216,10 @@ function queueCareAction(details) {
   return true;
 }
 
-function updateNeed(meter,status,value,active,copy,unit) {
-  const severity=value<=15?'urgent':value<=58?'low':'good';
+function updateNeed(meter,status,value,active,copy,unit,urgentAt,lowAt) {
+  const severity=value<=urgentAt?'urgent':value<=lowAt?'low':'good';
+  meter.low=urgentAt;
+  meter.high=lowAt;
   const description=active||copy[severity];
   meter.value=value;
   meter.parentElement.dataset.severity=severity;
@@ -232,9 +235,9 @@ function updateStatus() {
   action.textContent=state.action??'Explorando a clareira';
   computerStatus.textContent=lastComputerUse(state.research);
   const foodAction=['Comendo','Procurando frutas','Correndo para buscar frutas'].includes(state.action)?state.action:null;
-  const restAction=['Dormindo','Procurando abrigo'].includes(state.action)?state.action:null;
-  updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade');
-  updateNeed(energy,energyStatus,state.energy,restAction,energyCopy,'');
+  const restAction=['Dormindo','Procurando abrigo','Descansando'].includes(state.action)?state.action:null;
+  updateNeed(satiety,satietyStatus,100-state.hunger,foodAction,foodCopy,'de saciedade',100-urgentHunger,100-foodSearchHunger);
+  updateNeed(energy,energyStatus,state.energy,restAction,energyCopy,'',urgentFatigue,sleepEnergy(state.perception?.phase));
   document.querySelector('#profile-affinity').textContent=`${Math.round(state.affinity)}%`;
   document.querySelector('#profile-seeds').textContent=state.seeds;
   document.querySelector('#profile-places').textContent=Object.values(state.memory).filter(place=>place.uses>0).length;
