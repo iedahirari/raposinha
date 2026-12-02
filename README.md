@@ -46,6 +46,8 @@ Existem dois papéis:
 
 Abra **Caderno → Pesquisas** para conferir as perguntas, as fontes e as observações posteriores. No **Menu**, você pode localizar a toca com o computador e a casa dos pássaros.
 
+A [pesquisa de UX do caderninho](docs/ux-caderninho.md) explica como as informações foram distribuídas entre as cinco abas e traz um roteiro de validação com pessoas.
+
 ### Controles no computador
 
 | Controle | Ação |

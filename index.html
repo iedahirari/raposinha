@@ -16,7 +16,7 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 </script>
 <title>Raposa de Pedra</title>
 <meta name="description" content="Explore uma clareira de blocos e faça amizade com uma raposinha de pedra que aprende e tem vida própria.">
-<link rel="stylesheet" href="./src/ui/style.css?v=licoes-1">
+<link rel="stylesheet" href="./src/ui/style.css?v=caderno-ux-1">
 </head>
 <body>
 <main id="game">
@@ -109,17 +109,43 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
   </nav>
   <dialog id="notebook" aria-labelledby="notebook-title">
     <header class="notebook-heading">
-      <h2 id="notebook-title">Caderninho da raposinha</h2>
+      <h2 id="notebook-title" tabindex="-1">Caderninho da raposinha</h2>
       <form method="dialog"><button type="submit" aria-label="Fechar caderninho">Fechar</button></form>
     </header>
-    <nav aria-label="Páginas do caderninho">
-      <button type="button" data-page="thoughts" aria-pressed="true">Pensamentos</button>
-      <button type="button" data-page="discoveries" aria-pressed="false">Descobertas</button>
-      <button type="button" data-page="learning" aria-pressed="false">Aprendizados</button>
-      <button type="button" data-page="research" aria-pressed="false">Pesquisas</button>
-      <button type="button" data-page="away" aria-pressed="false">Carta</button>
+    <nav role="tablist" aria-label="Páginas do caderninho">
+      <button type="button" role="tab" id="notebook-tab-thoughts" data-page="thoughts" aria-controls="notebook-panel-thoughts" aria-selected="true">Pensamentos</button>
+      <button type="button" role="tab" id="notebook-tab-discoveries" data-page="discoveries" aria-controls="notebook-panel-discoveries" aria-selected="false" tabindex="-1">Descobertas</button>
+      <button type="button" role="tab" id="notebook-tab-learning" data-page="learning" aria-controls="notebook-panel-learning" aria-selected="false" tabindex="-1">Aprendizados</button>
+      <button type="button" role="tab" id="notebook-tab-research" data-page="research" aria-controls="notebook-panel-research" aria-selected="false" tabindex="-1">Pesquisas</button>
+      <button type="button" role="tab" id="notebook-tab-away" data-page="away" aria-controls="notebook-panel-away" aria-selected="false" tabindex="-1">Carta</button>
     </nav>
-    <section id="notebook-page" class="notebook-page"></section>
+    <div id="notebook-page" class="notebook-page">
+      <section id="notebook-panel-thoughts" role="tabpanel" aria-labelledby="notebook-tab-thoughts" tabindex="0">
+        <h3>Pensamentos</h3>
+        <div data-notebook-content></div>
+      </section>
+      <section id="notebook-panel-discoveries" role="tabpanel" aria-labelledby="notebook-tab-discoveries" tabindex="0" hidden>
+        <h3>Descobertas</h3>
+        <div data-notebook-content></div>
+      </section>
+      <section id="notebook-panel-learning" role="tabpanel" aria-labelledby="notebook-tab-learning" tabindex="0" hidden>
+        <h3>Aprendizados</h3>
+        <div data-notebook-content></div>
+      </section>
+      <section id="notebook-panel-research" role="tabpanel" aria-labelledby="notebook-tab-research" tabindex="0" hidden>
+        <h3>Pesquisas na toca</h3>
+        <div class="notebook-search">
+          <label for="notebook-research-search">Buscar pesquisas concluídas</label>
+          <input id="notebook-research-search" type="search" placeholder="Ex.: nuvens, chuva, lago">
+          <p id="notebook-research-count" role="status" class="notebook-date"></p>
+        </div>
+        <div data-notebook-content></div>
+      </section>
+      <section id="notebook-panel-away" role="tabpanel" aria-labelledby="notebook-tab-away" tabindex="0" hidden>
+        <h3>Carta da clareira</h3>
+        <div data-notebook-content></div>
+      </section>
+    </div>
   </dialog>
   <p id="notice" role="status" hidden></p>
   <details id="forest-chat">
@@ -162,6 +188,6 @@ const sync=()=>root.toggleAttribute('data-rotated',q.matches);sync();q.addEventL
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.179.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.179.1/examples/jsm/"}}
 </script>
-<script type="module" src="./src/ui/game.js?v=duvidas-1"></script>
+<script type="module" src="./src/ui/game.js?v=caderno-ux-1"></script>
 </body>
 </html>

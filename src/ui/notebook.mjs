@@ -13,14 +13,6 @@ const thoughts={
   'Indo te cumprimentar':'Olha quem está ali! Vou chegar mais perto.',
   'Descansando':'Vou ficar por aqui e descansar um pouco.'
 };
-const titles={thoughts:'Pensamentos',discoveries:'Descobertas',learning:'Aprendizados',research:'Pesquisas na toca',away:'Carta da clareira'};
-const intros={
-  thoughts:'O que a raposinha está pensando agora e o que fez há pouco.',
-  discoveries:'Lugares, animais e mudanças da natureza que ela encontrou.',
-  learning:'O que ela aprendeu.',
-  research:'Perguntas que ela levou ao computador da toca e o que encontrou nas fontes.',
-  away:'O que aconteceu na clareira enquanto você estava fora.'
-};
 const date=new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'});
 
 export function lastComputerUse(research) {
@@ -43,39 +35,59 @@ function researchStatus(pending) {
   return 'Ela já chegou ao computador. O servidor roda a cada cinco minutos.';
 }
 
-function researchSections(research) {
+function searchText(value) {
+  return (value??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('pt-BR');
+}
+
+function researchEntry(finding,details,expanded) {
+  const {question,title,at,summary,from,url,observed}=finding;
+  const item=details(JSON.stringify(['research',at,question]),question||title,expanded);
+  item.className='notebook-result';
+  if(Number.isFinite(at)) {
+    const timestamp=element('time',date.format(at));
+    timestamp.dateTime=new Date(at).toISOString();
+    item.firstElementChild.append(' ',timestamp);
+  }
+  if(title&&title!==question) item.append(element('h4',title));
+  item.append(element('p',summary));
+  if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(url)) {
+    const link=element('a',`Ler sobre ${title} na Wikipédia`);
+    link.href=url;
+    link.target='_blank';
+    link.rel='noopener noreferrer';
+    item.append(link);
+  }
+  if(from) item.append(element('p',`A pergunta surgiu após ler sobre ${from}.`));
+  if(observed) item.append(element('p',`Depois, na clareira: ${observed}`,'notebook-observed'));
+  return item;
+}
+
+function researchSections(research,details,query,reportCount) {
   const nodes=[];
   const {pending,findings=[]}=research??{};
-  if(findings.length) {
-    const results=element('section',null,'notebook-section');
-    results.append(element('h4','Pesquisas concluídas'));
-    const entries=element('ul');
-    for(const finding of findings) {
-      const item=element('li',null,'notebook-research');
-      item.append(element('strong',finding.question));
-      if(finding.from) item.append(element('p',`A pergunta surgiu após ler sobre ${finding.from}.`));
-      if(Number.isFinite(finding.at)) item.append(element('p',date.format(finding.at),'notebook-date'));
-      item.append(element('p',finding.summary));
-      if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(finding.url)) {
-        const link=element('a',`Fonte: ${finding.title} na Wikipédia`);
-        link.href=finding.url;
-        link.target='_blank';
-        link.rel='noopener noreferrer';
-        item.append(link);
-      }
-      if(finding.observed) item.append(element('p',`Depois, na clareira: ${finding.observed}`,'notebook-observed'));
-      entries.append(item);
-    }
-    results.append(entries);
-    nodes.push(results);
-  }
   if(pending) {
-    const queued=element('section',null,'notebook-section');
-    queued.append(element('h4','Pesquisa pendente'),element('strong',pending.question),
+    const queued=element('section',null,'notebook-section notebook-pending');
+    queued.append(element('h4','Pesquisa pendente'),element('p',pending.question,'notebook-question'),
       element('p',researchStatus(pending)));
     if(pending.from) queued.append(element('p',`A pergunta surgiu após ler sobre ${pending.from}.`));
     nodes.push(queued);
   }
+  const words=query.split(/\s+/u).filter(Boolean);
+  const matches=findings.filter(item=>{
+    const text=searchText([item.question,item.title,item.summary,item.from,item.observed].join(' '));
+    return words.every(word=>text.includes(word));
+  });
+  reportCount(words.length?`${matches.length} de ${findings.length} pesquisas concluídas`:
+    `${findings.length} ${findings.length===1?'pesquisa concluída':'pesquisas concluídas'}`);
+  const results=element('section',null,'notebook-section');
+  results.append(element('h4','Pesquisas concluídas'));
+  if(matches.length) {
+    for(const [index,finding] of matches.entries()) results.append(researchEntry(finding,details,index===0));
+  } else {
+    results.append(element('p',words.length?'Nenhuma pesquisa corresponde à busca.':
+      'Os resultados aparecem aqui quando a raposinha conclui uma pesquisa.','notebook-empty'));
+  }
+  nodes.push(results);
   return nodes;
 }
 
@@ -160,10 +172,16 @@ export function returnLetter(absences) {
 
 export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbsences) {
   const dialog=document.querySelector('#notebook');
-  const content=document.querySelector('#notebook-page');
+  const viewport=dialog.querySelector('#notebook-page');
+  const title=dialog.querySelector('#notebook-title');
   const buttons=[...dialog.querySelectorAll('[data-page]')];
+  const tabs=new Map(buttons.map(button=>[button.dataset.page,button]));
+  const panels=new Map(buttons.map(button=>[button.dataset.page,document.getElementById(button.getAttribute('aria-controls'))]));
+  const search=dialog.querySelector('#notebook-research-search');
+  const count=dialog.querySelector('#notebook-research-count');
   const unread=document.querySelector('#letter-unread');
-  let page='thoughts',renderedPage,signature='';
+  const scrollPositions=new Map();
+  let page='thoughts',signature='',opener;
 
   function refresh() {
     const role=getRole();
@@ -180,9 +198,15 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       corner.setAttribute('aria-label',unread.hidden?'Abrir caderninho':'Abrir caderninho: carta nova');
     }
     if(!dialog.open) return;
+    const content=panels.get(page).querySelector('[data-notebook-content]');
+    // Durante a leitura pelo teclado, a atualização do jogo espera o foco sair do conteúdo.
+    if(content.contains(document.activeElement)) return;
+    if(page==='research') search.disabled=!role;
     if(!role) {
-      content.replaceChildren(element('h3',titles[page]),element('p','O caderno aparece quando o progresso compartilhado estiver disponível.'));
-      signature='';
+      if(signature===`unavailable-${page}`) return;
+      signature=`unavailable-${page}`;
+      if(page==='research') count.textContent='';
+      content.replaceChildren(element('p','Aguardando o progresso compartilhado da raposinha.','notebook-empty'));
       return;
     }
     const state=getState();
@@ -191,14 +215,15 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
+    const query=page==='research'?searchText(search.value).trim():'';
     const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,state.reflections?.rain,state.reflections?.sharedDoubts,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
-      learning:[learned,state.shore,state.memoryGraph,neurons,state.research],research:state.research,away:[absences,returning]};
+      learning:[learned,state.shore,state.memoryGraph,neurons,state.research],research:[state.research,query],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
     // Guarda quais "details" estavam abertos, pelo nome, para não fechá-los a cada atualização.
-    const openDetails=new Map(renderedPage===page?
-      [...content.querySelectorAll('details[data-key]')].map(node=>[node.dataset.key,node.open]):[]);
+    const scrollTop=viewport.scrollTop;
+    const openDetails=new Map([...content.querySelectorAll('details[data-key]')].map(node=>[node.dataset.key,node.open]));
     const details=(key,summary,opened=false)=>{
       const node=element('details');
       node.dataset.key=key;
@@ -206,8 +231,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       node.append(element('summary',summary));
       return node;
     };
-    renderedPage=page;
-    content.replaceChildren(element('h3',titles[page]),element('p',intros[page],'notebook-intro'));
+    content.replaceChildren();
 
     if(page==='thoughts') {
       const phase=state.perception?.phase;
@@ -219,7 +243,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       content.append(chips(status));
       const reflection=state.reflections?.rain;
       if(reflection) {
-        const study=details('rain-question',reflection.question,true);
+        const study=details('rain-question',reflection.question);
         const weather={leve:'chuva leve',forte:'chuva forte',chuva:'chuva'};
         for(const branch of reflection.branches) {
           study.append(element('h4',branch.intention));
@@ -234,7 +258,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       }
       const doubts=state.reflections?.sharedDoubts??[];
       if(doubts.length) {
-        const shared=details('shared-doubts','Dúvidas que me contaram',true);
+        const shared=details('shared-doubts','Dúvidas que me contaram');
         const entries=element('ul');
         for(const doubt of doubts) {
           const entry=element('li');
@@ -248,7 +272,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       }
       const earlier=state.thoughts?.slice(1).map(thought=>thought.message)??[];
       if(earlier.length) {
-        const node=details('earlier',`Pensamentos anteriores · ${earlier.length}`,true);
+        const node=details('earlier',`Pensamentos anteriores · ${earlier.length}`);
         node.append(list(earlier));
         content.append(node);
       }
@@ -273,7 +297,6 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       if(others.length) content.append(section('Outros achados',others.map(event=>event.message)));
     } else if(page==='learning') {
       content.append(chips([['Neurônios de previsão',neurons]]));
-      content.append(...researchSections(state.research));
       const items=[];
       for(const place of [...learned].sort((a,b)=>b.uses-a.uses))
         items.push(`${place.type==='toca'?'Posso descansar':'Encontro frutas'} em ${place.name}.`);
@@ -281,9 +304,34 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         if(state.memory[id]&&edges[0]?.outcome==='vazia') items.push(`Na última visita, não havia frutas em ${state.memory[id].name}.`);
       if(state.shore) items.push('Sei o caminho até a margem do lago.');
       content.append(section('Experiências na clareira',items,'Quando ela aprender algo explorando, vai aparecer aqui.'));
+      const findings=state.research?.findings??[];
+      const reading=element('section',null,'notebook-section');
+      reading.append(element('h4','O que aprendeu no computador'));
+      if(findings.length) {
+        const entries=element('ul');
+        for(const finding of findings.slice(0,3)) {
+          const item=element('li',null,'notebook-research');
+          const excerpt=finding.summary?.split(/(?<=[.!?])\s+/u,1)[0]??'';
+          item.append(element('strong',finding.title||finding.question),element('p',excerpt));
+          if(finding.observed) item.append(element('p',finding.observed,'notebook-observed'));
+          entries.append(item);
+        }
+        reading.append(entries);
+      } else {
+        reading.append(element('p','As primeiras leituras vão aparecer aqui.','notebook-empty'));
+      }
+      const browse=element('button','Ver todas as pesquisas','notebook-secondary');
+      browse.type='button';
+      browse.addEventListener('click',()=>{
+        search.value='';
+        select('research',true);
+      });
+      reading.append(browse);
+      content.append(reading);
     } else if(page==='research') {
-      const entries=researchSections(state.research);
-      content.append(...(entries.length?entries:[element('p','As pesquisas da raposinha vão aparecer aqui.','notebook-empty')]));
+      content.append(...researchSections(state.research,details,query,message=>{
+        if(count.textContent!==message) count.textContent=message;
+      }));
     } else {
       if(returning) content.append(element('p','Reunindo as atividades da sua ausência…','notebook-empty'));
       const latestLetter=element('section',null,'notebook-section notebook-letter');
@@ -304,19 +352,53 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         content.append(diary);
       }
     }
+    viewport.scrollTop=scrollTop;
   }
 
-  function select(next) {
-    page=next;
-    for(const option of buttons) option.setAttribute('aria-pressed',String(option.dataset.page===page));
+  function select(next,focus=false) {
+    const changed=next!==page;
+    if(changed) {
+      scrollPositions.set(page,viewport.scrollTop);
+      page=next;
+      for(const [key,tab] of tabs) {
+        const selected=key===page;
+        tab.setAttribute('aria-selected',String(selected));
+        tab.tabIndex=selected?0:-1;
+        panels.get(key).hidden=!selected;
+      }
+    }
+    if(focus) tabs.get(page).focus({preventScroll:true});
     refresh();
+    if(changed||!focus) viewport.scrollTop=scrollPositions.get(page)??0;
   }
+
+  search.addEventListener('input',refresh);
+  viewport.addEventListener('scroll',()=>{
+    if(dialog.open) scrollPositions.set(page,viewport.scrollTop);
+  });
+  for(const panel of panels.values()) panel.addEventListener('focusout',()=>queueMicrotask(refresh));
   for(const trigger of document.querySelectorAll('[data-notebook]')) trigger.onclick=()=>{
     stopPlayer();
+    opener=trigger;
     dialog.showModal();
+    title.focus({preventScroll:true});
     signature='';
     select(trigger.dataset.notebook);
   };
-  for(const button of buttons) button.onclick=()=>select(button.dataset.page);
+  dialog.addEventListener('close',()=>{
+    opener?.focus();
+  });
+  for(const [index,button] of buttons.entries()) {
+    button.onclick=()=>select(button.dataset.page,true);
+    button.addEventListener('keydown',event=>{
+      if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return;
+      const targets={ArrowLeft:(index+buttons.length-1)%buttons.length,
+        ArrowRight:(index+1)%buttons.length,Home:0,End:buttons.length-1};
+      const target=targets[event.key];
+      if(target===undefined) return;
+      event.preventDefault();
+      select(buttons[target].dataset.page,true);
+    });
+  }
   return {refresh,isOpen:()=>dialog.open};
 }
