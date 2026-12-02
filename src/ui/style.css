@@ -341,6 +341,12 @@ kbd {
 .notebook-dock { position: absolute; top: var(--top); right: var(--right); display: flex; gap: .4rem; }
 #notice { top: calc(var(--top) + 3.25rem); }
 .world-actions { margin-top: 0; }
+#find-animals { margin-top: .65rem; border-color: #c2a987; }
+#find-animals summary { min-height: 32px; padding-block: .25rem; font-weight: 650; }
+#find-animals ul { list-style: none; padding: 0; margin: .3rem 0 0; }
+#find-animals li { display: flex; align-items: center; flex-wrap: wrap; gap: .35rem .55rem; margin: .25rem 0; }
+#find-animals span { font-size: .8rem; }
+
 
 #suzano-weather {
   position: absolute;

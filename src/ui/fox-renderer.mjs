@@ -1,5 +1,5 @@
 import {faunaNeedsWater} from '../sim/mammals.mjs';
-import {createMammalModels} from './mammal-models.mjs';
+import {createMammalModels} from './mammal-models.mjs?v=olhos-e-localizacao-1';
 import {wildFruitColors} from '../sim/wild-fruit.mjs';
 import {foxHome} from '../sim/cabin-life.mjs';
 import {faunaPose,stepFauna} from '../sim/fauna.mjs';
@@ -189,7 +189,7 @@ export async function loadWorldRenderer() {
     return preview;
   }
 
-  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,showFox,readOnly}) {
+  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,showFox,readOnly,onFauna}) {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
@@ -210,6 +210,7 @@ export async function loadWorldRenderer() {
       rustlingLeaf.rotation.set(.18,sway*.6,.24);
     }
     const fauna=faunaForFrame(state,time,water,places,readOnly);
+    onFauna?.(fauna.animals,fauna.time);
     moveWildlife(fauna.animals,fauna.time,water,reducedMotion.matches);
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;

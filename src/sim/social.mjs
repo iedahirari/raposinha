@@ -1,3 +1,4 @@
+import {faunaName,faunaNeedsWater,mammals} from './mammals.mjs';
 import {answerObservation,askAboutObservation,compareObservations,lessonDialogue,relevantReading} from './animal-dialogue.mjs';
 import {isHungry} from './fox-needs.mjs';
 import {faunaPose} from './fauna.mjs';
@@ -5,7 +6,7 @@ import {distance} from './navigation.mjs';
 import {researchTopics} from './cabin-life.mjs';
 
 const names={frog:'o sapinho',bird:'um pássaro',fish:'um peixe'};
-export const friendName=animal=>names[animal.kind];
+export const friendName=animal=>names[animal.kind]??mammals[animal.kind]?.name;
 const origins=['da vitória-régia do lago','do poleiro perto da margem',
   'do poleiro perto do arbusto silvestre','do poleiro perto da toca',
   'do lado leste do lago','do lado sul do lago','do lado norte do lago'];
@@ -18,7 +19,7 @@ export function chooseIdentity(animals,index) {
   const concepts=animal.worldLearning?.concepts??{};
   const inspiration=['água','árvores','grama','chuva'].sort((a,b)=>
     (concepts[b]?.visits??0)-(concepts[a]?.visits??0)).find(cue=>concepts[cue]?.visits>0);
-  const place=origins[index]??'da clareira';
+  const place=origins[index]??mammals[animal.kind]?.origin??'da clareira';
   let preference=animal.seed>>>0;
   for(const letter of inspiration??place) preference=(Math.imul(preference,31)+letter.codePointAt(0))>>>0;
   const count=firstSounds.length*lastSounds.length;
@@ -41,7 +42,7 @@ function meet(animal,id,time) {
 
 export function socializeFauna(animals,time,water) {
   if(time%2!==0) return;
-  const nearby=animals.flatMap((animal,id)=>water||animal.kind==='bird'?
+  const nearby=animals.flatMap((animal,id)=>water||!faunaNeedsWater(animal.kind)?
     [{animal,id,pose:faunaPose(animal,time)}]:[]);
   for(const [index,a] of nearby.entries()) {
     for(const b of nearby.slice(index+1)) {
@@ -84,7 +85,7 @@ const newsLifetime=90;
 export function noticeFood(animals,buildings,stores,time) {
   if(time%2!==0) return;
   for(const animal of animals) {
-    if(animal.kind!=='bird') continue;
+    if(animal.kind!=='bird'&&animal.kind!=='squirrel'&&animal.kind!=='opossum') continue;
     const pose=faunaPose(animal,time);
     const garden=buildings.find(b=>b.type==='horta'&&distance(pose,b)<=2.1);
     if(!garden) continue;
@@ -128,11 +129,15 @@ export function teachFriend(state,animal,friend) {
   return lesson;
 }
 
-const relatedReading={frog:['lake','rain'],fish:['lake'],bird:['rain','cloud']};
+const relatedReading={frog:['lake','rain'],fish:['lake'],bird:['rain','cloud'],
+  mouse:['seed','mouse'],squirrel:['seed','fruit','squirrel'],opossum:['fruit','opossum']};
 const doubtReplies={
   frog:'Posso observar como a água se mexe perto da margem.',
   fish:'Da margem posso observar como a luz bate na água.',
-  bird:'Também quero descobrir quais lugares protegem das gotas.'
+  bird:'Também quero descobrir quais lugares protegem das gotas.',
+  mouse:'Posso reparar em quais raízes ficam cobertas pelo capim.',
+  squirrel:'Vou observar quais raízes têm cantinhos onde cabem sementes.',
+  opossum:'Vou farejar perto dos arbustos para ver quais frutas caem ali.'
 };
 
 export function talkToFox(state,index) {
@@ -144,7 +149,7 @@ export function talkToFoxWithTurns(state,index) {
   const friend=state.social.friends[index];
   if(state.time<(friend.nextTalk??0)) return null;
   const identity=chooseIdentity(state.animals,index);
-  const speaker=friend.name??{frog:'Sapinho',bird:'Pássaro',fish:'Peixe'}[animal.kind];
+  const speaker=friend.name??faunaName(animal.kind);
   const answer=(turns,seconds,topic)=>{
     friend.nextTalk=state.time+seconds;
     return {message:turns.map(turn=>`${turn.speaker}: “${turn.text}”`).join(' '),topic,turns};
@@ -247,7 +252,10 @@ export function talkToFoxWithTurns(state,index) {
   if(state.perception?.rain&&!friend.talkedAboutRain) {
     friend.talkedAboutRain=true;
     const reply={frog:'Gosto de ficar perto da água quando chove.',bird:'Prefiro pousar enquanto as gotas caem.',
-      fish:'Daqui de baixo eu vejo as gotas mexerem com a água.'};
+      fish:'Daqui de baixo eu vejo as gotas mexerem com a água.',
+      mouse:'Procuro as raízes onde consigo ficar ao abrigo do capim molhado.',
+      squirrel:'Costumo descer quando as gotas deixam os galhos escorregadios.',
+      opossum:'Com o chão molhado, presto atenção em cheiros perto dos arbustos.'};
     return exchange('O que você percebe quando chove?',reply[animal.kind]);
   }
   if(isTrustedFriend(friend)&&!friend.talkedAsFriends) {
@@ -260,10 +268,13 @@ export function talkToFoxWithTurns(state,index) {
   const finding=state.research?.findings.find(item=>item.topic===animal.kind&&item.observed);
   if(finding&&isTrustedFriend(friend)&&!friend.discussedResearch) {
     friend.discussedResearch=true;
-    const subject={frog:'sapos e água',bird:'ninhos de pássaros',fish:'peixes'}[animal.kind];
+    const subject=researchTopics[animal.kind]?.subject??faunaName(animal.kind);
     const reply={frog:'Podemos ir até a margem e observar juntos.',
       bird:'Podemos olhar a entrada da casa dos pássaros quando eu pousar por lá.',
-      fish:'Fique na beira do lago que eu subo pertinho da superfície.'}[animal.kind];
+      fish:'Fique na beira do lago que eu subo pertinho da superfície.',
+      mouse:'Posso te mostrar o capim que cobre as raízes.',
+      squirrel:'Posso voltar ao pé da árvore onde escondi sementes.',
+      opossum:'Posso te contar o que farejei perto dos frutos caídos.'}[animal.kind];
     return exchange(`Li sobre ${subject} na toca. Você me mostra o que vê aqui na clareira?`,reply,
       75,speaker,'cabin-research');
   }

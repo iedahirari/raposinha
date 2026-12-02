@@ -51,6 +51,7 @@ Existem dois papéis:
 - **Responsável:** depois de entrar com a conta configurada no Supabase, também pode alimentar, brincar, chamar a raposinha e construir. Uma horta nova custa uma semente quando instalada em um lugar válido. Construir uma toca é gratuito.
 
 Abra **Caderno → Pesquisas** para conferir as perguntas, as fontes e as observações posteriores. No **Menu**, você pode localizar a toca com o computador e a toca de pedra. O botão **Próximo abrigo dos pássaros** percorre os abrigos espalhados pela clareira.
+No mesmo menu, **Onde encontrar os animais** mostra quais mamíferos estão em atividade. Ao escolher um deles, a câmera enquadra a área onde ele está ou mostra seu habitat se estiver recolhido.
 
 Cada leitura concluída pode despertar uma nova dúvida. O caderno registra essa pergunta junto da fonte. Se há um link relacionado, ela pode levá-lo ao computador. Se a pergunta depende de observar ou comparar, ela fica no caderno. Novas experiências na clareira também geram dúvidas em **Aprendizados**, e descobertas do mundo têm prioridade sobre links de artigos. Uma pausa entre pesquisas do mesmo assunto dá espaço para outros interesses.
 
