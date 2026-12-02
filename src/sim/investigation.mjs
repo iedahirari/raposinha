@@ -1,3 +1,5 @@
+import {birdPerch} from './cabin-life.mjs';
+import {reflectOnHabitat} from './reflection-tree.mjs';
 import {distance,inPond,walkable} from './navigation.mjs';
 
 const sites={
@@ -20,9 +22,9 @@ const sites={
 };
 
 const questions={
-  frog:'Será que a água está mais calma por aqui?',
-  fish:'Onde a água está mais sombreada agora?',
-  bird:'Será que encontro um lugar bom para pousar ou frutas para contar à raposinha?',
+  frog:'Em qual canto do lago consigo descansar quando a água se mexe?',
+  fish:'Onde encontro sombra quando a luz muda?',
+  bird:'Onde consigo pousar sem que as gotas me alcancem?',
   fox:'Será que a chuva mudou o barulho da água neste canto?'
 };
 
@@ -44,29 +46,42 @@ function studySites(kind,state,water,buildings,position) {
       const id=`horta:${b.x}:${b.z}`;
       return {id,name:b.name,garden:b,x:b.x,y:.22,z:b.z+1};
     });
-    return [...sites.bird,...gardens].filter(p=>distance(p,position)<=6&&walkable(p.x,p.z,buildings,water));
+    const house=buildings.find(building=>building.type==='birdhouse');
+    const sheltered=house?[{...birdPerch(house),id:'casa-dos-passaros',name:'a casa dos pássaros'}]:[];
+    return [...sites.bird,...sheltered,...gardens].filter(p=>distance(p,position)<=6&&
+      (p.id==='casa-dos-passaros'||walkable(p.x,p.z,buildings,water)));
   }
   if(!water) return [];
   if(kind==='fox') return sites.fox.filter(p=>distance(p,state)<=6&&walkable(p.x,p.z,buildings,true));
   return sites[kind].filter(p=>inPond(p.x,p.z)&&(kind!=='frog'||distance(p,position)<=2.65));
 }
 
+function studyCondition(kind,wet,perception) {
+  return kind==='bird'&&wet==='chuva'&&perception.rainStrength?
+    `chuva ${perception.rainStrength}`:wet;
+}
+
 export function planInvestigation(actor,kind,position,state,water,buildings) {
   if(state.time<(actor.investigation?.next??0)||actor.investigation?.pending) return null;
   const {phase,wet}=conditions(state);
   if(kind==='fox'&&(!state.shore||wet==='desconhecido')) return null;
-  const context=`${phase}|${wet}`;
+  const condition=studyCondition(kind,wet,state.perception);
+  const context=`${phase}|${condition}`;
   let best=null;
   for(const point of studySites(kind,state,water,buildings,position)) {
     const memory=actor.investigation?.places?.[`${context}|${point.id}`];
     const age=memory?state.time-memory.last:0;
-    const score=(memory?memory.good/memory.visits+.25/Math.sqrt(memory.visits)+Math.min(.35,age/3600):1.5)
+    const estimate=memory?memory.good/memory.visits:0;
+    const last=memory?.lastResult;
+    const remembered=kind!=='fox'&&!point.garden&&typeof last==='boolean'?
+      (estimate+Number(last))/2:estimate;
+    const score=(memory?remembered+.25/Math.sqrt(memory.visits)+Math.min(.35,age/3600):1.5)
       -distance(point,position)*.035;
-    if(!best||score>best.score) best={point,context,score,expected:memory?memory.good*2>=memory.visits:null};
+    if(!best||score>best.score) best={point,context,score,expected:memory?remembered>=.5:null};
   }
   if(!best) return null;
-  const observed=wet==='desconhecido'?`Horário: ${phase}.`:`Horário: ${phase}. Tempo: ${wet}.`;
-  return {...best,kind,observed,question:questions[kind],intention:`Vou conferir ${best.point.name}.`};
+  const observed=wet==='desconhecido'?`Horário: ${phase}.`:`Horário: ${phase}. Tempo: ${condition}.`;
+  return {...best,kind,observed,question:best.point.garden?'Será que ainda há frutas neste lugar?':questions[kind],intention:`Vou conferir ${best.point.name}.`};
 }
 
 export function startInvestigation(actor,plan,time) {
@@ -95,8 +110,9 @@ function outcome(plan,state,wet) {
     return {good,result:good?`Vi frutas em ${point.name}.`:`Passei por ${point.name} e não vi frutas.`};
   }
   if(kind==='bird') {
-    const good=point.id==='poleiro-coberto'||wet!=='chuva';
-    return {good,result:good?'Encontrei um bom lugar para pousar.':'As gotas chegavam ao poleiro aberto.'};
+    const good=point.id==='casa-dos-passaros'||wet!=='chuva'||
+      (point.id==='poleiro-coberto'&&state.perception.rainStrength!=='forte');
+    return {good,result:good?'Encontrei um bom lugar para pousar.':'As gotas chegavam até o poleiro.'};
   }
   const loud=point.id==='margem-aberta'?wet==='chuva':wet==='depois da chuva';
   return {good:loud,result:loud?'A água fazia mais barulho aqui.':'A água fazia um barulho mais baixo aqui.'};
@@ -108,7 +124,8 @@ export function finishInvestigation(actor,position,state) {
   if(!plan||distance(position,plan.point)>.8) return null;
   delete study.pending;
   const {phase,wet}=conditions(state);
-  const context=`${phase}|${wet}`;
+  const condition=studyCondition(plan.kind,wet,state.perception);
+  const context=`${phase}|${condition}`;
   const key=`${context}|${plan.point.id}`;
   const {good,result}=outcome(plan,state,wet);
   const memory=study.places[key]??={visits:0,good:0};
@@ -119,7 +136,8 @@ export function finishInvestigation(actor,position,state) {
   memory.last=state.time;
   memory.lastResult=good;
   const episode={time:state.time,observed:plan.observed,question:plan.question,intention:plan.intention,
-    place:plan.point.name,result,expected:context===plan.context?plan.expected:null,good,context};
+    place:plan.point.name,result,expected:context===plan.context?plan.expected:null,good,context,condition,weather:wet};
+  if(plan.kind!=='fox'&&!plan.point.garden) reflectOnHabitat(study,plan.point,episode,discovery);
   study.recent.unshift(episode);
   study.recent.length=Math.min(8,study.recent.length);
   if(discovery) study.discovery=episode;

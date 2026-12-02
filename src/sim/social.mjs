@@ -171,7 +171,7 @@ export function talkToFoxWithTurns(state,index) {
       !(friend.sharedDiscoveries??[]).includes(discoveryKey)) {
     (friend.sharedDiscoveries??=[]).push(discoveryKey);
     return {...answer([
-      {speaker,text:`Fui conferir ${discovery.place}. ${discovery.result}`},
+      {speaker,text:discovery.revision??`Fui conferir ${discovery.place}. ${discovery.result}`},
       {speaker:'Raposinha',text:'Será que vou perceber a mesma coisa quando passar por lá?'}
     ],75,'field-discovery'),sharedQuestion:discovery.question};
   }
