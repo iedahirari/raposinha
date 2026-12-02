@@ -47,6 +47,8 @@ Existem dois papéis:
 
 Abra **Caderno → Pesquisas** para conferir as perguntas, as fontes e as observações posteriores. No **Menu**, você pode localizar a toca com o computador e a casa dos pássaros.
 
+Cada leitura concluída pode despertar uma nova dúvida. O caderno registra essa pergunta junto da fonte. Se há um link relacionado, ela pode levá-lo ao computador. Se a pergunta depende de observar ou comparar, ela fica no caderno. Novas experiências na clareira também geram dúvidas em **Aprendizados**, e descobertas do mundo têm prioridade sobre links de artigos. Uma pausa entre pesquisas do mesmo assunto dá espaço para outros interesses.
+
 A [pesquisa de UX do caderninho](docs/ux-caderninho.md) explica como as informações foram distribuídas entre as cinco abas e traz um roteiro de validação com pessoas.
 
 ### Controles no computador

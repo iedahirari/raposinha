@@ -1,3 +1,4 @@
+import {retireUnrelatedResearch} from './curiosity.mjs';
 import {isDayRest,isFoodSearch,isHungry,needsAfterStep,sleepEnergy,urgentFatigue,urgentHunger} from './fox-needs.mjs';
 import {hearShelterObservation,observeShelter,rainQuestion,restoreRainQuestion,shelterWeight} from './reflection-tree.mjs';
 import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
@@ -58,6 +59,7 @@ function uniqueKnowledge(events,seen=new Set()) {
 export function upgrade(saved) {
   const state=upgradeWorld(saved);
   restoreRainQuestion(state);
+  retireUnrelatedResearch(state.research);
   const absences=state.absences??[];
   const history=[...state.events,...(state.discoveries??[]),...absences.flatMap(absence=>absence.entries)].filter(foxEvent);
   if(state.seeds>0&&!history.some(event=>event.type==='semente')) {
@@ -114,6 +116,10 @@ export function record(state,message,type='interação',summary=null,details={})
   if(isKnowledge(event)) {
     if(state.knowledge.includes(message)) return;
     state.knowledge.push(message);
+  }
+  if(type==='aprendizado'&&details.question) {
+    state.learningQuestions=[{message,question:details.question},...(state.learningQuestions??[])].slice(0,24);
+    addThought(state,details.question,{learning:message});
   }
   if(type==='aprendizado' && summary?.learned) summary.learned.push(message);
   else if(summary?.entries) {
@@ -185,7 +191,7 @@ function choose(state,player,grid,water,urgentNeed) {
   const pending=state.research?.pending;
   if(pending&&!pending.atComputer&&state.hunger<65&&state.energy>32) {
     // Dúvidas da clareira têm prioridade; as que vêm de leituras entram no meio das outras atividades.
-    candidates.push({kind:'research',to:access(home),score:(pending.open?52:state.perception.rain?61:88)-distance(state,home)*1.2});
+    candidates.push({kind:'research',topic:pending.topic,to:access(home),score:(pending.open?52:state.perception.rain?61:88)-distance(state,home)*1.2});
   }
   for(const [id,b] of Object.entries(state.memory)) {
     if(usedByBirds(b)) continue;
@@ -307,13 +313,13 @@ function choose(state,player,grid,water,urgentNeed) {
 function finish(state,task,buildings,summary) {
   if(task.kind==='research') {
     const pending=state.research?.pending;
-    if(pending&&!pending.atComputer) {
+    if(pending&&pending.topic===task.topic&&!pending.atComputer) {
       pending.atComputer=true;
       state.angle=0;
       addThought(state,pending.question,{place:key(home)});
       state.activity={kind:'reading',until:state.time+4};
       state.action='Pesquisando na toca';
-    }
+    } else state.activity=null;
     return;
   }
   const existing=task.id && buildings.find(b=>key(b)===task.id);
@@ -324,7 +330,8 @@ function finish(state,task,buildings,summary) {
       const episode=result.episode;
       const message=`Conferi ${episode.place}. ${episode.result}`;
       addThought(state,message,episode);
-      record(state,message,'aprendizado',summary);
+      record(state,message,'aprendizado',summary,{
+        question:`Será que encontro o mesmo em outro ponto, longe de ${episode.place}?`});
     }
     state.activity=null;
     return;
@@ -371,7 +378,8 @@ function finish(state,task,buildings,summary) {
           const message=found?`A pista do pássaro me levou a frutas em ${existing.name}.`:
             `Quando cheguei a ${existing.name}, já não havia frutas. A pista pode ter envelhecido no caminho.`;
           addThought(state,message,{place:task.id,companion:tip.from,found,age});
-          record(state,message,'aprendizado',summary);
+          record(state,message,'aprendizado',summary,{
+            question:`Quanto tempo uma pista de frutas em ${existing.name} continua valendo?`});
         }
         if(tip&&state.foodTips?.[task.id]?.seen===tip.seen&&state.foodTips[task.id].from===tip.from) {
           delete state.foodTips[task.id];
@@ -390,7 +398,9 @@ function finish(state,task,buildings,summary) {
       const learned=++state.memory[task.id].uses===1;
       if(learned) {
         const purpose=task.kind==='eat'?'encontrar frutas':'dormir';
-        record(state,`Aprendi onde posso ${purpose}: ${existing.name}.`,'aprendizado',summary);
+        const question=task.kind==='eat'?`Em que horas encontro mais frutas em ${existing.name}?`:
+          `Vou conseguir descansar em ${existing.name} mesmo quando estiver chovendo?`;
+        record(state,`Aprendi onde posso ${purpose}: ${existing.name}.`,'aprendizado',summary,{question});
       }
       if(task.kind==='eat') {
         state.hunger=8;
