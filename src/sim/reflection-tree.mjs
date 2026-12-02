@@ -50,7 +50,8 @@ export function observeShelter(state,place,kind,name,outcome,previous) {
 }
 
 export function hearShelterObservation(state,name,study) {
-  if(!study?.context?.endsWith('|chuva')||!study.place?.includes('poleiro')) return;
+  const rain=study?.weather==='chuva'||study?.context?.endsWith('|chuva');
+  if(!rain||!['poleiro','casa dos pássaros'].some(place=>study.place?.includes(place))) return;
   const branch=rainQuestion(state).branches.find(item=>item.kind==='pássaro');
   const observation={name:study.place,report:study.result,source:name,time:state.time};
   if(branch.observations.some(item=>item.source===name&&item.name===study.place&&item.report===study.result)) return;
@@ -77,4 +78,24 @@ export function restoreRainQuestion(state) {
       if(branch.observations.length===6) break;
     }
   }
+}
+
+// The animal's home range is small. A branch keeps the latest visit to a
+// particular site and lets the animal compare it with the next observation.
+export function reflectOnHabitat(study,point,episode,discovery) {
+  const reflection=study.reflection??={question:episode.question,branches:{}};
+  const branch=reflection.branches[point.id]??={
+    name:point.name,
+    question:'O que encontro se voltar aqui?',
+    last:study.recent.find(item=>item.place===point.name)
+  };
+  const before=branch.last;
+  if(discovery&&typeof before?.good==='boolean'&&before.good!==episode.good) {
+    const oldCondition=before.condition??before.context?.split('|')[1]??'tempo desconhecido';
+    const lowerFirst=text=>text[0].toLowerCase()+text.slice(1);
+    const conditions=oldCondition===episode.condition?['','']:[` (${oldCondition})`,` (${episode.condition})`];
+    episode.revision=`Fui conferir ${point.name} de novo. Na visita anterior${conditions[0]}, ${lowerFirst(before.result)} Nesta visita${conditions[1]}, ${lowerFirst(episode.result)}`;
+  }
+  branch.last={time:episode.time,good:episode.good,condition:episode.condition,result:episode.result};
+  if(episode.revision) branch.revision=episode.revision;
 }

@@ -35,6 +35,7 @@ test('the frog compares two spots and changes its preference after observed rain
   const afterRain=visit(saved.animals[0],saved,'frog',second.point);
   assert.equal(afterRain.episode.good,false);
   assert.match(afterRain.episode.context,/depois da chuva/);
+  assert.match(afterRain.episode.revision,/calma.*depois da chuva.*agitada/u);
 });
 
 test('birds verify real fruit availability and fish learn where there is shade',()=>{
@@ -86,4 +87,53 @@ test('the fox investigates through the normal simulation and records its own res
   for(let i=0;i<12;i++) tick(state,null,null,now+i*500);
   assert(state.investigation.recent.some(episode=>episode.place==='a margem aberta'));
   assert(state.events.some(event=>event.type==='aprendizado'&&event.message.includes('barulho')));
+});
+
+test('each animal remembers its own investigation and only shares a revision in conversation',()=>{
+  let state=fresh(42);
+  state.perception={phase:'dia',rain:false,light:1};
+  state.time=100;
+  const fishIndex=4;
+  const position={x:5.4,z:2.55};
+  const first=visit(state.animals[fishIndex],state,'fish',position);
+  assert.equal(first.episode.good,false);
+  const previous=state.animals[fishIndex].investigation.reflection.branches.claridade.last;
+  assert.equal(previous.condition,'seco');
+  assert.equal(state.animals[fishIndex+1].investigation,undefined);
+
+  state=upgrade(JSON.parse(JSON.stringify(state)));
+  state.time=260;
+  state.perception={phase:'dia',rain:true,rainStrength:'leve',light:.86};
+  const visitAgain=visit(state.animals[fishIndex],state,'fish',position);
+  assert.equal(visitAgain.point.id,'claridade');
+  assert.equal(visitAgain.episode.good,true);
+  assert.match(visitAgain.episode.revision,/visita anterior.*seco.*Nesta visita.*chuva.*sombra/u);
+  assert.equal(state.events.length,0);
+  assert.equal(state.conversationHistory.length,0);
+
+  shareCompany(state,fishIndex);
+  Object.assign(state.social.friends[fishIndex],{name:'Nami',meetings:2});
+  const conversation=talkToFoxWithTurns(state,fishIndex);
+  assert.equal(conversation.topic,'field-discovery');
+  assert.equal(conversation.turns[0].text,visitAgain.episode.revision);
+});
+
+test('birds can test whether a perch and their house shelter them in stronger rain',()=>{
+  const state=fresh(42);
+  state.time=100;
+  state.perception={phase:'dia',rain:true,rainStrength:'leve'};
+  const bird=state.animals[1];
+  const perch={x:6.4,z:4.9};
+  assert.equal(visit(bird,state,'bird',perch).episode.good,true);
+  state.time=260;
+  state.perception.rainStrength='forte';
+  const revisit=visit(bird,state,'bird',perch);
+  assert.equal(revisit.episode.good,false);
+  assert.match(revisit.episode.revision,/chuva leve.*chuva forte.*gotas/u);
+  state.time=420;
+  const house={type:'birdhouse',name:'casa dos pássaros',x:-3,z:3};
+  const plan=planInvestigation(bird,'bird',{x:-3,z:2.39},state,true,[house]);
+  assert.equal(plan.point.id,'casa-dos-passaros');
+  startInvestigation(bird,plan,state.time);
+  assert.equal(finishInvestigation(bird,plan.point,state).episode.good,true);
 });
