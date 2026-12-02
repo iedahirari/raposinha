@@ -189,7 +189,7 @@ export async function loadWorldRenderer() {
     return preview;
   }
 
-  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,showFox,readOnly,onFauna}) {
+  return function drawWorld({view,width,height,sy,cy,visual,state,pond,time,water,places,seeds,daylight,showFox,readOnly}) {
     if(renderer.getContext().isContextLost()||!width||!height) return null;
     waterModel.visible=ripples.visible=water;
     ripples.position.x=reducedMotion.matches?0:Math.sin(time/1300)*.08;
@@ -210,7 +210,6 @@ export async function loadWorldRenderer() {
       rustlingLeaf.rotation.set(.18,sway*.6,.24);
     }
     const fauna=faunaForFrame(state,time,water,places,readOnly);
-    onFauna?.(fauna.animals,fauna.time);
     moveWildlife(fauna.animals,fauna.time,water,reducedMotion.matches);
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
