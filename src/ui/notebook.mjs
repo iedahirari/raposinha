@@ -191,7 +191,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,state.reflections?.rain,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,state.reflections?.rain,state.reflections?.sharedDoubts,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
       learning:[learned,state.shore,state.memoryGraph,neurons,state.research],research:state.research,away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
@@ -231,6 +231,20 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         const card=element('section',null,'notebook-section');
         card.append(element('h4','Investigações'),study);
         content.append(card);
+      }
+      const doubts=state.reflections?.sharedDoubts??[];
+      if(doubts.length) {
+        const shared=details('shared-doubts','Dúvidas que me contaram',true);
+        const entries=element('ul');
+        for(const doubt of doubts) {
+          const entry=element('li');
+          entry.append(element('strong',doubt.name),element('p',doubt.question));
+          if(doubt.reading) entry.append(element('p',`Lembrei da pesquisa sobre ${doubt.reading}.`));
+          if(doubt.followUp) entry.append(element('p',`Depois, ${doubt.name} me contou o que observou. ${doubt.followUp.result}`));
+          entries.append(entry);
+        }
+        shared.append(entries);
+        content.append(shared);
       }
       const earlier=state.thoughts?.slice(1).map(thought=>thought.message)??[];
       if(earlier.length) {

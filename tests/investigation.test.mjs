@@ -137,3 +137,35 @@ test('birds can test whether a perch and their house shelter them in stronger ra
   startInvestigation(bird,plan,state.time);
   assert.equal(finishInvestigation(bird,plan.point,state).episode.good,true);
 });
+
+test('a doubt shared with the fox keeps its source and can receive a later observation',()=>{
+  let state=fresh(42);
+  state.perception={phase:'dia',rain:false,light:1};
+  state.time=100;
+  state.research={findings:[{topic:'cloud',title:'Nuvem'},{topic:'lake',title:'Lago'}]};
+  const fishIndex=4;
+  const fish=state.animals[fishIndex];
+  const plan=planInvestigation(fish,'fish',fish.to,state,true,wildlife);
+  startInvestigation(fish,plan,state.time);
+  assert.equal(state.reflections?.sharedDoubts,undefined);
+  shareCompany(state,fishIndex);
+  Object.assign(state.social.friends[fishIndex],{name:'Nami',meetings:2});
+  const shared=talkToFoxWithTurns(state,fishIndex);
+  assert.equal(shared.topic,'shared-doubt');
+  assert.deepEqual(shared.turns[0],{speaker:'Nami',text:plan.question});
+  assert.match(shared.turns[1].text,/li sobre Lago/u);
+  assert.equal(state.reflections.sharedDoubts[0].reading,'Lago');
+  assert.equal(talkToFoxWithTurns(state,fishIndex),null);
+
+  state=upgrade(JSON.parse(JSON.stringify(state)));
+  state.time=190;
+  finishInvestigation(state.animals[fishIndex],plan.point,state);
+  assert.equal(state.reflections.sharedDoubts[0].followUp,undefined);
+  const later=talkToFoxWithTurns(state,fishIndex);
+  assert.equal(later.topic,'field-discovery');
+  assert.match(later.turns[1].text,/Lembro dessa pergunta/u);
+  assert.equal(state.reflections.sharedDoubts[0].followUp.time,190);
+  state.time=310;
+  assert.notEqual(talkToFoxWithTurns(state,fishIndex)?.topic,'shared-doubt');
+  assert.equal(state.reflections.sharedDoubts.length,1);
+});

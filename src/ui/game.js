@@ -8,8 +8,8 @@ import {makeConversationPanel} from './conversations.mjs?v=arquivo-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=reflexao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-reflexao-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=reflexao-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=fauna-reflexao-1';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=duvidas-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=duvidas-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -85,7 +85,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=fauna-reflexao-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=duvidas-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});

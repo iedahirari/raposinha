@@ -685,6 +685,11 @@ export function tick(state,player=null,summary=null,timestamp) {
           if(animal.kind!=='bird') state.lastWaterStory=state.time;
           else hearShelterObservation(state,state.social.friends[task.animalIndex].name??'Um pássaro',animal.investigation?.discovery);
           addThought(state,conversation.turns[1].text,{place,companion:task.animalIndex,heard:conversation.turns[0].text});
+        } else if(conversation.topic==='shared-doubt') {
+          const {speaker,text:question}=conversation.turns[0];
+          if(animal.kind!=='bird') state.lastWaterStory=state.time;
+          addThought(state,`${speaker} me contou uma dúvida. ${question} Quero lembrar disso quando voltar por aqui.`,
+            {place,companion:task.animalIndex,heard:question});
         } else addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'conversa',summary,
           {at:timestamp,turns:conversation.turns,companion:task.animalIndex,topic:conversation.topic,
