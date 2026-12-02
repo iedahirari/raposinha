@@ -28,7 +28,7 @@ function mean(values,from,to) {
 const sigmoid=value=>1/(1+Math.exp(-value));
 function dot(weights,values) {
   let sum=0;
-  for(let index=0;index<weights.length;index++) sum+=weights[index]*values[index];
+  for(let index=0;index<weights.length;index++) sum+=weights[index]*(values[index]??0);
   return sum;
 }
 
@@ -77,6 +77,11 @@ export function learnFruit(state,place,found) {
 }
 
 export function train(model,features,reward) {
+  if(model.hidden[0].length<features.length) {
+    for(const weights of model.hidden) {
+      while(weights.length<features.length) weights.push(0);
+    }
+  }
   const {hidden,probability}=forward(model,features);
   const error=reward-probability;
   for(let index=0;index<hidden.length;index++) {

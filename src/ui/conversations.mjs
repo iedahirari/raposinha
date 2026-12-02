@@ -6,16 +6,19 @@ const animalNames=new Map([
   ['um peixe','Peixe']
 ]);
 
-export function conversationLines(message,foxLine,turns,sharedQuestion) {
+export function conversationLines(message,foxLine,turns,sharedQuestion,animalQuestion) {
   if(Array.isArray(turns)&&turns.length&&turns.every(turn=>typeof turn?.speaker==='string'&&typeof turn.text==='string')) {
     const firstFoxTurn=turns.findIndex(turn=>turn.speaker==='Raposinha');
-    return turns.map((turn,index)=>{
+    const lines=turns.map((turn,index)=>{
       if(index===firstFoxTurn&&typeof foxLine==='string'&&foxLine.trim()) return {...turn,text:foxLine};
       if(index===0&&turn.speaker!=='Raposinha'&&typeof sharedQuestion==='string'&&sharedQuestion.trim()) {
         return {...turn,text:`Fiquei pensando: ${sharedQuestion} ${turn.text}`};
       }
       return turn;
     });
+    if(typeof animalQuestion?.text==='string'&&lines.some(turn=>turn.speaker===animalQuestion.speaker&&turn.speaker!=='Raposinha'))
+      lines.push(animalQuestion);
+    return lines;
   }
   const reply=message.match(/^(.+?)(?:\s*Ele respondeu:|:) “([^”]+)”$/u);
   if(!reply) return [{speaker:'Raposinha',text:message}];
@@ -138,7 +141,7 @@ export function makeConversationPanel(panel,speak,readOlder) {
           item.append(time);
         }
       }
-      const lines=conversationLines(event.message,event.foxLine,event.turns,event.sharedQuestion);
+      const lines=conversationLines(event.message,event.foxLine,event.turns,event.sharedQuestion,event.animalQuestion);
       for(const {speaker,text} of lines) {
         const line=document.createElement('div');
         line.className=speaker==='Raposinha'?'chat-line fox-line':'chat-line';

@@ -1,5 +1,6 @@
+import {learnHabitat,predictHabitat} from './fauna-learning.mjs';
 import {birdPerch} from './cabin-life.mjs';
-import {reflectOnHabitat} from './reflection-tree.mjs';
+import {habitatEvidence,reflectOnHabitat} from './reflection-tree.mjs';
 import {distance,inPond,walkable} from './navigation.mjs';
 
 const sites={
@@ -73,7 +74,7 @@ export function planInvestigation(actor,kind,position,state,water,buildings) {
   const context=`${phase}|${condition}`;
   let best=null;
   for(const point of studySites(kind,state,water,buildings,position)) {
-    const memory=actor.investigation?.places?.[`${context}|${point.id}`];
+    const memory=habitatEvidence(actor.investigation,point,context);
     const age=memory?state.time-memory.last:0;
     const estimate=memory?memory.good/memory.visits:0;
     const last=memory?.lastResult;
@@ -82,7 +83,7 @@ export function planInvestigation(actor,kind,position,state,water,buildings) {
     const thread=actor.investigation?.conversation;
     const revisitBonus=thread?.place===point.name&&thread.context!==context?1.5:0;
     const score=revisitBonus+(memory?remembered+.25/Math.sqrt(memory.visits)+Math.min(.35,age/3600):1.5)
-      -distance(point,position)*.035;
+      +(kind==='fox'?0:(predictHabitat(actor,point,state)-.5)*.24)-distance(point,position)*.035;
     if(!best||score>best.score) best={point,context,score,expected:memory?remembered>=.5:null};
   }
   if(!best) return null;
@@ -143,7 +144,10 @@ export function finishInvestigation(actor,position,state) {
   memory.lastResult=good;
   const episode={time:state.time,...(plan.point.garden?{garden:true}:{}),observed:describeConditions(phase,condition),question:plan.question,intention:plan.intention,
     place:plan.point.name,result,expected:context===plan.context?plan.expected:null,good,context,condition,weather:wet};
-  if(plan.kind!=='fox'&&!plan.point.garden) reflectOnHabitat(study,plan.point,episode,discovery);
+  if(plan.kind!=='fox') {
+    learnHabitat(actor,plan.point,state,good);
+    if(!plan.point.garden) reflectOnHabitat(study,plan.point,episode,discovery);
+  }
   study.recent.unshift(episode);
   study.recent.length=Math.min(8,study.recent.length);
   if(discovery) study.discovery=episode;

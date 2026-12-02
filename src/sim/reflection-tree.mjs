@@ -80,8 +80,13 @@ export function restoreRainQuestion(state) {
   }
 }
 
-// The animal's home range is small. A branch keeps the latest visit to a
-// particular site and lets the animal compare it with the next observation.
+// Cada lugar é um ramo. As condições separam visitas em horários e climas
+// diferentes, preservando a última visita para comparar mudanças.
+export function habitatEvidence(study,point,context) {
+  return study?.reflection?.branches?.[point.id]?.conditions?.[context]??
+    study?.places?.[`${context}|${point.id}`];
+}
+
 export function reflectOnHabitat(study,point,episode,discovery) {
   const reflection=study.reflection??={question:episode.question,branches:{}};
   const branch=reflection.branches[point.id]??={
@@ -90,6 +95,9 @@ export function reflectOnHabitat(study,point,episode,discovery) {
     last:study.recent.find(item=>item.place===point.name)
   };
   const before=branch.last;
+  const conditions=branch.conditions??={};
+  const history=study.places[`${episode.context}|${point.id}`];
+  conditions[episode.context]={visits:history.visits,good:history.good,last:episode.time,lastResult:episode.good};
   if(discovery&&typeof before?.good==='boolean'&&before.good!==episode.good) {
     const oldCondition=before.condition??before.context?.split('|')[1]??'tempo desconhecido';
     const lowerFirst=text=>text[0].toLowerCase()+text.slice(1);

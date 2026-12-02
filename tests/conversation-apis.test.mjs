@@ -1,3 +1,4 @@
+import {enrichAnimalEncounter} from '../supabase/functions/advance-fox/animal-question.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {enrichDialogue} from '../supabase/functions/advance-fox/gemini-dialogue.mjs';
@@ -58,4 +59,47 @@ test('Gemini rephrases the fox question while the animal discovery stays intact'
   assert.deepEqual(conversationLines(event.message,event.foxLine,event.turns,event.sharedQuestion),[
     {speaker:'Liri',text:`Fiquei pensando: ${pensamento} A água estava agitada.`},{speaker:'Raposinha',text:fala}
   ]);
+});
+
+test('the animal question is based on a shared encounter and survives in the chat',async t=>{
+  const event={time:200,at:60_000,type:'conversa',topic:'study-comparison',message:'Mira comparou o poleiro.',
+    turns:[{speaker:'Mira',text:'Quando a chuva apertou, a água chegou ao poleiro.'},
+      {speaker:'Raposinha',text:'O que mudou na segunda visita?'}]};
+  const recent={...event};
+  const state={conversationHistory:[event],events:[recent],animals:[{thoughts:['Memória individual.']}]};
+  const question='Será que fico seca nesse mesmo poleiro quando a chuva é leve?';
+  const fetch=t.mock.method(globalThis,'fetch',async(url,{body,headers})=>{
+    assert.match(url,/generativelanguage/u);
+    assert.equal(headers['x-goog-api-key'],'test-gemini');
+    const input=JSON.parse(JSON.parse(body).contents[0].parts[0].text);
+    assert.deepEqual(input,{animal:'Mira',conversa:event.turns});
+    return Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({question})}]}}]});
+  });
+  assert.equal(await enrichAnimalEncounter(state,210,80_000,{gemini:'test-gemini'}),true);
+  assert.equal(event.message,'Mira comparou o poleiro.');
+  assert.deepEqual(recent.animalQuestion,{speaker:'Mira',text:question});
+  assert.deepEqual(conversationLines(event.message,undefined,event.turns,undefined,event.animalQuestion),
+    [...event.turns,{speaker:'Mira',text:question}]);
+  assert.equal(await enrichAnimalEncounter(state,210,400_000,{gemini:'test-gemini'}),false);
+  assert.equal(fetch.mock.callCount(),1);
+});
+
+test('OpenAI is the fallback when Gemini fails, and private thoughts produce no request',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',async (url,{body,headers})=>{
+    if(url.includes('googleapis')) return new Response(null,{status:503});
+    assert.equal(url,'https://api.openai.com/v1/responses');
+    assert.equal(headers.Authorization,'Bearer test-openai');
+    assert.equal(JSON.parse(body).store,false);
+    assert.match(JSON.parse(body).input,/sombra/);
+    return Response.json({status:'completed',output:[{type:'message',content:
+      [{type:'output_text',text:JSON.stringify({question:'A sombra muda quando o sol baixa?'})}]}]});
+  });
+  const event={time:2,type:'conversa',topic:'study-follow-up',message:'Nami falou sobre sombra.',
+    turns:[{speaker:'Nami',text:'Aqui tem sombra no fim do dia.'}]};
+  assert.equal(await enrichAnimalEncounter({events:[],animals:[{investigation:{}}]},1,120_000,
+    {gemini:'test',openai:'test-openai'}),false);
+  assert.equal(fetch.mock.callCount(),0);
+  assert.equal(await enrichAnimalEncounter({events:[event]},1,120_000,{gemini:'test',openai:'test-openai'}),true);
+  assert.equal(fetch.mock.callCount(),2);
+  assert.deepEqual(event.animalQuestion,{speaker:'Nami',text:'A sombra muda quando o sol baixa?'});
 });
