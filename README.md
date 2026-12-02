@@ -20,6 +20,7 @@ A clareira é um ambiente interativo para observar e testar a autonomia da Rapos
 - [Modelos 3D](#modelos-3d)
 - [Horário e clima da clareira](#horário-e-clima-da-clareira)
 - [O que queremos investigar](#o-que-queremos-investigar)
+- [Investigações e mudanças de ideia](#investigações-e-mudanças-de-ideia)
 - [Fontes de pesquisa](#fontes-de-pesquisa)
 
 ## O que a raposinha já faz
@@ -257,6 +258,10 @@ O horário exibido usa o fuso de Suzano, São Paulo (`America/Sao_Paulo`). A cla
 ## O que queremos investigar
 
 Queremos ampliar o grafo de memória e ligá-lo à IA de decisão para relacionar lugares, necessidades e experiências. A ideia é que a raposinha consiga combinar lembranças, formular novas intenções e agir por conta própria. Por exemplo, se a horta habitual ficar vazia várias vezes, ela pode decidir explorar outro canto da floresta e incorporar o que descobrir à sua rotina. O caderninho permitirá acompanhar esse desenvolvimento e entender quais experiências influenciaram cada escolha.
+
+## Investigações e mudanças de ideia
+
+No **Caderno → Pensamentos → Investigações**, a raposinha liga perguntas às observações feitas em locais da clareira e ao que os pássaros contam. A primeira investigação acompanha os abrigos durante a chuva. Ela compara o que observou em diferentes condições, revê uma conclusão quando a experiência muda e usa essas lembranças na próxima escolha de abrigo.
 
 ## Fontes de pesquisa
 
