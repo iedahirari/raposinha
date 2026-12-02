@@ -24,7 +24,8 @@ export function perceive(state,water,timestamp) {
   const recent=weather&&Number.isFinite(timestamp)&&timestamp>=weather.observedAt&&
     timestamp-weather.observedAt<=3600000;
   const cloud=recent?weather.cloud:0;
-  return {phase,light:light*(1-cloud*.32),ownTrail,rain:recent?weather.rain:undefined,hearsWater:water&&distance(state,pond)<=5.5};
+  return {phase,light:light*(1-cloud*.32),ownTrail,rain:recent?weather.rain:undefined,
+    rainStrength:recent&&weather.rain?weather.rainStrength:undefined,hearsWater:water&&distance(state,pond)<=5.5};
 }
 
 export function rememberStep(state) {

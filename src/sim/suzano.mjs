@@ -33,6 +33,7 @@ export async function fetchSuzanoWeather() {
   const rain=current.precipitation>0||code>=51&&code<=67||code>=80&&code<=82||code>=95;
   const label=code>=95?'Trovoadas':rain?'Chuva':code===45||code===48?'Neblina':
     code>=2?'Nublado':code===1?'Poucas nuvens':'Céu limpo';
-  return {temperature:current.temperature_2m,cloud:current.cloud_cover/100,rain,label,
+  const rainStrength=rain?(current.precipitation>=1||[65,67,82].includes(code)||code>=95?'forte':'leve'):undefined;
+  return {temperature:current.temperature_2m,cloud:current.cloud_cover/100,rain,rainStrength,label,
     observedAt:current.time*1000};
 }

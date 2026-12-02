@@ -191,7 +191,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const learned=Object.values(state.memory).filter(place=>place.uses>0);
     const models=Object.entries(state.fruitModels??{});
     const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
-    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
+    const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,state.reflections?.rain,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
       learning:[learned,state.shore,state.memoryGraph,neurons,state.research],research:state.research,away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
@@ -217,6 +217,21 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
       if(state.social) status.push(['Humor',state.social.company<40?'quer companhia':'à vontade']);
       status.push(['Afinidade',`${state.affinity}%`]);
       content.append(chips(status));
+      const reflection=state.reflections?.rain;
+      if(reflection) {
+        const study=details('rain-question',reflection.question,true);
+        const weather={leve:'chuva leve',forte:'chuva forte',chuva:'chuva'};
+        for(const branch of reflection.branches) {
+          study.append(element('h4',branch.intention));
+          const evidence=branch.observations.map(item=>item.report?
+            `${item.source}, sobre ${item.name}: ${item.report}`:
+            item.revision??`Em ${item.name}, ${item.outcome==='seco'?'fiquei seca':'as gotas me alcançaram'} durante a ${weather[item.strength]}.`);
+          study.append(evidence.length?list(evidence):element('p','Ainda quero investigar este caminho.','notebook-empty'));
+        }
+        const card=element('section',null,'notebook-section');
+        card.append(element('h4','Investigações'),study);
+        content.append(card);
+      }
       const earlier=state.thoughts?.slice(1).map(thought=>thought.message)??[];
       if(earlier.length) {
         const node=details('earlier',`Pensamentos anteriores · ${earlier.length}`,true);

@@ -1,3 +1,4 @@
+import {hearShelterObservation,observeShelter,rainQuestion,restoreRainQuestion,shelterWeight} from './reflection-tree.mjs';
 import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
 import * as social from './social.mjs';
@@ -55,6 +56,7 @@ function uniqueKnowledge(events,seen=new Set()) {
 
 export function upgrade(saved) {
   const state=upgradeWorld(saved);
+  restoreRainQuestion(state);
   const absences=state.absences??[];
   const history=[...state.events,...(state.discoveries??[]),...absences.flatMap(absence=>absence.entries)].filter(foxEvent);
   if(state.seeds>0&&!history.some(event=>event.type==='semente')) {
@@ -207,8 +209,7 @@ function choose(state,player,grid,water) {
       const gap=distance(state,b);
       const visits=state.memoryGraph?.[id]?.filter(edge=>edge.intention==='shelter')??[];
       if((b.type==='copa'&&gap>6&&!visits.length)||gap>18) continue;
-      const dry=visits.filter(edge=>edge.outcome==='seco').length;
-      const learned=(dry+1)/(visits.length+2);
+      const learned=shelterWeight(state,visits);
       candidates.push({kind:'shelter',id,b,to:access(b),reason:{place:id,evidence:visits[0]},
         score:66+learned*35+(visits.length?0:6)-gap*2});
     }
@@ -329,15 +330,15 @@ function finish(state,task,buildings,summary) {
     const {index}=task.b;
     const canopyScale=index===2?1.48:.88+(index%3)*.16;
     // shortcut: a copa tem cobertura circular aproximada, até a simulação usar a geometria do cenário.
-    const dry=task.b.type==='toca'||1.06*canopyScale>=distance(state,{x:task.b.x-1,z:task.b.z});
+    const shelterRadius=1.06*canopyScale*(state.perception.rainStrength==='forte'?.68:1);
+    const dry=task.b.type==='toca'||shelterRadius>=distance(state,{x:task.b.x-1,z:task.b.z});
     const outcome=dry?'seco':'molhado';
-    const evidence=task.reason.evidence;
-    remember(state,task.id,outcome,{intention:'shelter',weather:'chuva'});
-    if(evidence?.outcome!==outcome) {
-      const message=dry?`Fiquei seca neste abrigo durante a chuva: ${task.b.name}.`:
-        `Ainda caíram gotas neste ponto: ${task.b.name}. Vou procurar um abrigo melhor.`;
+    const previous=state.memoryGraph?.[task.id]?.find(edge=>edge.intention==='shelter');
+    remember(state,task.id,outcome,{intention:'shelter',weather:'chuva',rainStrength:state.perception.rainStrength});
+    const message=observeShelter(state,task.id,task.b.type,task.b.name,outcome,previous);
+    if(message) {
       addThought(state,message,{place:task.id,outcome});
-      record(state,message,'aprendizado',summary);
+      record(state,message,'reflexão',summary);
     }
     state.shelterAfter=state.time+(dry?60:20);
     if(dry) {
@@ -608,7 +609,13 @@ export function tick(state,player=null,summary=null,timestamp) {
   }
   state.energy=clamp(state.energy-.23);
   if(state.time%4===0) reflectOnWorld(state,grid.water);
-  if(state.perception.rain) noticeResearch(state,'rain');
+  if(state.perception.rain) {
+    if(!state.reflections?.rain) {
+      const reflection=rainQuestion(state);
+      addThought(state,reflection.question,{sense:'chuva',phase:state.perception.phase});
+    }
+    noticeResearch(state,'rain');
+  }
   if(state.time%30===0) {
     const idea=wonder(state);
     if(idea) addThought(state,idea.from?`Lendo sobre ${idea.from}, fiquei curiosa: ${idea.question}`:
@@ -676,6 +683,7 @@ export function tick(state,player=null,summary=null,timestamp) {
         const message=conversation.message??conversation;
         if(conversation.topic==='field-discovery') {
           if(animal.kind!=='bird') state.lastWaterStory=state.time;
+          else hearShelterObservation(state,state.social.friends[task.animalIndex].name??'Um pássaro',animal.investigation?.discovery);
           addThought(state,conversation.turns[1].text,{place,companion:task.animalIndex,heard:conversation.turns[0].text});
         } else addThought(state,message,{place,companion:task.animalIndex});
         record(state,message,'conversa',summary,
