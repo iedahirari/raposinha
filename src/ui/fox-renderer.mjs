@@ -1,5 +1,6 @@
+import {animateSquirrel,squirrelMotion} from './squirrel-model.mjs?v=caxinguele-1';
 import {faunaNeedsWater} from '../sim/mammals.mjs';
-import {createMammalModels} from './mammal-models.mjs?v=olhos-e-localizacao-1';
+import {createMammalModels} from './mammal-models.mjs?v=caxinguele-1';
 import {wildFruitColors} from '../sim/wild-fruit.mjs';
 import {foxHome} from '../sim/cabin-life.mjs';
 import {faunaPose,stepFauna} from '../sim/fauna.mjs';
@@ -78,6 +79,7 @@ export async function loadWorldRenderer() {
       model.visible=(water||!faunaNeedsWater(animal.kind))&&!animal.resting;
       model.position.set(pose.x,pose.y,pose.z);
       model.rotation.y=pose.angle;
+      if(animal.kind==='squirrel'&&model.visible) animateSquirrel(model,squirrelMotion(animal,pose,time,still));
       if(animal.kind==='bird') {
         const [left,right]=wings[index-1];
         const flap=!still&&pose.moving?Math.sin(time*20+index)*.48:.18;
