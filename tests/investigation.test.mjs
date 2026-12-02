@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {activeRipples,finishInvestigation,planInvestigation,startInvestigation} from '../src/sim/investigation.mjs';
-import {fresh,tick,upgrade,wildlife} from '../src/sim/simulation.mjs';
+import {fresh,tick,upgrade,wildlife,worldBuildings} from '../src/sim/simulation.mjs';
 import {shareCompany,talkToFoxWithTurns} from '../src/sim/social.mjs';
 
 function visit(actor,state,kind,position) {
@@ -174,4 +174,32 @@ test('a doubt shared with the fox keeps its source and can receive a later obser
   state.time=310;
   assert.notEqual(talkToFoxWithTurns(state,fishIndex)?.topic,'shared-doubt');
   assert.equal(state.reflections.sharedDoubts.length,1);
+});
+
+test('the new mammals learn distinct habitat branches and the squirrel finds a cached seed again',()=>{
+  const state=fresh(42);
+  state.perception={phase:'dia',rain:false,light:1};
+  state.time=100;
+  const world=worldBuildings(state);
+  const actors=state.animals.slice(7);
+  for(const animal of actors) {
+    const plan=planInvestigation(animal,animal.kind,animal.to,state,true,world);
+    assert.ok(plan.question);
+    startInvestigation(animal,plan,state.time);
+    const reached=finishInvestigation(animal,plan.point,state);
+    assert.ok(reached.episode.result);
+    assert.equal(animal.habitatVisits,1);
+    assert.ok(animal.investigation.reflection.branches[plan.point.id]);
+    assert.equal(state.events.length,0);
+  }
+  const squirrel=actors.find(animal=>animal.kind==='squirrel');
+  const branch=Object.keys(squirrel.seedCaches)[0];
+  state.time=300;
+  state.perception.rain=true;
+  const plan=planInvestigation(squirrel,'squirrel',squirrel.to,state,true,world);
+  assert.equal(plan.point.id,branch);
+  startInvestigation(squirrel,plan,state.time);
+  const again=finishInvestigation(squirrel,plan.point,state);
+  assert.match(again.episode.result,/meu esconderijo de sementes/);
+  assert.equal(squirrel.seedCaches[branch].visits,2);
 });

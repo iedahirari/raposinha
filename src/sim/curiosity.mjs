@@ -6,7 +6,7 @@ const themes={
   plantas:/^(semen|frut|plant|arvor|florest|flor|folh|gram|musgo|fung|germin|polini)/u,
   aviacao:/^(aeroport|aerodrom|aviacao|aviao|avioes|aeronave)/u
 };
-const topicThemes={frog:'animais',bird:'animais',fish:'animais',fox:'animais',rain:'tempo',
+const topicThemes={frog:'animais',bird:'animais',fish:'animais',fox:'animais',mouse:'animais',squirrel:'animais',opossum:'animais',rain:'tempo',
   cloud:'tempo',moon:'ceu',seed:'plantas',fruit:'plantas',lake:'agua'};
 
 // Perguntas que continuam abertas mesmo quando o histórico já descartou links antigos.

@@ -1,3 +1,4 @@
+import {faunaName} from '../sim/mammals.mjs';
 import {isTrustedFriend} from '../sim/social.mjs';
 import {preference,rememberPreference} from './clearing-ui.mjs';
 
@@ -121,12 +122,11 @@ function section(title,items,empty) {
 
 
 // O que sabemos de cada amigo: quem é, de onde veio, como está a amizade e o que aprendeu com a raposinha.
-const kinds={frog:'sapinho',bird:'pássaro',fish:'peixe'};
 function friendList(companions) {
   const node=element('ul',null,'notebook-friends');
   for(const friend of companions) {
     const item=element('li');
-    const kind=kinds[friend.animal?.kind];
+    const kind=faunaName(friend.animal?.kind);
     item.append(element('strong',kind?`${friend.name}, ${kind}`:friend.name));
     const facts=[];
     if(friend.origin) facts.push(`Veio ${friend.origin}.`);

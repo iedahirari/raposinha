@@ -169,3 +169,31 @@ test('a hungry fox follows the scent and one wild plant regrows on its own sched
   tick(fox,null,null,night+readyAt*1000);
   assert.equal(fox.stores[id],readyAt+plant.regrowsIn);
 });
+
+test('an old save receives three autonomous mammals without moving animal identities',()=>{
+  const state=fresh(night);
+  state.animals=state.animals.slice(0,7);
+  state.animals[1].identity={name:'Mira'};
+  state.social={company:55,friends:{1:{name:'Mira',meetings:3}}};
+  const restored=upgrade(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(restored.animals.slice(0,7),state.animals);
+  assert.deepEqual(restored.animals.slice(7).map(animal=>animal.kind),['mouse','squirrel','opossum']);
+  assert.equal(restored.social.friends[1].name,'Mira');
+  assert.deepEqual(upgrade(JSON.parse(JSON.stringify(restored))).animals,restored.animals);
+});
+
+test('the mouse hunt records the escape without an animal meal',()=>{
+  const state=fresh(night);
+  const index=state.animals.findIndex(animal=>animal.kind==='mouse');
+  const mouse=state.animals[index];
+  state.time=10;
+  const cue={x:mouse.to.x,z:mouse.to.z,until:25,prey:index};
+  Object.assign(state,{x:mouse.to.x-.8,z:mouse.to.z,hunger:65,energy:82,rustle:cue,
+    activity:{kind:'pounce',cue,id:'capim:rato',until:10.5}});
+  Object.assign(mouse,{start:10,arrive:13,next:30,from:mouse.to});
+  tick(state,null,null,night);
+  assert.ok(state.events.some(event=>event.type==='caça'&&event.message.includes('disparou')));
+  assert.equal(state.events.some(event=>event.type==='refeição'),false);
+  assert.ok(state.hunger>=65);
+  assert.ok(state.animals[index].fleeUntil>state.time);
+});

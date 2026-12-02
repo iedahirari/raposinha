@@ -1,3 +1,4 @@
+import {mammalObservation,mammals,mammalSites} from './mammals.mjs';
 import {learnHabitat,predictHabitat} from './fauna-learning.mjs';
 import {birdPerch} from './cabin-life.mjs';
 import {habitatEvidence,reflectOnHabitat} from './reflection-tree.mjs';
@@ -42,6 +43,7 @@ export function activeRipples(state) {
 }
 
 function studySites(kind,state,water,buildings,position) {
+  if(mammals[kind]) return mammalSites(kind,position,buildings,water);
   if(kind==='bird') {
     const gardens=buildings.filter(b=>b.type==='horta'&&distance(b,position)<=4.5).map(b=>{
       const id=`horta:${b.x}:${b.z}`;
@@ -88,7 +90,7 @@ export function planInvestigation(actor,kind,position,state,water,buildings) {
   }
   if(!best) return null;
   const observed=describeConditions(phase,condition);
-  return {...best,kind,observed,question:best.point.garden?'Será que ainda há frutas neste lugar?':questions[kind],intention:`Vou conferir ${best.point.name}.`};
+  return {...best,kind,observed,question:best.point.garden?'Será que ainda há frutas neste lugar?':(mammals[kind]?.question??questions[kind]),intention:`Vou conferir ${best.point.name}.`};
 }
 
 export function startInvestigation(actor,plan,time) {
@@ -101,8 +103,9 @@ export function cancelInvestigation(actor) {
   if(actor.investigation?.pending) delete actor.investigation.pending;
 }
 
-function outcome(plan,state,wet) {
+function outcome(actor,plan,state,wet) {
   const {kind,point}=plan;
+  if(mammals[kind]) return mammalObservation(actor,point,state);
   if(kind==='frog') {
     const restless=activeRipples(state)?.id===point.id;
     return {good:!restless,result:restless?'A água estava agitada. Vou tentar outro canto.':
@@ -134,7 +137,7 @@ export function finishInvestigation(actor,position,state) {
   const condition=studyCondition(plan.kind,wet,state.perception);
   const context=`${phase}|${condition}`;
   const key=`${context}|${plan.point.id}`;
-  const {good,result}=outcome(plan,state,wet);
+  const {good,result}=outcome(actor,plan,state,wet);
   const memory=study.places[key]??={visits:0,good:0};
   const changed=memory.visits>0&&memory.lastResult!==good;
   const discovery=!memory.visits||changed;
