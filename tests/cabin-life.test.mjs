@@ -3,6 +3,7 @@ import test from 'node:test';
 import {birdPerch,foxHome,nextLead,noticeResearch,wonder} from '../src/sim/cabin-life.mjs';
 import {fresh,tick,upgrade,worldBuildings} from '../src/sim/simulation.mjs';
 import {stepFauna} from '../src/sim/fauna.mjs';
+import {distance,hasPond,makeGrid,route,walkable} from '../src/sim/navigation.mjs';
 import {researchAtComputer} from '../supabase/functions/advance-fox/research.mjs';
 
 test('the existing cabin hosts birds and stays in the saved world',()=>{
@@ -13,7 +14,7 @@ test('the existing cabin hosts birds and stays in the saved world',()=>{
   const house=buildings.find(item=>item.type==='birdhouse');
   assert.deepEqual({x:house.x,z:house.z},{x:cabin.x,z:cabin.z});
   assert.deepEqual(state.buildings,[cabin]);
-  assert.equal(buildings.filter(item=>item.type==='toca').length,1);
+  assert.equal(buildings.filter(item=>item.type==='toca').length,2);
   assert.ok(buildings.includes(foxHome));
   const perch=birdPerch(house);
   for(let i=0;i<600;i++) stepFauna(state.animals,i,state,true,buildings);
@@ -171,4 +172,56 @@ test('learning where fruit grows also produces a follow-up about the clearing',(
   tick(state);
   assert.equal(state.learningQuestions[0].question,'Em que horas encontro mais frutas em arbusto silvestre?');
   assert.match(state.learningQuestions[0].message,/arbusto silvestre/);
+});
+
+test('the stone den stays distant, reachable and clear of existing builds and the pond',()=>{
+  const state=fresh(0);
+  const defaultDen=worldBuildings(state).find(place=>place.stone);
+  const existing={...defaultDen,type:'horta',name:'horta antiga',stone:false};
+  state.buildings.push(existing);
+  const places=worldBuildings(state);
+  const den=places.find(place=>place.stone);
+  assert.ok(places.includes(existing));
+  assert.ok(distance(den,existing)>=2.35);
+  assert.ok(distance(den,foxHome)>10);
+  assert.ok(hasPond(places));
+  const entrance={x:den.x,z:den.z+.5};
+  assert.ok(walkable(entrance.x,entrance.z,places,true));
+  assert.equal(walkable(den.x+.9,den.z,places,true),false);
+  assert.deepEqual(route(makeGrid(places),state,entrance).at(-1),entrance);
+});
+
+test('the fox discovers the den nearby and learns to sleep there',()=>{
+  const noon=Date.UTC(2026,11,2,15);
+  const state=fresh(noon);
+  const den=worldBuildings(state).find(place=>place.stone);
+  const id=`toca:${den.x}:${den.z}`;
+  assert.equal(state.memory[id],undefined);
+  Object.assign(state,{x:den.x,z:den.z+4,energy:55,hunger:20});
+  for(let i=0;i<180&&state.action!=='Dormindo';i++) tick(state,null,null,noon+i*500);
+  assert.equal(state.memory[id].uses,1);
+  assert.equal(state.action,'Dormindo');
+  assert.ok(distance(state,den)<1);
+  assert.equal(state.memoryGraph[id][0].outcome,'descanso');
+});
+
+test('birds use the dispersed shelters as distinct flight destinations',()=>{
+  const state=fresh(42);
+  const places=worldBuildings(state);
+  const houses=places.filter(place=>place.type==='birdhouse');
+  assert.equal(houses.length,4);
+  for(const [index,house] of houses.entries()) {
+    assert.ok(houses.slice(index+1).every(other=>distance(house,other)>7));
+  }
+  const perches=houses.map(birdPerch);
+  const visited=new Set();
+  Object.assign(state,{action:'Dormindo',x:0,z:-1,perception:{rain:true,rainStrength:'forte'}});
+  for(let time=0;time<600;time++) {
+    stepFauna(state.animals,time,state,true,places);
+    for(const bird of state.animals.filter(item=>item.kind==='bird'&&item.arrive<=time)) {
+      const index=perches.findIndex(point=>distance(point,bird.to)<.01&&point.y===bird.to.y);
+      if(index>=0) visited.add(index);
+    }
+  }
+  assert.equal(visited.size,4);
 });

@@ -91,12 +91,14 @@ export async function loadWorldRenderer() {
     mesh.position.set(x,y,z);
     group.add(mesh);
   }
+  block(templates.AbrigoModelo,0x66645e,0,.5,-.68,1.2,1,.38);
   const computer=new T.Group();
   block(computer,0x693e2b,0,.22,.47,1,.44,.36);
   block(computer,0x263c3e,0,.66,.54,.57,.39,.12);
   block(computer,0x799e8e,0,.66,.472,.49,.31,.025,0x3c7368);
   block(computer,0xccbb8e,0,.46,.35,.35,.035,.14);
   const birdCabin=new T.Group();
+  birdCabin.name="CasaPassaros";
   const roof=templates.TocaModelo.clone();
   roof.position.y=.86;
   roof.scale.setScalar(.64);
@@ -182,9 +184,9 @@ export async function loadWorldRenderer() {
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
     const active=new Set();
-    for(const {type,x,z} of places) {
+    for(const {type,stone,x,z} of places) {
       const id=`${type}:${x}:${z}`;
-      const kind=type==='horta'?'HortaModelo':type==='birdhouse'?'CasaPassaros':'TocaModelo';
+      const kind=stone?'AbrigoModelo':type==='horta'?'HortaModelo':type==='birdhouse'?'CasaPassaros':'TocaModelo';
       const object=place(id,kind,x,z);
       if(type==='horta') object.getObjectByName('Frutas visíveis').visible=(state.stores[id]??0)<=state.time;
       active.add(id);

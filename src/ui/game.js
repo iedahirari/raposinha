@@ -1,16 +1,16 @@
 import {foodSearchHunger,sleepEnergy,urgentFatigue,urgentHunger} from '../sim/fox-needs.mjs';
-import {birdhouse,foxHome} from '../sim/cabin-life.mjs';
+import {foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=arquivo-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
 import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs?v=duvidas-novas-1';
-import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=curiosa-1';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=abrigos-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=arquivo-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=reflexao-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=fauna-reflexao-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=abrigos-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=duvidas-novas-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=duvidas-novas-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=abrigos-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -174,7 +174,17 @@ function focusPlace(place) {
 }
 document.querySelector('#focus-fox').onclick=()=>focusPlace(state);
 document.querySelector('#focus-computer').onclick=()=>focusPlace(foxHome);
-document.querySelector('#focus-birds').onclick=()=>focusPlace(birdhouse(state.buildings));
+document.querySelector('#focus-stone-den').onclick=()=>{
+  const den=worldBuildings(state).find(place=>place.stone);
+  if(den) focusPlace(den);
+};
+let nextBirdShelter=0;
+document.querySelector('#focus-birds').onclick=()=>{
+  const shelters=worldBuildings(state).filter(place=>place.type==='birdhouse');
+  const shelter=shelters[nextBirdShelter++%shelters.length];
+  focusPlace(shelter);
+  announce(shelter.name);
+};
 const filters=[...document.querySelectorAll('[data-filter]')];
 for(const button of filters) button.onclick=()=>{
   for(const filter of filters) {
@@ -587,9 +597,14 @@ function drawPond(scene) {
   }
 }
 
-function structure(list,{x,z,type},hasFruit=true) {
+function structure(list,{x,z,type,stone},hasFruit=true) {
   shadow(list,x+.3,z+.15,1.1,.8);
-  if(type==='toca') {
+  if(stone) {
+    box(list,x,.5,z-.68,1.2,1,.38,limestone);
+    for(const side of [-1,1]) rock(list,x+side*.79,z,.62,1.18,1.65,side*.13);
+    form(list,x,1.17,z,2.34,.79,1.88,limestone,0,rockProfile,8);
+    form(list,x-.12,1.52,z,.98,.31,1.04,moss,.16,rockProfile,7);
+  } else if(type==='toca') {
     const walls=['#956044','#b47d55'];
     box(list,x-.7,.58,z,.36,1.16,1.42,walls);
     box(list,x+.7,.58,z,.36,1.16,1.42,walls);
