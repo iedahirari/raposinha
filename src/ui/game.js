@@ -1,17 +1,20 @@
+import {mammals} from '../sim/mammals.mjs';
+import {faunaPose} from '../sim/fauna.mjs';
+import {mammalParts} from './mammal-models.mjs';
 import {wildFruitColors} from '../sim/wild-fruit.mjs';
 import {foodSearchHunger,sleepEnergy,urgentFatigue,urgentHunger} from '../sim/fox-needs.mjs';
 import {foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=arquivo-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
 import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs?v=duvidas-novas-1';
-import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=frutas-na-clareira-1';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=novos-bichos-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=arvores-e-redes-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=reflexao-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=frutas-na-clareira-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=novos-bichos-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=conversas-vivas-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=frutas-na-clareira-1';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=novos-bichos-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=novos-bichos-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -87,7 +90,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=frutas-na-clareira-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=novos-bichos-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});
@@ -774,6 +777,15 @@ function draw() {
   seedMeshes.forEach((faces,index)=>{
     if(state.seedReady[index]<=state.time) scene.push(...faces);
   });
+  for(const animal of state.animals) {
+    if(!mammals[animal.kind]||animal.resting) continue;
+    const pose=faunaPose(animal,state.time);
+    const c=Math.cos(pose.angle),s=Math.sin(pose.angle);
+    for(const [x,y,z,w,h,d,color] of mammalParts(animal.kind)) {
+      const paint='#'+color.toString(16).padStart(6,'0');
+      form(scene,pose.x+x*c+z*s,pose.y+y,pose.z+z*c-x*s,w,h,d,[paint],pose.angle,roundProfile,6);
+    }
+  }
   if(showFox) fox(scene);
   const {focal,sp,cp}=view;
   const viewKey=[view.x,view.y,view.z,focal,sp,width,height,water];

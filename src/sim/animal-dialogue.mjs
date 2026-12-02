@@ -3,13 +3,19 @@ import {normalizeTitle} from './curiosity.mjs';
 const readingsByKind={
   frog:new Set(['frog','rain','lake','cloud']),
   bird:new Set(['bird','rain','cloud','fruit','seed']),
-  fish:new Set(['fish','lake','rain','cloud'])
+  fish:new Set(['fish','lake','rain','cloud']),
+  mouse:new Set(['mouse','seed','rain']),
+  squirrel:new Set(['squirrel','seed','fruit']),
+  opossum:new Set(['opossum','fruit','rain'])
 };
 const sharedWords=/\b(?:chuva|nuvem|nuvens|orvalho|condensacao|evaporacao|precipitacao)\b/u;
 const wordsByKind={
   frog:/\b(?:anfibios?|anura|sapos?|girinos?|metamorfose|lagos?|lagoas?|jacintos?|correnteza)\b/u,
   bird:/\b(?:aves?|passaros?|ninhos?|penas?|sementes?|frutos?|frutas?|polinizacao|migracao de aves)\b/u,
-  fish:/\b(?:peixes?|branquias?|algas?|lagoas?|lagos?|peixes de agua doce|nascente|sombra)\b/u
+  fish:/\b(?:peixes?|branquias?|algas?|lagoas?|lagos?|peixes de agua doce|nascente|sombra)\b/u,
+  mouse:/\b(?:roedores?|sementes?|raizes|capim)\b/u,
+  squirrel:/\b(?:esquilos?|sementes?|caxingueles?|arvores|frutos?)\b/u,
+  opossum:/\b(?:gambas?|marsupiais|frutos?|frutas?|olfato)\b/u
 };
 
 export function relevantReading(kind,finding) {
@@ -24,7 +30,10 @@ function questionFor(kind,episode) {
   const what={
     frog:episode.good?'a água continua calma':'a água fica mais tranquila',
     fish:episode.good?'a sombra continua aqui':'aparece um pouco de sombra',
-    bird:episode.good?'o abrigo ainda protege minhas penas':'aquele poleiro fica melhor para pousar'
+    bird:episode.good?'o abrigo ainda protege minhas penas':'aquele poleiro fica melhor para pousar',
+    mouse:episode.good?'o capim continua me cobrindo':'encontro mais cobertura perto das raízes',
+    squirrel:episode.good?'ainda reconheço a raiz onde guardei sementes':'acho uma raiz melhor para guardar sementes',
+    opossum:episode.good?'ainda consigo farejar frutas maduras aqui':'encontro alguma fruta caída aqui'
   }[kind];
   return `Se o tempo ou a luz mudarem, será que ${what}?`;
 }
@@ -68,12 +77,18 @@ export function lessonDialogue(state,animal,index,speaker,lesson) {
   const interest={
     frog:'Quero descobrir se isso muda alguma coisa na água perto da vitória-régia. O que eu poderia observar?',
     bird:'Será que eu consigo perceber algo assim quando pousar ou voar? Por onde eu começaria?',
-    fish:'O que eu conseguiria observar daqui de baixo para entender melhor?'
+    fish:'O que eu conseguiria observar daqui de baixo para entender melhor?',
+    mouse:'Quero ver se encontro sementes nos cantos de capim mais alto.',
+    squirrel:'Vou olhar as raízes para descobrir onde consigo guardar sementes.',
+    opossum:'Posso farejar os arbustos quando a clareira escurecer?'
   }[animal.kind];
   const reply={
     frog:'Podemos comparar o que faz a água se mexer em dois cantos do lago.',
     bird:'Podemos comparar o que você percebe num poleiro aberto e num abrigo.',
-    fish:'Posso olhar da margem enquanto você observa como a luz muda debaixo da água.'
+    fish:'Posso olhar da margem enquanto você observa como a luz muda debaixo da água.',
+    mouse:'Posso olhar da trilha e comparar o capim dos dois lados.',
+    squirrel:'Podemos comparar as raízes ao pé de árvores diferentes.',
+    opossum:'Eu também posso procurar frutos maduros quando estiver por perto.'
   }[animal.kind];
   const introduction=`Li no computador da toca sobre ${lesson.subject}: ${lesson.fact}`;
   const response=episode?`${episode.result} ${question??'Quero comparar isso com o que observei aqui.'}`:interest;

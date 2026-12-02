@@ -1,3 +1,5 @@
+import {faunaNeedsWater} from '../sim/mammals.mjs';
+import {createMammalModels} from './mammal-models.mjs';
 import {wildFruitColors} from '../sim/wild-fruit.mjs';
 import {foxHome} from '../sim/cabin-life.mjs';
 import {faunaPose,stepFauna} from '../sim/fauna.mjs';
@@ -63,15 +65,17 @@ export async function loadWorldRenderer() {
   if(!frog||!bird||!fish) throw Error('Animais da clareira ausentes.');
   const flock=[bird,bird.clone(),bird.clone()];
   const school=[fish,fish.clone(),fish.clone()];
-  scene.add(frog,...flock,...school);
-  for(const animal of [frog,...flock,...school]) animal.traverse(lighting);
+  const mammals=createMammalModels(T);
+  const visibleAnimals=[frog,...flock,...school,...Object.values(mammals)];
+  scene.add(...visibleAnimals);
+  for(const animal of visibleAnimals) animal.traverse(lighting);
   const wings=flock.map(member=>[member.getObjectByName('AsaEsq'),member.getObjectByName('AsaDir')]);
   const animals=[frog,...flock,...school];
   function moveWildlife(states,time,water,still) {
     states.forEach((animal,index)=>{
-      const model=animals[index];
+      const model=mammals[animal.kind]??animals[index];
       const pose=faunaPose(animal,time,still);
-      model.visible=water||animal.kind==='bird';
+      model.visible=(water||!faunaNeedsWater(animal.kind))&&!animal.resting;
       model.position.set(pose.x,pose.y,pose.z);
       model.rotation.y=pose.angle;
       if(animal.kind==='bird') {

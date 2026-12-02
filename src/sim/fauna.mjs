@@ -1,3 +1,4 @@
+import {clearMammalTrail,faunaNeedsWater,mammalKinds,mammals,mammalSites} from './mammals.mjs';
 import {decisionInputs} from './fauna-learning.mjs';
 import {birdPerch} from './cabin-life.mjs';
 import {novelty} from './development.mjs';
@@ -21,8 +22,17 @@ export function newFauna(time,seed) {
   return [
     animal('frog',leaf,0,5),
     ...[0,1,2].map((index)=>animal('bird',perches[index],index+1,3+index*4)),
-    ...[0,1,2].map(index=>animal('fish',pointInLake(index*2.1),index+4,index))
+    ...[0,1,2].map(index=>animal('fish',pointInLake(index*2.1),index+4,index)),
+    ...mammalKinds.map((kind,index)=>animal(kind,mammals[kind].sites[0],index+7,4+index*3))
   ];
+}
+
+export function restoreFauna(animals,time,seed) {
+  if(!animals) return newFauna(time,seed);
+  const missing=mammalKinds.filter(kind=>!animals.some(animal=>animal.kind===kind));
+  if(!missing.length) return animals;
+  const newcomers=newFauna(time,seed).filter(animal=>missing.includes(animal.kind));
+  return [...animals,...newcomers];
 }
 
 function random(animal) {
@@ -53,10 +63,12 @@ function closeDecision(animal,time,animals,startled,fox) {
   delete animal.pendingDecision;
 }
 
-function pickDestination(animal,fox,buildings,startled,animals,time) {
+function pickDestination(animal,fox,buildings,startled,animals,time,water) {
   const {kind,to,recent=[]}=animal;
   let best;
   const houses=kind==='bird'?buildings.filter(place=>place.type==='birdhouse'):[];
+  const mammal=mammals[kind];
+  const landmarks=mammal?mammalSites(kind,to,buildings,water):[];
   for(let i=0;i<9;i++) {
     const angle=random(animal)*Math.PI*2;
     let point;
@@ -66,6 +78,11 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
       const habitat=random(animal);
       point=i===0?leaf:habitat<.32?lakePoint(angle,.55+random(animal)*.28,.045):
         lakePoint(angle,1.22+random(animal)*.31,0);
+    } else if(mammal) {
+      const range=.8+random(animal)*3.6;
+      point=landmarks[i]??{x:to.x+Math.cos(angle)*range,y:.02,z:to.z+Math.sin(angle)*range};
+      if(startled&&kind==='squirrel'&&point.sheltered) point={...point,y:1.6};
+      if(!clearMammalTrail(to,point,buildings,water)) continue;
     } else {
       const range=1.6+random(animal)*7;
       point={x:to.x+Math.cos(angle)*range,y:.02,z:to.z+Math.sin(angle)*range};
@@ -75,7 +92,7 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     const gap=distance(point,to);
     if(gap<.38||kind==='frog'&&gap>2.65) continue;
     if(kind!=='fish'&&point.y<1&&!inPond(point.x,point.z)&&!walkable(point.x,point.z,buildings,true)) continue;
-    if(kind==='bird'&&inPond(point.x,point.z)) continue;
+    if((mammal||kind==='bird')&&inPond(point.x,point.z)) continue;
     const safe=distance(point,fox);
     if(startled&&safe<=distance(to,fox)) continue;
     const familiar=recent.some(visited=>distance(point,visited)<.65);
@@ -90,7 +107,8 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     // o sapinho que aprendeu sobre a água prefere ficar nela.
     const taught=(perch&&lessons.has('bird')?.6:0)+(perch&&lessons.has('rain')&&fox.perception?.rain?1.5:0)+
       (kind==='frog'&&lessons.has('frog')&&point.y>0?.5:0);
-    const preferred=score+taught+(perch?1.1+(1-(animal.energy??1))*2:0);
+    const preferred=score+taught+(perch?1.1+(1-(animal.energy??1))*2:0)+
+      (mammal&&startled&&point.sheltered?2:0);
     if(!best||preferred>best.score) best={point,score:preferred,inputs};
   }
   return best;
@@ -99,14 +117,16 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
 export function stepFauna(animals,time,fox,water,buildings=[],context) {
   for(const animal of animals) {
     const {kind,to}=animal;
-    if(!water&&kind!=='bird') {
+    if(!water&&faunaNeedsWater(kind)) {
       if(context) cancelInvestigation(animal);
       continue;
     }
     if(time<animal.arrive) continue;
+    const mammal=mammals[kind];
     const familiar=animal.acquaintances?.fox?.visits??0;
-    const startled=fox.action!=='Dormindo'&&distance(to,fox)<
+    const startled=time<(animal.fleeUntil??0)||fox.action!=='Dormindo'&&distance(to,fox)<
       (kind==='bird'?1.45:kind==='frog'?1.05:1.25)*(familiar>=3||['Investigando um movimento','Observando a clareira'].includes(fox.action)? .5 : 1);
+    if(mammal) animal.resting=Boolean(fox.perception?.phase&&!mammal.phases.includes(fox.perception.phase)&&!startled);
     if(context&&animal.investigation?.pending) {
       if(startled) cancelInvestigation(animal);
       else finishInvestigation(animal,to,fox);
@@ -118,16 +138,16 @@ export function stepFauna(animals,time,fox,water,buildings=[],context) {
     const energy=animal.energy??1;
     const restInputs=decisionInputs(animal,to,fox,familiarCompany(animal,to,animals,time,fox),true);
     const restChance=Math.max(.08,Math.min(.65,.19+(estimate(animal.model,restInputs)-.5)*.45));
-    const willRest=!startled&&(energy<.25||random(animal)<restChance);
+    const willRest=animal.resting||!startled&&(energy<.25||random(animal)<restChance);
     const meeting=!willRest&&!startled&&energy>=.45&&familiar>=2?
-      expectedMeeting(animal,context,time,point=>kind==='fish'?inPond(point.x,point.z):
+      expectedMeeting(animal,context,time,point=>mammal?clearMammalTrail(to,point,buildings,water):kind==='fish'?inPond(point.x,point.z):
         (kind!=='frog'||distance(point,to)<=2.65)&&
         (kind==='frog'&&inPond(point.x,point.z)||walkable(point.x,point.z,buildings,water))):null;
     const study=context&&!meeting&&!willRest&&!startled&&energy>=.4?
       planInvestigation(animal,kind,to,fox,water,buildings):null;
     const choice=meeting?{point:meeting.point,inputs:decisionInputs(animal,meeting.point,fox,true,false)}:
       study?{point:study.point,inputs:decisionInputs(animal,study.point,fox,false,false)}:
-        willRest?null:pickDestination(animal,fox,buildings,startled,animals,time);
+        willRest?null:pickDestination(animal,fox,buildings,startled,animals,time,water);
     if(!choice) {
       if(!startled) animal.pendingDecision={inputs:restInputs,rest:true};
       animal.energy=Math.min(1,energy+.4);
@@ -137,7 +157,7 @@ export function stepFauna(animals,time,fox,water,buildings=[],context) {
     const target=choice.point;
     if(!study) animal.pendingDecision={inputs:choice.inputs,rest:false};
     const length=distance(to,target);
-    const speed=(kind==='bird'?1.5:kind==='frog'?1.65:.48)*(.82+random(animal)*.47);
+    const speed=(mammal?.speed??(kind==='bird'?1.5:kind==='frog'?1.65:.48))*(.82+random(animal)*.47);
     const duration=Math.max(.75,length/speed);
     animal.recent=[to,...(animal.recent??[])].slice(0,3);
     animal.energy=Math.max(0,energy-(kind==='fish'?.09:.17));
@@ -148,7 +168,7 @@ export function stepFauna(animals,time,fox,water,buildings=[],context) {
     animal.next=animal.arrive+(kind==='fish'?.2:1.1)+random(animal)*(kind==='fish'?2.2:4.5);
     animal.angle=Math.atan2(target.x-to.x,target.z-to.z);
     animal.arc=kind==='bird'?2.6+random(animal)*1.6:kind==='frog'?
-      (target.y===.045&&to.y===.045?0:.18+Math.min(length,2)*.09):0;
+      (target.y===.045&&to.y===.045?0:.18+Math.min(length,2)*.09):mammal?.09:0;
     animal.control=kind==='fish'?lakePoint(random(animal)*Math.PI*2,.18+random(animal)*.54,.05):null;
     if(meeting) beginMeetingWait(animal,meeting);
     if(study) startInvestigation(animal,study,time);

@@ -1,3 +1,5 @@
+import {fresh} from '../src/sim/simulation.mjs';
+import {shareCompany,talkToFoxWithTurns} from '../src/sim/social.mjs';
 import {enrichAnimalEncounter} from '../supabase/functions/advance-fox/animal-question.mjs';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
@@ -102,4 +104,38 @@ test('OpenAI is the fallback when Gemini fails, and private thoughts produce no 
   assert.equal(await enrichAnimalEncounter({events:[event]},1,120_000,{gemini:'test',openai:'test-openai'}),true);
   assert.equal(fetch.mock.callCount(),2);
   assert.deepEqual(event.animalQuestion,{speaker:'Nami',text:'A sombra muda quando o sol baixa?'});
+});
+
+test('all three new animals are eligible for the shared conversation APIs',async t=>{
+  const mock=t.mock.method(globalThis,'fetch',async(url,{body})=>{
+    const value=JSON.parse(body);
+    const input=url.includes('googleapis')?JSON.parse(value.contents[0].parts[0].text):JSON.parse(value.input);
+    assert.match(input.conversa[0].text,/horário|sementes|frutas/);
+    const question='O que muda por aqui quando escurece?';
+    return url.includes('googleapis')?
+      Response.json({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({question})}]}}]}):
+      Response.json({status:'completed',output:[{type:'message',content:[
+        {type:'output_text',text:JSON.stringify({question})}
+      ]}]});
+  });
+  for(const [index,kind] of ['mouse','squirrel','opossum'].entries()) {
+    const state=fresh(0);
+    state.time=100;
+    const animalIndex=index+7;
+    const animal=state.animals[animalIndex];
+    assert.equal(animal.kind,kind);
+    shareCompany(state,animalIndex);
+    const friend=state.social.friends[animalIndex];
+    Object.assign(friend,{name:`Amigo ${index+1}`,meetings:2});
+    animal.investigation={reflection:{question:'Onde encontro sementes ou frutas nesse horário?'}};
+    const dialogue=talkToFoxWithTurns(state,animalIndex);
+    assert.equal(dialogue.topic,'shared-doubt');
+    const event={...dialogue,type:'conversa',time:state.time,companion:animalIndex};
+    state.conversationHistory=[event];
+    const keys=index===1?{openai:'test'}:{gemini:'test'};
+    assert.equal(await enrichAnimalEncounter(state,0,120_000,keys),true);
+    assert.equal(event.animalQuestion.speaker,friend.name);
+    assert.ok(event.animalQuestion.text);
+  }
+  assert.equal(mock.mock.callCount(),3);
 });
