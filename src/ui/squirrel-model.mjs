@@ -1,10 +1,14 @@
-// Tons de madeira de chocolate, como o caxinguelê articulado da referência.
-const fur=0x8b5a3a;
-const rust=0x6f4329;
-const cream=0xc99e70;
-const peach=0xb07a50;
+// Cores do caxinguelê (Guerlinguetus brasiliensis): costas marrom-oliva com a nuca mais escura,
+// peito laranja-ocre, garganta e anel dos olhos claros, cauda escura com a ponta amarelada.
+const fur=0x6f5b3e;
+const rust=0x5a4930;
+const nape=0x4f3f2a;
+const ochre=0xc9803f;
+const cream=0xd7c3a0;
+const peach=0xb99470;
+const ring=0xe6d8bb;
 const cocoa=0x1b120e;
-const tailDark=0x6a3f26,tailLight=0x9c6743;
+const tailBase=0x4a3a27,tailTip=0xd2ad62;
 const tailPath=[
   [0,.18,-.18,.039],[0,.21,-.31,.106],[0,.34,-.47,.177],[0,.54,-.54,.226],
   [0,.73,-.52,.231],[0,.86,-.42,.201],[0,.87,-.28,.159],[0,.78,-.22,.11],
@@ -45,8 +49,9 @@ function bodyParts(pose) {
   const headZ=.173+run*.154;
   const parts=[
     [0,y,-.003,.366,.468,.515,fur,.36+run*.66],
-    [0,y-.022,.126,.290,.379,.276,cream,.39+run*.61],
-    [0,headY-.074,headZ-.056,.299,.217,.261,fur,.26],
+    [0,y-.022,.126,.290,.379,.276,ochre,.39+run*.61],
+    [0,headY-.074,headZ-.056,.299,.217,.261,nape,.26],
+    [0,headY-.112,headZ+.035,.19,.12,.16,cream,.26],
     [0,headY,headZ,.304,.294,.281,fur],
     [0,headY-.052,headZ+.126,.218,.136,.185,cream],
     [0,headY-.010,headZ+.207,.082,.057,.063,cocoa],
@@ -59,11 +64,11 @@ function bodyParts(pose) {
     const pawZ=.21+seed*.121+run*.075+side*stride*.086;
     const hindY=.123+bounce*.58;
     parts.push(
-      [side*.091,headY+.151,headZ-.059,.101,.217,.096,rust,-.16+run*.34],
-      [side*.092,headY+.150,headZ-.023,.072,.161,.043,peach,-.10+run*.34],
+      [side*.098,headY+.172,headZ-.059,.12,.258,.112,rust,-.16+run*.34],
+      [side*.099,headY+.171,headZ-.02,.085,.19,.05,peach,-.10+run*.34],
       [side*.083,headY-.063,headZ+.097,.136,.100,.133,cream],
       [side*.093,headY-.087,headZ+.153,.073,.012,.025,0x72472e],
-      [x,headY+.021,headZ+.070,.117,.137,.091,0xa47550],
+      [x,headY+.021,headZ+.070,.117,.137,.091,ring],
       [x+side*.015,headY+.021,headZ+.092,.092,.108*blink,.080,cocoa],
       [x+side*.030,headY+.024,headZ+.110,.064,.080*blink,.057,cocoa],
       [x+side*.044,headY+.024+.021*blink,headZ+.130,.029*blink,.030*blink,.025*blink,0xfff7de],
@@ -83,14 +88,14 @@ export function squirrelParts(pose={}) {
   const sway=pose.tail??0;
   const run=pose.run??0;
   return [...bodyParts(pose),...tailPath.map(([x,y,z,radius])=>
-    [x+sway*(y+.1),y-run*y*.34+(pose.bounce??0),z-run*y*.32,radius*1.73,radius*1.93,radius*2,tailLight])];
+    [x+sway*(y+.1),y-run*y*.34+(pose.bounce??0),z-run*y*.32,radius*1.73,radius*1.93,radius*2,0x7d6643])];
 }
 
 // Cauda em gomos: copinhos abertos empilhados ao longo da curva, com a boca virada para a ponta.
 function makeTail(T) {
   const curve=new T.CatmullRomCurve3(tailPath.map(([x,y,z])=>new T.Vector3(x,y-.18,z+.18)));
   const cup=new T.CylinderGeometry(1,.66,1,24,1,true);
-  const materials=[tailDark,tailLight].map(color=>new T.MeshStandardMaterial({color,roughness:.8,side:T.DoubleSide}));
+  const base=new T.Color(tailBase),tip=new T.Color(tailTip);
   const tail=new T.Group();
   const count=15,up=new T.Vector3(0,1,0);
   for(let i=0;i<count;i++) {
@@ -98,7 +103,8 @@ function makeTail(T) {
     const sample=at*(tailPath.length-1);
     const a=Math.floor(sample),b=Math.min(a+1,tailPath.length-1);
     const radius=(tailPath[a][3]+(tailPath[b][3]-tailPath[a][3])*(sample-a))*1.05+.025;
-    const segment=new T.Mesh(cup,materials[i%2]);
+    const color=base.clone().lerp(tip,ease(at)**2.2).multiplyScalar(i%2?1.12:.92);
+    const segment=new T.Mesh(cup,new T.MeshStandardMaterial({color,roughness:.8,side:T.DoubleSide}));
     segment.position.copy(curve.getPointAt(at));
     segment.quaternion.setFromUnitVectors(up,curve.getTangentAt(at));
     segment.scale.set(radius,curve.getLength()/count*1.15,radius);
