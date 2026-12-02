@@ -34,6 +34,7 @@ A clareira é um ambiente interativo para observar e testar a autonomia da Rapos
 - **Registra o motivo das escolhas.** Os pensamentos no caderninho são escritos a partir das decisões e experiências da simulação. Você também pode consultar descobertas, aprendizados e atividades de até 24 horas de ausência, simuladas ao reabrir o protótipo.
 - **Faz amizades e retoma conversas.** Encontros em lugares, horários ou climas diferentes ajudam a criar confiança. O caderno mostra quem ela está conhecendo e com quem gosta de passar tempo.
 - **Ouve o que cada animal descobriu.** Os animais têm redes próprias para escolher destinos e descansar, e memórias individuais do que observaram. Nos encontros, podem comparar duas visitas, perguntar o que muda com a luz ou a chuva e voltar ao lugar antes de contar o resultado. As leituras compartilhadas têm relação com o animal.
+- **Aprende com as condições de cada lugar.** Cada animal tem uma árvore de investigação com ramos por lugar e registros por horário e clima. A árvore ajuda a escolher o que conferir novamente. O resultado observado também treina a rede individual, que começa com seis neurônios e pode crescer quando o erro permanece alto. Os pesos aprendidos acompanham o salvamento.
 - **Pesquisa no computador da toca.** Ela leva dúvidas sobre sapos, ninhos e chuva à toca. O servidor consulta a Wikipédia em português e guarda a fonte no caderno. Há poleiros cobertos em diferentes pontos da clareira. Os pássaros podem pousar neles e aprender onde ficam secos. A raposinha ainda pode descobrir uma toca de pedra para descansar longe do computador.
 - **Continua vivendo com o jogo fechado.** Uma Edge Function no Supabase avança a simulação a cada cinco minutos, mesmo sem ninguém olhando.
 
@@ -212,6 +213,8 @@ As chaves de API ficam só no Supabase, em **Edge Functions → Secrets** (ou co
 Com `GEMINI_API_KEY`, o `advance-fox` usa o Gemini para transformar um cumprimento ou uma pergunta registrados em fala direta no chat. A resposta do animal e o relato original ficam preservados. Quando a chave do Gemini está ausente, a função usa a integração de reflexões da OpenAI. [Gemini — Respostas estruturadas](https://ai.google.dev/gemini-api/docs/structured-output)
 
 Com `OPENAI_API_KEY`, o `advance-fox` pode escrever uma pergunta de acompanhamento a partir de uma conversa que aconteceu na simulação. O intervalo entre tentativas é de 30 minutos, ou cinco minutos após um timeout. Se a API estiver indisponível, a simulação continua e conserva o diálogo original. [OpenAI — Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs?api-mode=responses)
+
+Nas conversas em que o animal compartilha uma observação ou uma dúvida, o servidor pode acrescentar uma pergunta curta ao chat usando o Gemini. Se a resposta falhar ou repetir a conversa, a integração tenta a OpenAI quando a chave está disponível. As falas originais ficam no histórico. As observações e escolhas de habitat são calculadas pela simulação.
 
 ### Voz da raposinha (OpenAI)
 

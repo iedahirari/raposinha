@@ -1,3 +1,4 @@
+import {decisionInputs} from './fauna-learning.mjs';
 import {birdPerch} from './cabin-life.mjs';
 import {novelty} from './development.mjs';
 import {estimate,newModel,train} from './forecast.mjs';
@@ -39,11 +40,6 @@ function familiarCompany(animal,point,animals,time,fox) {
     ['Investigando um movimento','Observando a clareira'].includes(fox.action)) return true;
   return animals.some((other,id)=>other!==animal&&
     animal.acquaintances?.[id]?.visits>=2&&distance(point,faunaPose(other,time))<1);
-}
-
-function decisionInputs(animal,point,fox,company,rest) {
-  return [point.x/14,point.z/14,animal.energy??1,Number(company),
-    Math.min(1,distance(point,fox)/4),Number(rest),1];
 }
 
 function closeDecision(animal,time,animals,startled,fox) {
@@ -139,7 +135,7 @@ export function stepFauna(animals,time,fox,water,buildings=[],context) {
       continue;
     }
     const target=choice.point;
-    animal.pendingDecision={inputs:choice.inputs,rest:false};
+    if(!study) animal.pendingDecision={inputs:choice.inputs,rest:false};
     const length=distance(to,target);
     const speed=(kind==='bird'?1.5:kind==='frog'?1.65:.48)*(.82+random(animal)*.47);
     const duration=Math.max(.75,length/speed);

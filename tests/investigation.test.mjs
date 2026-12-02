@@ -108,6 +108,12 @@ test('each animal remembers its own investigation and only shares a revision in 
   assert.equal(visitAgain.point.id,'claridade');
   assert.equal(visitAgain.episode.good,true);
   assert.match(visitAgain.episode.revision,/visita anterior.*seco.*Nesta visita.*chuva.*sombra/u);
+  const conditions=state.animals[fishIndex].investigation.reflection.branches.claridade.conditions;
+  assert.equal(conditions['dia|seco'].lastResult,false);
+  assert.equal(conditions['dia|chuva'].lastResult,true);
+  assert.equal(state.animals[fishIndex].habitatVisits,2);
+  assert.equal(state.animals[fishIndex+1].habitatVisits,undefined);
+
   assert.equal(state.events.length,0);
   assert.equal(state.conversationHistory.length,0);
 

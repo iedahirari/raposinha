@@ -4,6 +4,7 @@ import {runUnattended} from './progress.mjs';
 import {reflectOnEncounter} from './reflection.mjs';
 import {researchAtComputer} from './research.mjs';
 import {enrichDialogue} from './gemini-dialogue.mjs';
+import {enrichAnimalEncounter} from './animal-question.mjs';
 
 Deno.serve(async request=>{
   if(request.method!=='POST') return new Response(null,{status:405});
@@ -37,8 +38,12 @@ Deno.serve(async request=>{
   if(!state) return Response.json({advanced:false,reason:'recent-save'});
   const researched=await researchAtComputer(state,now);
   const gemini=Deno.env.get('GEMINI_API_KEY');
-  if(gemini) await enrichDialogue(state,data.state.time,now,gemini);
-  else await reflectOnEncounter(state,data.state.time,now,Deno.env.get('OPENAI_API_KEY'));
+  const openai=Deno.env.get('OPENAI_API_KEY');
+  const handled=await enrichAnimalEncounter(state,data.state.time,now,{gemini,openai});
+  if(!handled) {
+    if(gemini) await enrichDialogue(state,data.state.time,now,gemini);
+    else await reflectOnEncounter(state,data.state.time,now,openai);
+  }
   const result=await table().update({state,revision:data.revision+1})
     .eq('id',1).eq('revision',data.revision).select('revision').maybeSingle();
   if(result.error) {
