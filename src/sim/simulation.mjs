@@ -25,7 +25,7 @@ export const worldBuildings=state=>[...wildlife,...cabinBuildings(state.building
 const identity={species:'raposa',capabilities:['farejar','correr','observar','descansar']};
 const clamp=value=>Math.max(0,Math.min(100,value));
 const key=({type,x,z})=>`${type}:${x}:${z}`;
-const access=b=>({x:b.x,z:b.z+(b.type==='horta'?1:0)});
+const access=b=>({x:b.x,z:b.z+(b.type==='horta'?1:b.stone?.5:0)});
 export const seedSpots=[[-3,6],[3,5],[8,-7],[-10,0],[0,-10],[6,7],[-3,-5],[11,1]];
 const grids=new WeakMap();
 
@@ -209,7 +209,7 @@ function choose(state,player,grid,water,urgentNeed) {
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
     candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,tip,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(kind==='sleep'&&day?24:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?.weight??0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+      score:need*1.35+(kind==='sleep'&&day?24:0)+Math.min(b.uses,6)*3+(b.stone&&!b.uses?14:0)+(memory?.score??0)+forecastScore+(tip?.weight??0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
   }
   if(state.perception.rain&&state.hunger<75&&state.energy>15&&state.time>=(state.shelterAfter??0)) {
     const options=[...Object.values(state.memory).filter(place=>place.type==='toca'&&!usedByBirds(place)),
@@ -225,6 +225,10 @@ function choose(state,player,grid,water,urgentNeed) {
     }
   }
   const obstacles=worldBuildings(state);
+  const den=obstacles.find(place=>place.stone);
+  if(den&&!state.memory[key(den)]&&distance(state,den)<=6&&state.energy>32&&!isHungry(state)) {
+    candidates.push({kind:'scout-den',to:access(den),score:80-distance(state,den)});
+  }
   if(state.energy>38&&state.hunger<50) {
     const study=planInvestigation(state,'fox',state,state,water,obstacles);
     const heardRecently=state.time-(state.lastWaterStory??-Infinity)<120;
@@ -545,6 +549,7 @@ function think(state,task,water) {
       empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
       'Estou com fome. Vou procurar frutas.',
+    'scout-den':()=> 'Senti cheiro de terra fresca perto das pedras. Vou ver se encontro uma passagem.',
     sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
     shore:()=>task.reason?.wantsCompany?'Estou com vontade de companhia. Vou ver se encontro alguém que conheço na margem.':
       task.reason?.question?
@@ -573,7 +578,7 @@ function think(state,task,water) {
 const labels={research:'Indo pesquisar na toca',eat:'Procurando frutas',sleep:'Procurando abrigo',explore:'Explorando',
   shade:'Procurando sombra',shelter:'Investigando um abrigo',patrol:'Patrulhando a clareira',stalk:'Espreitando no capim',
   greet:'Indo te cumprimentar',investigate:'Investigando um movimento',sniff:'Farejando',shore:'Indo à margem do lago',
-  'field-study':'Investigando a água'};
+  'field-study':'Investigando a água','scout-den':'Farejando'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
   const buildings=worldBuildings(state);

@@ -60,7 +60,7 @@ function closeDecision(animal,time,animals,startled,fox) {
 function pickDestination(animal,fox,buildings,startled,animals,time) {
   const {kind,to,recent=[]}=animal;
   let best;
-  const house=kind==='bird'?buildings.find(place=>place.type==='birdhouse'):null;
+  const houses=kind==='bird'?buildings.filter(place=>place.type==='birdhouse'):[];
   for(let i=0;i<9;i++) {
     const angle=random(animal)*Math.PI*2;
     let point;
@@ -74,7 +74,7 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
       const range=1.6+random(animal)*7;
       point={x:to.x+Math.cos(angle)*range,y:.02,z:to.z+Math.sin(angle)*range};
       if(i===0) point=perches[Math.floor(random(animal)*perches.length)];
-      if(i===1&&house) point=birdPerch(house);
+      if(houses[i-1]) point={...birdPerch(houses[i-1]),sheltered:true};
     }
     const gap=distance(point,to);
     if(gap<.38||kind==='frog'&&gap>2.65) continue;
@@ -89,7 +89,7 @@ function pickDestination(animal,fox,buildings,startled,animals,time) {
     const score=random(animal)*2+learned+(startled?0:novelty(animal,point)*.7)+(!startled&&company?.8:0)-Number(familiar)*1.25+
       (startled?Math.min(safe,4):Math.min(safe,2)*.25);
     const lessons=new Set((animal.lessons??[]).map(item=>item.topic));
-    const perch=house&&point.y===1.34&&!startled;
+    const perch=point.sheltered&&!startled;
     // O que aprendeu com a raposinha: pássaros buscam a casa (ninho), ainda mais na chuva;
     // o sapinho que aprendeu sobre a água prefere ficar nela.
     const taught=(perch&&lessons.has('bird')?.6:0)+(perch&&lessons.has('rain')&&fox.perception?.rain?1.5:0)+

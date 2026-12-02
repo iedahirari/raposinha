@@ -33,7 +33,7 @@ A clareira é um ambiente interativo para observar e testar a autonomia da Rapos
 - **Convive com a fauna.** Pássaros e outros animais da clareira também aprendem com os sentidos e a exploração. A raposinha pode seguir a pista de um pássaro até uma horta e conversar com os animais que encontra.
 - **Registra o motivo das escolhas.** Os pensamentos no caderninho são escritos a partir das decisões e experiências da simulação. Você também pode consultar descobertas, aprendizados e atividades de até 24 horas de ausência, simuladas ao reabrir o protótipo.
 - **Faz amizades e retoma conversas.** Encontros em lugares, horários ou climas diferentes ajudam a criar confiança. O caderno mostra quem ela está conhecendo e com quem gosta de passar tempo.
-- **Pesquisa no computador da toca.** Ela leva dúvidas sobre sapos, ninhos e chuva à toca. O servidor consulta a Wikipédia em português e guarda a fonte no caderno. A segunda cabana tem um poleiro que os pássaros podem escolher para pousar.
+- **Pesquisa no computador da toca.** Ela leva dúvidas sobre sapos, ninhos e chuva à toca. O servidor consulta a Wikipédia em português e guarda a fonte no caderno. Há poleiros cobertos em diferentes pontos da clareira. Os pássaros podem pousar neles e aprender onde ficam secos. A raposinha ainda pode descobrir uma toca de pedra para descansar longe do computador.
 - **Continua vivendo com o jogo fechado.** Uma Edge Function no Supabase avança a simulação a cada cinco minutos, mesmo sem ninguém olhando.
 
 ## Como jogar
@@ -45,7 +45,7 @@ Existem dois papéis:
 - **Visitante:** move a câmera, acompanha a raposinha e lê o caderninho e as conversas da clareira.
 - **Responsável:** depois de entrar com a conta configurada no Supabase, também pode alimentar, brincar, chamar a raposinha e construir. Uma horta nova custa uma semente quando instalada em um lugar válido. Construir uma toca é gratuito.
 
-Abra **Caderno → Pesquisas** para conferir as perguntas, as fontes e as observações posteriores. No **Menu**, você pode localizar a toca com o computador e a casa dos pássaros.
+Abra **Caderno → Pesquisas** para conferir as perguntas, as fontes e as observações posteriores. No **Menu**, você pode localizar a toca com o computador e a toca de pedra. O botão **Próximo abrigo dos pássaros** percorre os abrigos espalhados pela clareira.
 
 Cada leitura concluída pode despertar uma nova dúvida. O caderno registra essa pergunta junto da fonte. Se há um link relacionado, ela pode levá-lo ao computador. Se a pergunta depende de observar ou comparar, ela fica no caderno. Novas experiências na clareira também geram dúvidas em **Aprendizados**, e descobertas do mundo têm prioridade sobre links de artigos. Uma pausa entre pesquisas do mesmo assunto dá espaço para outros interesses.
 

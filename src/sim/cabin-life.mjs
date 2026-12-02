@@ -1,3 +1,4 @@
+import {distance,hasPond,walkable} from './navigation.mjs';
 import {nextResearchLead,normalizeTitle,retireUnrelatedResearch} from './curiosity.mjs';
 
 export const foxHome={type:'toca',name:'toca da clareira',x:5,z:-4};
@@ -8,9 +9,23 @@ export function birdhouse(buildings) {
   return {type:'birdhouse',name:'casa dos pássaros',x,z};
 }
 
+const shelterSites=[
+  {type:'toca',name:'toca de pedra',stone:true,spots:[[-10,-9],[-11,-7],[-8,-10],[-12,-11]]},
+  {type:'birdhouse',name:'abrigo dos pássaros da encosta',spots:[[10,-7],[11,-8],[9,-9]]},
+  {type:'birdhouse',name:'abrigo dos pássaros do bosque',spots:[[-12,11],[-10,12],[-12,9]]},
+  {type:'birdhouse',name:'abrigo dos pássaros do campo',spots:[[8,11],[6,11],[9,12]]}
+].map(({spots,...place})=>spots.map(([x,z])=>({...place,x,z})));
+
 export function cabinBuildings(owned) {
   const house=birdhouse(owned);
-  return [house,...owned.filter(place=>place.type!=='toca'||place.x!==house.x||place.z!==house.z)];
+  const places=[house,...owned.filter(place=>place.type!=='toca'||place.x!==house.x||place.z!==house.z)];
+  for(const options of shelterSites) {
+    // Escolhe um ponto vizinho quando uma construção de um salvamento anterior ocupa o terreno.
+    const free=options.find(spot=>walkable(spot.x,spot.z)&&hasPond([spot])&&
+      [foxHome,...places].every(place=>distance(spot,place)>=2.35));
+    if(free) places.push(free);
+  }
+  return places;
 }
 
 export const birdPerch=house=>({x:house.x,y:1.34,z:house.z-.61});

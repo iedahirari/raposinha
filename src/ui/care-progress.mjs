@@ -1,10 +1,10 @@
-import {advance,callFox,distance,reward,walkable,worldBuildings} from '../sim/simulation.mjs?v=curiosa-1';
+import {advance,callFox,distance,reward,walkable,worldBuildings} from '../sim/simulation.mjs?v=abrigos-1';
 import {hasPond} from '../sim/navigation.mjs?v=clareira-2';
 
 export function canPlaceBuilding(state,spot) {
   const buildings=worldBuildings(state);
   return distance(state,spot)>=1.2&&walkable(spot.x,spot.z)&&(!hasPond(buildings)||hasPond([spot]))&&
-    buildings.every(building=>distance(building,spot)>=2);
+    buildings.every(building=>distance(building,spot)>=(building.stone||building.type==='birdhouse'?2.35:2));
 }
 
 export function applyCareAction(state,action) {

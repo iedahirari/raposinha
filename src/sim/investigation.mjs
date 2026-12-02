@@ -46,10 +46,12 @@ function studySites(kind,state,water,buildings,position) {
       const id=`horta:${b.x}:${b.z}`;
       return {id,name:b.name,garden:b,x:b.x,y:.22,z:b.z+1};
     });
-    const house=buildings.find(building=>building.type==='birdhouse');
-    const sheltered=house?[{...birdPerch(house),id:'casa-dos-passaros',name:'a casa dos pássaros'}]:[];
+    const sheltered=buildings.filter(building=>building.type==='birdhouse').map((house,index)=>({
+      ...birdPerch(house),sheltered:true,id:index===0?'casa-dos-passaros':`abrigo:${house.x}:${house.z}`,
+      name:house.name
+    }));
     return [...sites.bird,...sheltered,...gardens].filter(p=>distance(p,position)<=6&&
-      (p.id==='casa-dos-passaros'||walkable(p.x,p.z,buildings,water)));
+      (p.sheltered||walkable(p.x,p.z,buildings,water)));
   }
   if(!water) return [];
   if(kind==='fox') return sites.fox.filter(p=>distance(p,state)<=6&&walkable(p.x,p.z,buildings,true));
@@ -110,7 +112,7 @@ function outcome(plan,state,wet) {
     return {good,result:good?`Vi frutas em ${point.name}.`:`Passei por ${point.name} e não vi frutas.`};
   }
   if(kind==='bird') {
-    const good=point.id==='casa-dos-passaros'||wet!=='chuva'||
+    const good=point.sheltered||point.id==='casa-dos-passaros'||wet!=='chuva'||
       (point.id==='poleiro-coberto'&&state.perception.rainStrength!=='forte');
     return {good,result:good?'Encontrei um bom lugar para pousar.':'As gotas chegavam até o poleiro.'};
   }

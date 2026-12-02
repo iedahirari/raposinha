@@ -22,7 +22,11 @@ export function walkable(x,z,buildings=[],water=false) {
   return (!water||!inPond(x,z)) && Math.abs(x)<mapRadius-.4 && Math.abs(z)<mapRadius-.4 &&
     trees.every(([tx,tz])=>Math.hypot(x-tx,z-tz)>.69) &&
     buildings.every(building=>{
-      const dx=Math.abs(x-building.x),dz=Math.abs(z-building.z);
+      const dx=Math.abs(x-building.x),depth=z-building.z,dz=Math.abs(depth);
+      if(building.stone) {
+        if(dx>1.12||dz>.95) return true;
+        return dx<.47&&depth>-.5;
+      }
       return building.type==='toca' ? dz>.83 || Math.abs(dx-.7)>.31 : dx>.99 || dz>.86;
     });
 }
