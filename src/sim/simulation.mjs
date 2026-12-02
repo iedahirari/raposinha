@@ -1,3 +1,4 @@
+import {isDayRest,isFoodSearch,isHungry,needsAfterStep,sleepEnergy,urgentFatigue,urgentHunger} from './fox-needs.mjs';
 import {hearShelterObservation,observeShelter,rainQuestion,restoreRainQuestion,shelterWeight} from './reflection-tree.mjs';
 import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
@@ -173,9 +174,11 @@ export function reward(state,play) {
   }
 }
 
-function choose(state,player,grid,water) {
+const servesNeed=(kind,need)=>need==='eat'?isFoodSearch(kind):need==='sleep'&&kind==='sleep';
+
+function choose(state,player,grid,water,urgentNeed) {
   const candidates=[];
-  const day=state.perception.phase==='dia';
+  const day=isDayRest(state.perception.phase);
   const active=['entardecer','noite'].includes(state.perception.phase);
   const house=birdhouse(state.buildings);
   const usedByBirds=place=>place.type==='birdhouse'||(place.x===house.x&&place.z===house.z);
@@ -187,10 +190,11 @@ function choose(state,player,grid,water) {
   for(const [id,b] of Object.entries(state.memory)) {
     if(usedByBirds(b)) continue;
     const kind=b.type==='toca'?'sleep':'eat';
+    if(kind==='eat'?!isHungry(state):state.energy>sleepEnergy(state.perception.phase)) continue;
     const need=kind==='eat'?state.hunger:100-state.energy;
     const memory=kind==='eat'?foodMemory(state,id):null;
+    if(memory?.blocked) continue;
     const tip=kind==='eat'?foodHint(state,id):null;
-    if(need<(kind==='sleep'&&day?30:42) || memory?.blocked) continue;
     const prediction=kind==='eat'?predictFruit(state,id):undefined;
     const forecastScore=prediction?Math.min(1,prediction.visits/6)*(prediction.probability-.5)*24:0;
     const pattern=kind==='eat'?fruitPattern(state,id,prediction.phase):undefined;
@@ -199,7 +203,7 @@ function choose(state,player,grid,water) {
     const evidence=kind==='eat'?memory.evidence:state.memoryGraph?.[id]?.find(edge=>edge.outcome==='descanso');
     candidates.push({kind,id,b,to:access(b),reason:{need,place:id,evidence,prediction,tip,test:testing?pattern.disrupted:undefined,
       reconsidered:kind==='eat'?lastEmptyGarden(state,id):undefined},
-      score:need*1.35+(kind==='sleep'&&day?17:0)+(need>=85?100:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?.weight??0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
+      score:need*1.35+(kind==='sleep'&&day?24:0)+Math.min(b.uses,6)*3+(memory?.score??0)+forecastScore+(tip?.weight??0)+(reliable?7:0)+(testing&&need<85?5:0)-distance(state,b)*1.45});
   }
   if(state.perception.rain&&state.hunger<75&&state.energy>15&&state.time>=(state.shelterAfter??0)) {
     const options=[...Object.values(state.memory).filter(place=>place.type==='toca'&&!usedByBirds(place)),
@@ -220,7 +224,7 @@ function choose(state,player,grid,water) {
     const heardRecently=state.time-(state.lastWaterStory??-Infinity)<120;
     if(study) candidates.push({kind:'field-study',study,to:study.point,score:66+state.curiosity*.06+(heardRecently?8:0)});
   }
-  if(day&&state.energy<76&&state.hunger<55&&state.time>=(state.restAfter??0)) {
+  if(day&&state.energy>sleepEnergy(state.perception.phase)&&state.energy<76&&!isHungry(state)&&state.time>=(state.restAfter??0)) {
     for(const [x,z] of trees) {
       const to={x:x+1,z};
       const gap=distance(state,to);
@@ -229,7 +233,7 @@ function choose(state,player,grid,water) {
     }
   }
   const cue=state.rustle;
-  if(active&&cue&&state.time<cue.until&&state.hunger<80&&state.energy>30&&distance(state,cue)<=6) {
+  if(active&&cue&&state.time<cue.until&&isHungry(state)&&state.energy>urgentFatigue&&distance(state,cue)<=6) {
     const id=`capim:${cue.x}:${cue.z}`;
     const last=state.memoryGraph?.[id]?.[0];
     candidates.push({kind:'stalk',id,to:{x:cue.x,z:cue.z},cue,
@@ -274,7 +278,8 @@ function choose(state,player,grid,water) {
       }
     }
   }
-  candidates.sort((a,b)=>b.score-a.score);
+  const priority=task=>servesNeed(task.kind,urgentNeed)?150:0;
+  candidates.sort((a,b)=>(b.score+priority(b))-(a.score+priority(a)));
   const exploration=[];
   for(let attempt=0;attempt<4;attempt++) {
     const to={x:random(state)*25-12.5,z:random(state)*25-12.5};
@@ -294,7 +299,7 @@ function choose(state,player,grid,water) {
   for(const c of candidates) {
     const path=route(grid,state,c.to);
     if(path && distance(path.at(-1),c.to)<.8)
-      return {...c,path,index:0,urgent:c.kind==='eat'?state.hunger>=85:c.kind==='sleep'&&state.energy<=15};
+      return {...c,path,index:0,needAtSelection:urgentNeed};
   }
   return null;
 }
@@ -406,9 +411,9 @@ function finish(state,task,buildings,summary) {
     state.activity={kind:'pounce',cue:task.cue,id:task.id,until:state.time+.65};
     state.action='Dando um bote';
     return;
-  } else if(task.kind==='shade'||task.kind==='explore'&&state.energy<65&&state.hunger<65) {
-    state.activity={kind:'rest',until:state.time+(task.kind==='shade'?8:4)};
-    state.restAfter=state.time+45;
+  } else if(task.kind==='shade') {
+    state.activity={kind:'rest',until:state.time+8};
+    state.restAfter=state.time+(state.suzanoClock?360:45);
     state.action='Descansando';
     return;
   } else if(task.kind==='shore') {
@@ -529,7 +534,7 @@ function think(state,task,water) {
     eat:()=>task.reason?.tip?'O pássaro viu frutas em '+task.b.name+'. Vou conferir se ainda tem.':
       empty?`Encontrei ${empty} sem frutas há pouco. Vou tentar outro lugar: ${task.b.name}.`:
       test?`Da última vez, ${task.b.name} estava sem fruta ${phaseLabel[test.phase]}. Vou conferir ${phaseLabel[task.reason.prediction.phase]}.`:
-      null,
+      'Estou com fome. Vou procurar frutas.',
     sleep:()=>`Estou cansada. Vou procurar abrigo no local: ${task.b.name}.`,
     shore:()=>task.reason?.wantsCompany?'Estou com vontade de companhia. Vou ver se encontro alguém que conheço na margem.':
       task.reason?.question?
@@ -561,9 +566,6 @@ const labels={research:'Indo pesquisar na toca',eat:'Procurando frutas',sleep:'P
   'field-study':'Investigando a água'};
 export function tick(state,player=null,summary=null,timestamp) {
   state.time+=stepSeconds;
-  state.hunger=clamp(state.hunger+.32);
-  if(state.callTarget&&(state.callTarget.until<=state.time||state.hunger>=75||state.energy<=30)) delete state.callTarget;
-  player??=state.callTarget;
   const buildings=worldBuildings(state);
   let grid=grids.get(state);
   const layout=buildings.map(key).join('|');
@@ -591,7 +593,7 @@ export function tick(state,player=null,summary=null,timestamp) {
   }
   const active=['entardecer','noite'].includes(state.perception.phase);
   if(state.rustle?.until<=state.time) delete state.rustle;
-  if(active&&!state.rustle&&state.time>=(state.rustleAfter??0)) {
+  if(active&&isHungry(state)&&!state.rustle&&state.time>=(state.rustleAfter??0)) {
     state.rustleAfter=state.time+38;
     const nearby=seedSpots.filter(([x,z])=>distance(state,{x,z})<=6&&walkable(x,z,buildings,grid.water));
     if(nearby.length) {
@@ -603,11 +605,13 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(task?.b?.type==='toca'&&buildings.some(place=>
     place.type==='birdhouse'&&place.x===task.b.x&&place.z===task.b.z)) state.activity=task=null;
   if(task?.kind==='shelter'&&!state.perception.rain) state.activity=task=null;
-  if(task?.kind==='asleep' && state.energy<95 && state.hunger<96) {
-    state.energy=clamp(state.energy+(state.perception.phase==='dia'?1.7:3));
-    return;
-  }
-  state.energy=clamp(state.energy-.23);
+  const needs=needsAfterStep(state,task?.kind,stepSeconds,Number.isFinite(timestamp));
+  state.hunger=needs.hunger;
+  state.energy=needs.energy;
+  if(state.callTarget&&(state.callTarget.until<=state.time||state.hunger>=75||state.energy<=30)) delete state.callTarget;
+  player??=state.callTarget;
+  if(needs.asleep) return;
+  if(task?.kind==='asleep'||(isFoodSearch(task?.kind)&&!isHungry(state))) state.activity=task=null;
   if(state.time%4===0) reflectOnWorld(state,grid.water);
   if(state.perception.rain) {
     if(!state.reflections?.rain) {
@@ -632,10 +636,10 @@ export function tick(state,player=null,summary=null,timestamp) {
     if(result) result.observed='Vi gotas caindo na clareira depois da pesquisa.';
   }
   rememberStep(state);
-  const urgent=state.hunger>=85||state.energy<=15;
-  const needs=state.hunger>=85 && (state.energy>15||state.hunger>=95)?'eat':'sleep';
-  if(task?.kind==='rest'&&task.until>state.time&&!urgent) {
-    state.energy=clamp(state.energy+1.05);
+  const urgent=state.hunger>=urgentHunger||state.energy<=urgentFatigue;
+  const urgentNeed=urgent?(state.hunger>=urgentHunger&&(state.energy>urgentFatigue||state.hunger>=95)?'eat':'sleep'):null;
+  if(task?.kind==='rest'&&task.until>state.time&&!urgent&&state.energy<76) {
+    state.energy=Math.min(76,state.energy+(Number.isFinite(timestamp)?.06:.30));
   }
   if(task?.kind==='stalk'&&state.rustle?.until!==task.cue?.until) {
     addThought(state,'O capim parou de mexer. Perdi a pista e vou seguir meu caminho.',{outcome:'pista perdida'});
@@ -725,12 +729,12 @@ export function tick(state,player=null,summary=null,timestamp) {
     (task?.kind==='investigate'?observeFauna(state,grid.water,task.animalIndex):
       !['eat','sleep','stalk','shelter','field-study','research'].includes(task?.kind)&&observeFauna(state,grid.water))) return;
   if(task?.until>state.time && !urgent) return;
-  if(!task?.path || (urgent && task.kind!==needs && !task.urgent) ||
+  if(!task?.path || (urgent && task.needAtSelection!==urgentNeed && !servesNeed(task.kind,urgentNeed)) ||
     (task.kind==='greet' && (!player || distance(player,task.to)>2))) task=null;
   if(task?.kind!=='field-study') cancelInvestigation(state);
   discover(state,buildings,summary);
   if(!task) {
-    task=choose(state,player,grid.cells,grid.water);
+    task=choose(state,player,grid.cells,grid.water,urgentNeed);
     if(task) {
       if(task.study) startInvestigation(state,task.study,state.time);
       think(state,task,grid.water);
@@ -739,7 +743,7 @@ export function tick(state,player=null,summary=null,timestamp) {
     }
   }
   state.activity=task;
-  const running=task?.kind==='eat'&&state.hunger>=85;
+  const running=task?.kind==='eat'&&state.hunger>=urgentHunger;
   state.action=running?'Correndo para buscar frutas':task?labels[task.kind]:'Descansando';
   if(!task) return;
   if(task.alertUntil>state.time&&!urgent) {

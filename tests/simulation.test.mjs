@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {fresh,upgrade,advance,tick,stepSeconds,walkable} from '../src/sim/simulation.mjs';
 
 const hour=3_600_000;
+const midday=Date.UTC(2026,11,1,15);
+const night=Date.UTC(2026,11,2,2);
 const snapshot=state=>JSON.parse(JSON.stringify(state));
 
 test('a mesma semente produz o mesmo dia', () => {
@@ -72,4 +74,55 @@ test('upgrade é estável depois de salvar e carregar', () => {
   const once=upgrade(snapshot(state));
   const twice=upgrade(snapshot(once));
   assert.deepEqual(snapshot(twice),snapshot(once));
+});
+
+test('só procura frutas com fome e interrompe uma busca antiga se já estiver saciada',()=>{
+  const fox=Object.assign(fresh(night),{x:-5,z:3,hunger:40,
+    rustle:{x:-5,z:3,until:20,fruit:true}});
+  tick(fox,null,null,night);
+  assert.notEqual(fox.activity?.kind,'eat');
+  assert.notEqual(fox.activity?.kind,'stalk');
+
+  Object.assign(fox,{x:-4,z:3,hunger:70,activity:null});
+  tick(fox,null,null,night);
+  assert.equal(fox.activity?.kind,'eat');
+
+  fox.hunger=8;
+  tick(fox,null,null,night);
+  assert.notEqual(fox.activity?.kind,'eat');
+  assert.equal(fox.events.some(event=>event.type==='refeição'),false);
+
+  fox.activity={kind:'pounce',cue:fox.rustle,id:'capim:-5:3',until:fox.time};
+  tick(fox,null,null,night);
+  assert.notEqual(fox.activity?.kind,'pounce');
+  assert.equal(fox.events.some(event=>event.type==='refeição'),false);
+});
+
+test('o mesmo nível de cansaço pede sono durante o dia, mas permite atividade à noite',()=>{
+  const scenario=at=>Object.assign(fresh(at),{x:5,z:-4,energy:55,hunger:30});
+  const dayFox=scenario(midday),nightFox=scenario(night);
+  tick(dayFox,null,null,midday);
+  tick(nightFox,null,null,night);
+  assert.equal(dayFox.action,'Dormindo');
+  assert.notEqual(nightFox.action,'Dormindo');
+
+  const energy=dayFox.energy;
+  const hunger=dayFox.hunger;
+  for(let step=1;step<=600;step++) tick(dayFox,null,null,midday+step*500);
+  assert.equal(dayFox.action,'Dormindo');
+  assert.ok(dayFox.energy>energy);
+  assert.ok(dayFox.hunger-hunger<1);
+
+  dayFox.hunger=92;
+  tick(dayFox,null,null,midday+601*500);
+  assert.notEqual(dayFox.action,'Dormindo');
+});
+
+test('no relógio de Suzano a fome aumenta aos poucos depois de uma refeição',()=>{
+  const fox=Object.assign(fresh(night),{x:-5,z:3,hunger:70,energy:98,suzanoClock:true});
+  advance(fox,night+500);
+  assert.equal(fox.hunger,8);
+  advance(fox,night+5*60_000);
+  assert.ok(fox.hunger>8&&fox.hunger<10);
+  assert.equal(fox.events.filter(event=>event.type==='refeição').length,1);
 });
