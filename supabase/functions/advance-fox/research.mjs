@@ -1,5 +1,6 @@
+import {questionAfterReading,retireUnrelatedResearch} from '../../../src/sim/curiosity.mjs';
 import {researchTopics} from '../../../src/sim/cabin-life.mjs';
-import {record} from '../../../src/sim/simulation.mjs';
+import {addThought,record} from '../../../src/sim/simulation.mjs';
 
 const wiki='https://pt.wikipedia.org';
 const userAgent={'User-Agent':'RaposaDePedra/1.0 (https://iedahirari.github.io/raposinha/)'};
@@ -24,12 +25,14 @@ async function articleLeads(title,fetchArticle) {
 
 export async function researchAtComputer(state,now,fetchArticle=fetch) {
   const research=state.research;
+  retireUnrelatedResearch(research);
   const pending=research?.pending;
   if(!pending?.atComputer||now<(pending.retryAt??0)) return false;
   const known=Object.hasOwn(researchTopics,pending.topic)&&researchTopics[pending.topic];
   const topic=known||(pending.open&&typeof pending.title==='string'&&{title:pending.title,question:pending.question});
   if(!topic) return false;
   const setAside=()=>{
+    if(research.pending!==pending) return;
     research.skipped=[...(research.skipped??[]),pending.topic].slice(-2000);
     delete research.pending;
   };
@@ -49,6 +52,7 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
   } catch {
     // Depois de três tentativas sem conseguir ler o artigo, ela deixa essa dúvida de lado
     // para não travar as próximas pesquisas.
+    if(research.pending!==pending) return false;
     pending.failures=(pending.failures??0)+1;
     if(pending.failures>=3) setAside();
     else pending.retryAt=now+20*60_000;
@@ -63,15 +67,19 @@ export async function researchAtComputer(state,now,fetchArticle=fetch) {
   const summary=excerpt.length>650?excerpt.slice(0,650).replace(/\s+\S*$/u,'')+'…':excerpt;
   const pageTitle=typeof article.title==='string'?article.title:topic.title;
   const leads=await articleLeads(pageTitle,fetchArticle);
+  if(research.pending!==pending) return false;
   research.findings.unshift({topic:pending.topic,question:topic.question,title:pageTitle,summary,
     url:`${wiki}/wiki/${encodeURIComponent(pageTitle.replace(/ /gu,'_'))}`,at:now,learnedAt:state.time,
     ...(pending.from?{from:pending.from}:{}),leads});
   delete research.pending;
   // O salvamento não pode crescer sem fim: guarda as 150 pesquisas mais recentes, as ligações
   // só das 20 últimas e uma lista compacta de tudo o que já leu, para não repetir assuntos.
-  research.read=[...(research.read??[]),pageTitle,...(pending.title&&pending.title!==pageTitle?[pending.title]:[])].slice(-2000);
+  research.read=[...(research.read??[]),pageTitle,...(topic.title!==pageTitle?[topic.title]:[])].slice(-2000);
   research.findings=research.findings.slice(0,150);
   for(const old of research.findings.slice(20)) delete old.leads;
+  const finding=research.findings[0];
+  finding.followUp=questionAfterReading(research,finding);
+  addThought(state,finding.followUp.question,{reading:pageTitle});
   record(state,`Pesquisei na toca: ${topic.question}`,'pesquisa');
   return true;
 }

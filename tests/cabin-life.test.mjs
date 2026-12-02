@@ -75,11 +75,10 @@ test('new experiences keep raising questions right after a research is done',()=
 test('curiosity stays open: links from what she read become the next questions',async ()=>{
   const state=fresh(0);
   state.perception={...state.perception,phase:'dia',rain:false};
-  state.research={findings:['frog','bird','rain','fish','fox','moon','seed','fruit','lake','cloud']
-    .map(topic=>({topic,title:topic,learnedAt:0,leads:[]}))};
+  state.time=2000;
+  state.research={findings:[],read:[]};
   assert.equal(wonder(state),null);
-  state.research.findings[0].title='Anura';
-  state.research.findings[0].leads=['Bolsa de valores','Girino','Anfíbio'];
+  state.research.findings.push({topic:'frog',title:'Anura',learnedAt:0,leads:['Bolsa de valores','Girino','Anfíbio']});
   const idea=wonder(state);
   assert.equal(idea.from,'Anura');
   assert(['Girino','Anfíbio'].includes(state.research.pending.title));
@@ -93,9 +92,12 @@ test('curiosity stays open: links from what she read become the next questions',
     return Response.json({type:'standard',title,extract:`${title} é um assunto da natureza.`});
   };
   assert.equal(await researchAtComputer(state,10,get),true);
-  assert.equal(state.research.findings[0].question,`O que é ${title}?`);
+  assert.equal(state.research.findings[0].question,`Qual é a relação entre “Anura” e “${title}”?`);
   assert.equal(state.research.findings[0].from,'Anura');
   assert.deepEqual(state.research.findings[0].leads,['Metamorfose']);
+  assert.deepEqual(state.research.findings[0].followUp,{
+    title:'Metamorfose',question:`Qual é a relação entre “${title}” e “Metamorfose”?`});
+  assert.equal(state.thoughts[0].message,state.research.findings[0].followUp.question);
   assert(urls[1].includes('origin=*'));
   assert(!nextLead(state).lead.match(new RegExp(`^${title}$`)));
 });
@@ -125,4 +127,48 @@ test('a link that redirects is read once, and a page outside Wikipedia is refuse
   const away=async()=>{const response=Response.json({type:'standard',extract:'x'});Object.defineProperty(response,'url',{value:'https://example.com/x'});return response;};
   assert.equal(await researchAtComputer(state,20,away),false);
   assert.equal(state.research.pending.failures,1);
+});
+
+test('breaks a chain of related airports and uses earlier nature readings to recover',async ()=>{
+  const state=fresh(0);
+  const airport={topic:'wiki:Aeroporto Internacional de Rio Branco',title:'Aeroporto Internacional de Rio Branco',
+    leads:['Aeroporto Internacional de Salvador'],learnedAt:0};
+  const clouds={topic:'cloud',title:'Nuvem',learnedAt:0};
+  state.research={findings:[airport,clouds],pending:{open:true,atComputer:true,
+    topic:'wiki:Aeroporto Internacional de Salvador',title:'Aeroporto Internacional de Salvador',from:airport.title}};
+  assert.equal(await researchAtComputer(state,100,()=>assert.fail('The old branch must be set aside')),false);
+  assert.equal(state.research.pending,undefined);
+  assert.deepEqual(state.research.findings,[airport,clouds]);
+  assert.equal(wonder(state).from,'Nuvem');
+});
+
+test('varies themes after two related readings and keeps a question learned in the clearing',()=>{
+  const state=fresh(0);
+  state.research={findings:[
+    {topic:'wiki:Girino',title:'Girino',learnedAt:0,leads:['Metamorfose']},
+    {topic:'frog',title:'Anura',learnedAt:0,leads:['Metamorfose']},
+    {topic:'cloud',title:'Nuvem',learnedAt:0}
+  ],pending:{topic:'wiki:Condensação',open:true,title:'Condensação',from:'Nuvem',atComputer:true}};
+  assert.equal(nextLead(state).from,'Nuvem');
+  noticeResearch(state,'rain');
+  assert.equal(state.research.pending.topic,'wiki:Condensação');
+  delete state.research.pending;
+  assert.equal(wonder(state).topic,'rain');
+});
+
+test('a reading without useful links still raises a question tied to that learning',async ()=>{
+  const state=fresh(0);
+  state.research={findings:[],pending:{topic:'wiki:Orvalho',title:'Orvalho',open:true,atComputer:true}};
+  const get=async url=>Response.json(url.includes('/w/api.php')?{}:
+    {type:'standard',title:'Orvalho',extract:'O orvalho se forma pela condensação de vapor de água.'});
+  assert.equal(await researchAtComputer(state,100,get),true);
+  assert.match(state.research.findings[0].followUp.question,/observar no céu.*Orvalho/);
+  assert.equal(state.research.pending,undefined);
+});
+
+test('learning where fruit grows also produces a follow-up about the clearing',()=>{
+  const state=Object.assign(fresh(0),{x:-5,z:3,hunger:75,energy:95});
+  tick(state);
+  assert.equal(state.learningQuestions[0].question,'Em que horas encontro mais frutas em arbusto silvestre?');
+  assert.match(state.learningQuestions[0].message,/arbusto silvestre/);
 });

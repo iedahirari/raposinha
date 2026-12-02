@@ -40,7 +40,7 @@ function searchText(value) {
 }
 
 function researchEntry(finding,details,expanded) {
-  const {question,title,at,summary,from,url,observed}=finding;
+  const {question,title,at,summary,from,url,observed,followUp}=finding;
   const item=details(JSON.stringify(['research',at,question]),question||title,expanded);
   item.className='notebook-result';
   if(Number.isFinite(at)) {
@@ -58,6 +58,7 @@ function researchEntry(finding,details,expanded) {
     item.append(link);
   }
   if(from) item.append(element('p',`A pergunta surgiu após ler sobre ${from}.`));
+  if(followUp?.question) item.append(element('h4','Nova dúvida'),element('p',followUp.question));
   if(observed) item.append(element('p',`Depois, na clareira: ${observed}`,'notebook-observed'));
   return item;
 }
@@ -74,7 +75,7 @@ function researchSections(research,details,query,reportCount) {
   }
   const words=query.split(/\s+/u).filter(Boolean);
   const matches=findings.filter(item=>{
-    const text=searchText([item.question,item.title,item.summary,item.from,item.observed].join(' '));
+    const text=searchText([item.question,item.title,item.summary,item.from,item.observed,item.followUp?.question].join(' '));
     return words.every(word=>text.includes(word));
   });
   reportCount(words.length?`${matches.length} de ${findings.length} pesquisas concluídas`:
@@ -217,7 +218,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
     const neurons=models.reduce((total,[,model])=>total+model.hidden.length,0);
     const query=page==='research'?searchText(search.value).trim():'';
     const values={thoughts:[state.action,state.affinity,state.journal,state.thoughts,state.perception?.phase,state.identity?.species,state.reflections?.rain,state.reflections?.sharedDoubts,Math.floor((state.social?.company??55)/20)],discoveries:[state.seeds,discoveries,state.rainExperience,state.social?.friends,state.animals?.map(animal=>animal.lessons?.length??0)],
-      learning:[learned,state.shore,state.memoryGraph,neurons,state.research],research:[state.research,query],away:[absences,returning]};
+      learning:[learned,state.shore,state.memoryGraph,neurons,state.research,state.learningQuestions],research:[state.research,query],away:[absences,returning]};
     const latest=JSON.stringify([page,values[page]]);
     if(latest===signature) return;
     signature=latest;
@@ -304,6 +305,18 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
         if(state.memory[id]&&edges[0]?.outcome==='vazia') items.push(`Na última visita, não havia frutas em ${state.memory[id].name}.`);
       if(state.shore) items.push('Sei o caminho até a margem do lago.');
       content.append(section('Experiências na clareira',items,'Quando ela aprender algo explorando, vai aparecer aqui.'));
+      const lessons=state.learningQuestions??[];
+      if(lessons.length) {
+        const questions=details('learning-questions',`Dúvidas que nasceram na clareira · ${lessons.length}`);
+        const entries=element('ul');
+        for(const lesson of lessons) {
+          const item=element('li');
+          item.append(element('p',lesson.message),element('strong',lesson.question));
+          entries.append(item);
+        }
+        questions.append(entries);
+        content.append(questions);
+      }
       const findings=state.research?.findings??[];
       const reading=element('section',null,'notebook-section');
       reading.append(element('h4','O que aprendeu no computador'));
@@ -313,6 +326,7 @@ export function makeNotebook(getState,isReturning,stopPlayer,getRole,getSavedAbs
           const item=element('li',null,'notebook-research');
           const excerpt=finding.summary?.split(/(?<=[.!?])\s+/u,1)[0]??'';
           item.append(element('strong',finding.title||finding.question),element('p',excerpt));
+          if(finding.followUp?.question) item.append(element('p',finding.followUp.question,'notebook-observed'));
           if(finding.observed) item.append(element('p',finding.observed,'notebook-observed'));
           entries.append(item);
         }

@@ -1,3 +1,5 @@
+import {nextResearchLead,normalizeTitle,retireUnrelatedResearch} from './curiosity.mjs';
+
 export const foxHome={type:'toca',name:'toca da clareira',x:5,z:-4};
 const fallback={x:-7,z:5};
 
@@ -36,62 +38,44 @@ const curiosities=[
   ['lake',state=>Boolean(state.shore)],
   ['cloud',state=>(state.suzanoWeather?.cloud??0)>=.7]
 ];
-// Curiosidade aberta: cada artigo lido traz ligações para outros assuntos ("leads").
-// Quando nada da clareira desperta uma dúvida nova, ela escolhe a próxima entre essas
-// ligações, preferindo o que combina com os interesses dela. Não há lista fixa nem pausa.
-const interestWords=['raposa','sapo','anfíbio','pássaro','ave','ninho','peixe','água','lago','rio','chuva','nuvem',
-  'lua','estrela','noite','sol','fruta','fruto','semente','planta','árvore','folha','flor','floresta','animal',
-  'inseto','vento','céu','terra','mata','bicho','toca','olfato','cheiro','som','canto'];
+export {nextResearchLead as nextLead};
 
-export function interests(state) {
-  const words=new Set(interestWords);
-  for(const finding of state.research?.findings??[])
-    for(const word of (finding.title??'').toLowerCase().split(/[\s-]+/u)) if(word.length>3) words.add(word);
-  return [...words];
-}
-
-function hash(text) {
-  let value=2166136261;
-  for(const letter of text) value=Math.imul(value^letter.codePointAt(0),16777619)>>>0;
-  return value/4294967296;
-}
-
-export function nextLead(state) {
-  const research=state.research;
-  const seen=new Set([...(research?.findings??[]).map(finding=>finding.title?.toLowerCase()),
-    ...(research?.read??[]).map(title=>title.toLowerCase()),
-    ...(research?.skipped??[]).map(topic=>String(topic).replace(/^wiki:/u,'').toLowerCase())]);
-  const likes=interests(state);
-  let best=null;
-  for(const finding of research?.findings??[]) for(const lead of finding.leads??[]) {
-    if(seen.has(lead.toLowerCase())) continue;
-    const name=lead.toLowerCase();
-    const parts=name.split(/[\s-]+/u);
-    const score=likes.filter(word=>parts.some(part=>part.startsWith(word.slice(0,5)))).length+hash(lead+state.time)*.9;
-    if(!best||score>best.score) best={lead,from:finding.title,score};
-  }
-  return best;
+function completedTopics(research) {
+  const read=new Set((research.read??[]).map(normalizeTitle));
+  return new Set([...research.findings.map(finding=>finding.topic),...(research.skipped??[]),
+    ...Object.keys(researchTopics).filter(topic=>read.has(normalizeTitle(researchTopics[topic].title)))]);
 }
 
 export function wonder(state) {
   const research=state.research??={findings:[]};
+  retireUnrelatedResearch(research);
   if(research.pending) return null;
-  const done=new Set([...research.findings.map(finding=>finding.topic),...(research.skipped??[])]);
-  const topic=curiosities.find(([id,when])=>!done.has(id)&&when(state))?.[0];
+  const done=completedTopics(research);
+  const topic=(research.observedTopics??[]).find(id=>!done.has(id))??
+    curiosities.find(([id,when])=>!done.has(id)&&when(state))?.[0];
   if(topic) {
     noticeResearch(state,topic);
     return research.pending?.topic===topic?{topic,question:research.pending.question}:null;
   }
-  const lead=nextLead(state);
+  const lead=nextResearchLead(state);
   if(!lead) return null;
   research.pending={topic:`wiki:${lead.lead}`,title:lead.lead,open:true,from:lead.from,
-    question:`O que é ${lead.lead}?`,noticedAt:state.time};
+    question:lead.question,noticedAt:state.time};
   return {topic:research.pending.topic,question:research.pending.question,from:lead.from};
 }
 
 export function noticeResearch(state,topic) {
   const research=state.research??={findings:[]};
-  if(!researchTopics[topic]||research.pending||research.findings.some(finding=>finding.topic===topic)||
-    research.skipped?.includes(topic)) return;
+  if(!Object.hasOwn(researchTopics,topic)||research.findings.some(finding=>finding.topic===topic)||
+    research.skipped?.includes(topic)||(research.read??[]).includes(researchTopics[topic].title)) return;
+  retireUnrelatedResearch(research);
+  if(research.pending) {
+    if(research.pending.topic!==topic) {
+      research.observedTopics??=[];
+      if(!research.observedTopics.includes(topic)) research.observedTopics.push(topic);
+    }
+    return;
+  }
+  research.observedTopics=research.observedTopics?.filter(id=>id!==topic);
   research.pending={topic,question:researchTopics[topic].question,noticedAt:state.time};
 }
