@@ -63,6 +63,8 @@ function studyCondition(kind,wet,perception) {
     `chuva ${perception.rainStrength}`:wet;
 }
 
+const describeConditions=(phase,condition)=>condition==='desconhecido'?`Horário: ${phase}.`:`Horário: ${phase}. Tempo: ${condition}.`;
+
 export function planInvestigation(actor,kind,position,state,water,buildings) {
   if(state.time<(actor.investigation?.next??0)||actor.investigation?.pending) return null;
   const {phase,wet}=conditions(state);
@@ -77,12 +79,14 @@ export function planInvestigation(actor,kind,position,state,water,buildings) {
     const last=memory?.lastResult;
     const remembered=kind!=='fox'&&!point.garden&&typeof last==='boolean'?
       (estimate+Number(last))/2:estimate;
-    const score=(memory?remembered+.25/Math.sqrt(memory.visits)+Math.min(.35,age/3600):1.5)
+    const thread=actor.investigation?.conversation;
+    const revisitBonus=thread?.place===point.name&&thread.context!==context?1.5:0;
+    const score=revisitBonus+(memory?remembered+.25/Math.sqrt(memory.visits)+Math.min(.35,age/3600):1.5)
       -distance(point,position)*.035;
     if(!best||score>best.score) best={point,context,score,expected:memory?remembered>=.5:null};
   }
   if(!best) return null;
-  const observed=wet==='desconhecido'?`Horário: ${phase}.`:`Horário: ${phase}. Tempo: ${condition}.`;
+  const observed=describeConditions(phase,condition);
   return {...best,kind,observed,question:best.point.garden?'Será que ainda há frutas neste lugar?':questions[kind],intention:`Vou conferir ${best.point.name}.`};
 }
 
@@ -137,7 +141,7 @@ export function finishInvestigation(actor,position,state) {
   memory.good+=Number(good);
   memory.last=state.time;
   memory.lastResult=good;
-  const episode={time:state.time,observed:plan.observed,question:plan.question,intention:plan.intention,
+  const episode={time:state.time,...(plan.point.garden?{garden:true}:{}),observed:describeConditions(phase,condition),question:plan.question,intention:plan.intention,
     place:plan.point.name,result,expected:context===plan.context?plan.expected:null,good,context,condition,weather:wet};
   if(plan.kind!=='fox'&&!plan.point.garden) reflectOnHabitat(study,plan.point,episode,discovery);
   study.recent.unshift(episode);

@@ -466,7 +466,8 @@ function contactPose(state,animal,water,interested=false) {
   if(!water&&animal.kind!=='bird') return null;
   const pose=faunaPose(animal,state.time);
   const heard=interested&&animal.kind!=='fish'&&pose.y<=.5&&distance(state,pose)<=1.25;
-  return animalCue(state,pose)||heard?pose:null;
+  const birdAtShelter=animal.kind==='bird'&&!pose.moving&&animal.to?.sheltered&&distance(state,pose)<=2;
+  return animalCue(state,pose)||heard||birdAtShelter?pose:null;
 }
 
 function observeFauna(state,water,preferred) {
@@ -704,6 +705,10 @@ export function tick(state,player=null,summary=null,timestamp) {
           if(animal.kind!=='bird') state.lastWaterStory=state.time;
           else hearShelterObservation(state,state.social.friends[task.animalIndex].name??'Um pássaro',animal.investigation?.discovery);
           addThought(state,conversation.turns[1].text,{place,companion:task.animalIndex,heard:conversation.turns[0].text});
+        } else if(['study-comparison','study-follow-up'].includes(conversation.topic)) {
+          if(animal.kind!=='bird') state.lastWaterStory=state.time;
+          addThought(state,`${conversation.turns[0].speaker} voltou ao lugar que observou. Quero comparar o que vi com o que me contou.`,
+            {place,companion:task.animalIndex,heard:conversation.turns.at(-1).text});
         } else if(conversation.topic==='shared-doubt') {
           const {speaker,text:question}=conversation.turns[0];
           if(animal.kind!=='bird') state.lastWaterStory=state.time;

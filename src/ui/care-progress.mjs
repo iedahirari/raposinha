@@ -1,4 +1,4 @@
-import {advance,callFox,distance,reward,walkable,worldBuildings} from '../sim/simulation.mjs?v=abrigos-1';
+import {advance,callFox,distance,reward,walkable,worldBuildings} from '../sim/simulation.mjs?v=conversas-vivas-1';
 import {hasPond} from '../sim/navigation.mjs?v=clareira-2';
 
 export function canPlaceBuilding(state,spot) {

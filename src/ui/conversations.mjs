@@ -8,8 +8,9 @@ const animalNames=new Map([
 
 export function conversationLines(message,foxLine,turns,sharedQuestion) {
   if(Array.isArray(turns)&&turns.length&&turns.every(turn=>typeof turn?.speaker==='string'&&typeof turn.text==='string')) {
+    const firstFoxTurn=turns.findIndex(turn=>turn.speaker==='Raposinha');
     return turns.map((turn,index)=>{
-      if(turn.speaker==='Raposinha'&&typeof foxLine==='string'&&foxLine.trim()) return {...turn,text:foxLine};
+      if(index===firstFoxTurn&&typeof foxLine==='string'&&foxLine.trim()) return {...turn,text:foxLine};
       if(index===0&&turn.speaker!=='Raposinha'&&typeof sharedQuestion==='string'&&sharedQuestion.trim()) {
         return {...turn,text:`Fiquei pensando: ${sharedQuestion} ${turn.text}`};
       }

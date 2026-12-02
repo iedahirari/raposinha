@@ -1,3 +1,4 @@
+import {answerObservation,askAboutObservation,compareObservations,lessonDialogue,relevantReading} from './animal-dialogue.mjs';
 import {isHungry} from './fox-needs.mjs';
 import {faunaPose} from './fauna.mjs';
 import {distance} from './navigation.mjs';
@@ -108,10 +109,6 @@ export function foodHint(state,id) {
 
 // A raposinha ensina aos amigos o que leu no computador da toca. Cada animal guarda as lições
 // em animal.lessons, e isso muda um pouco o comportamento dele (veja fauna.mjs).
-const lessonReplies={frog:'Não sabia disso! Vou pensar nisso quando estiver na água.',
-  bird:'Que interessante! Vou prestar atenção nisso quando voar.',
-  fish:'Daqui do lago eu nunca tinha pensado nisso.'};
-
 export function firstSentence(text,limit=160) {
   const sentence=(text??'').trim().split(/(?<=[.!?])\s/u)[0]??'';
   return sentence.length>limit?sentence.slice(0,limit).replace(/\s+\S*$/u,'')+'…':sentence;
@@ -120,7 +117,8 @@ export function firstSentence(text,limit=160) {
 export function teachFriend(state,animal,friend) {
   if(!friend?.name||(friend.meetings??0)<2) return null;
   const known=new Set((animal.lessons??[]).map(item=>item.topic));
-  const finding=(state.research?.findings??[]).slice(0,30).find(item=>!known.has(item.topic));
+  const finding=(state.research?.findings??[]).filter(item=>relevantReading(animal.kind,item))
+    .slice(0,30).find(item=>!known.has(item.topic)&&firstSentence(item.summary));
   if(!finding) return null;
   const lesson={topic:finding.topic,subject:researchTopics[finding.topic]?.subject??finding.title,
     fact:firstSentence(finding.summary),time:state.time};
@@ -159,21 +157,38 @@ export function talkToFoxWithTurns(state,index) {
   const fresh=news&&state.time-news.seen<newsLifetime;
   const results=state.memoryGraph?.[`pistas:${index}`]??[];
   const checked=fresh&&results.some(edge=>edge.place===news.id&&edge.seen===news.seen);
-  if(fresh&&!checked&&!foodHint(state,news.id)) {
+  const giveFoodTip=()=>{
+    if(!fresh||checked||foodHint(state,news.id)) return null;
+    const harvest=state.stores[news.id]??0;
+    state.sharedHarvests??={};
+    if(!asking&&state.sharedHarvests[news.id]===harvest) return null;
+    if(asking&&friend.lastFoodTip?.id===news.id&&state.time-friend.lastFoodTip.time<180) return null;
+    state.sharedHarvests[news.id]=harvest;
+    friend.lastFoodTip={id:news.id,time:state.time};
     state.foodTips??={};
     state.foodTips[news.id]={seen:news.seen,from:index};
     state.memory[news.id]??={...news.garden,uses:0};
     const reply=`Vi frutas neste lugar há pouco: ${news.garden.name}.`;
     if(asking) return exchange('Você viu frutas por aqui?',reply,60,speaker,'food-question');
     return answer([{speaker,text:reply},{speaker:'Raposinha',text:'Vou me lembrar desse lugar.'}],60);
+  };
+  if(asking) {
+    const tip=giveFoodTip();
+    if(tip) return tip;
   }
   if(!friend.name&&identity) {
+    if(!asking) {
+      const tip=giveFoodTip();
+      if(tip) return tip;
+    }
     friend.name=identity.name;
     friend.origin=identity.origin;
     return exchange('Como você gosta de ser chamado? De onde você veio?',
       `Pode me chamar de ${identity.name}. Vim ${identity.origin}.`,60,identity.name);
   }
   const study=animal.investigation;
+  const returned=answerObservation(state,animal,index,speaker);
+  if(returned) return answer(returned,75,'study-follow-up');
   const pending=study?.pending;
   const question=study?.reflection?.question??(!pending?.point?.garden?pending?.question:undefined);
   const shared=state.reflections?.sharedDoubts?.find(doubt=>doubt.companion===index&&doubt.question===question);
@@ -186,11 +201,16 @@ export function talkToFoxWithTurns(state,index) {
     (friend.sharedDiscoveries??=[]).push(discoveryKey);
     const followUp=shared&&discovery.question===shared.question&&discovery.time>shared.time;
     if(followUp) shared.followUp={time:discovery.time,result:discovery.revision??discovery.result};
-    return {...answer([
+    const turns=[
       {speaker,text:discovery.revision??`Fui conferir ${discovery.place}. ${discovery.result}`},
       {speaker:'Raposinha',text:followUp?'Lembro dessa pergunta. Agora já temos uma observação para comparar.':
         'Será que vou perceber a mesma coisa quando passar por lá?'}
-    ],75,'field-discovery'),sharedQuestion:discovery.question};
+    ];
+    if(!followUp&&discovery.revision) {
+      const next=askAboutObservation(state,animal,index,speaker,discovery);
+      if(next) turns.push({speaker,text:next});
+    }
+    return {...answer(turns,75,'field-discovery'),sharedQuestion:discovery.question};
   }
   if(canShareDoubt) {
     const reading=state.research?.findings.find(finding=>relatedReading[animal.kind]?.includes(finding.topic));
@@ -199,6 +219,10 @@ export function talkToFoxWithTurns(state,index) {
     doubts.length=Math.min(doubts.length,24);
     const reply=reading?`Eu li sobre ${reading.title} no computador. ${doubtReplies[animal.kind]}`:doubtReplies[animal.kind];
     return answer([{speaker,text:question},{speaker:'Raposinha',text:reply}],75,'shared-doubt');
+  }
+  if(friend.meetings>=2) {
+    const comparison=compareObservations(animal,friend,speaker);
+    if(comparison) return answer(comparison,75,'study-comparison');
   }
   const waiting=animal.lastMeetingWait;
   const waitingTopic=waiting&&`${waiting.context}:${waiting.found}`;
@@ -232,8 +256,7 @@ export function talkToFoxWithTurns(state,index) {
       {speaker:'Raposinha',text:'Quero. Gostei de ficar com você da última vez.'}],75);
   }
   const lesson=teachFriend(state,animal,friend);
-  if(lesson) return answer([{speaker:'Raposinha',text:`Li no computador da toca sobre ${lesson.subject}: ${lesson.fact}`},
-    {speaker,text:lessonReplies[animal.kind]}],75,'cabin-teach');
+  if(lesson) return answer(lessonDialogue(state,animal,index,speaker,lesson),75,'cabin-teach');
   const finding=state.research?.findings.find(item=>item.topic===animal.kind&&item.observed);
   if(finding&&isTrustedFriend(friend)&&!friend.discussedResearch) {
     friend.discussedResearch=true;
@@ -263,6 +286,10 @@ export function talkToFoxWithTurns(state,index) {
         'Dessa vez eu mal ouço a água daqui. Vou ficar quietinha para tentar escutar.';
       return answer([{speaker,text:prompt},{speaker:'Raposinha',text:reply}],75,'shared-lake');
     }
+  }
+  if(!asking) {
+    const tip=giveFoodTip();
+    if(tip) return tip;
   }
   if(asking&&animal.kind==='bird'&&!fresh&&state.time>=(friend.nextFoodQuestion??0)) {
     friend.nextFoodQuestion=state.time+480;
