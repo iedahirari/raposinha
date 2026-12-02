@@ -11,7 +11,7 @@ import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progres
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=arvores-e-redes-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=reflexao-1';
-import {loadWorldRenderer} from './fox-renderer.mjs?v=olhos-e-localizacao-1';
+import {loadWorldRenderer} from './fox-renderer.mjs?v=encontros-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
 import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=novos-bichos-1';
 import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=novos-bichos-1';
@@ -170,10 +170,9 @@ function showFoxMenu(open) {
   foxButton.setAttribute('aria-expanded',String(open));
 }
 foxButton.onclick=()=>showFoxMenu(foxPanel.hidden);
-function focusPlace(place,zoom=camera.zoom) {
+function focusPlace(place) {
   camera.x=place.x;
   camera.z=place.z;
-  camera.zoom=zoom;
   showFoxMenu(false);
   foxButton.focus({preventScroll:true});
 }
@@ -190,37 +189,6 @@ document.querySelector('#focus-birds').onclick=()=>{
   focusPlace(shelter);
   announce(shelter.name);
 };
-const findAnimals=document.querySelector('#find-animals');
-const animalHours={mouse:'ao entardecer',squirrel:'durante o dia',opossum:'ao escurecer'};
-const animalButtons=[...findAnimals.querySelectorAll('[data-locate-animal]')].map(button=>({
-  button,kind:button.dataset.locateAnimal,status:document.getElementById(button.getAttribute('aria-describedby'))
-}));
-let visibleFauna;
-function showAnimalLocations(animals,time) {
-  visibleFauna={animals,time};
-  if(foxPanel.hidden||!findAnimals.open) return;
-  for(const {kind,status} of animalButtons) {
-    const animal=animals.find(item=>item.kind===kind);
-    const label=animal&&!animalIsResting(animal)?'Em atividade':`Recolhido · costuma sair ${animalHours[kind]}`;
-    if(status.textContent!==label) status.textContent=label;
-  }
-}
-function animalIsResting(animal) {
-  const phase=state.perception?.phase??suzanoLight(Date.now()).phase;
-  return animal.resting??!mammals[animal.kind].phases.includes(phase);
-}
-for(const {button,kind} of animalButtons) {
-  button.onclick=()=>{
-    const fauna=visibleFauna??{animals:state.animals,time:state.time};
-    const animal=fauna.animals.find(item=>item.kind===kind);
-    const active=animal&&!animalIsResting(animal);
-    const place=active?faunaPose(animal,fauna.time):mammals[kind].sites[0];
-    focusPlace(place,active?1.75:1.25);
-    announce(active?`Área onde está ${button.textContent}.`:
-      `${button.textContent} está recolhido e costuma sair ${animalHours[kind]}.`);
-  };
-}
-
 const filters=[...document.querySelectorAll('[data-filter]')];
 for(const button of filters) button.onclick=()=>{
   for(const filter of filters) {
@@ -785,7 +753,7 @@ function draw() {
   const places=worldBuildings(state);
   const water=hasPond(places);
   const model=drawWorldModel?.({view,width,height,sy,cy,visual,state,pond,time:performance.now(),
-    water,places,seeds:seedSpots,daylight,showFox,readOnly:!canCare()||returning,onFauna:showAnimalLocations});
+    water,places,seeds:seedSpots,daylight,showFox,readOnly:!canCare()||returning});
   if(model) {
     // Match the existing controls' right-facing projection.
     ctx.save();
@@ -799,7 +767,6 @@ function draw() {
     }
     return;
   }
-  showAnimalLocations(state.animals,state.time);
   const scene=[];
   if(water) drawPond(scene);
   for(const place of places) {
