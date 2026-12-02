@@ -129,6 +129,13 @@ export function teachFriend(state,animal,friend) {
   return lesson;
 }
 
+const relatedReading={frog:['lake','rain'],fish:['lake'],bird:['rain','cloud']};
+const doubtReplies={
+  frog:'Posso observar como a água se mexe perto da margem.',
+  fish:'Da margem posso observar como a luz bate na água.',
+  bird:'Também quero descobrir quais lugares protegem das gotas.'
+};
+
 export function talkToFox(state,index) {
   return talkToFoxWithTurns(state,index)?.message??null;
 }
@@ -165,15 +172,32 @@ export function talkToFoxWithTurns(state,index) {
     return exchange('Como você gosta de ser chamado? De onde você veio?',
       `Pode me chamar de ${identity.name}. Vim ${identity.origin}.`,60,identity.name);
   }
-  const discovery=animal.investigation?.discovery;
+  const study=animal.investigation;
+  const pending=study?.pending;
+  const question=study?.reflection?.question??(!pending?.point?.garden?pending?.question:undefined);
+  const shared=state.reflections?.sharedDoubts?.find(doubt=>doubt.companion===index&&doubt.question===question);
+  const canShareDoubt=question&&!shared&&friend.name&&friend.meetings>=2;
+  const askFirst=canShareDoubt&&friend.sharedDiscoveries?.length>0;
+  const discovery=study?.discovery;
   const discoveryKey=discovery&&`${discovery.context}|${discovery.place}|${discovery.good}`;
-  if(discovery&&friend.meetings>=2&&state.time-discovery.time<1500&&
+  if(!askFirst&&discovery&&friend.meetings>=2&&state.time-discovery.time<1500&&
       !(friend.sharedDiscoveries??[]).includes(discoveryKey)) {
     (friend.sharedDiscoveries??=[]).push(discoveryKey);
+    const followUp=shared&&discovery.question===shared.question&&discovery.time>shared.time;
+    if(followUp) shared.followUp={time:discovery.time,result:discovery.revision??discovery.result};
     return {...answer([
       {speaker,text:discovery.revision??`Fui conferir ${discovery.place}. ${discovery.result}`},
-      {speaker:'Raposinha',text:'Será que vou perceber a mesma coisa quando passar por lá?'}
+      {speaker:'Raposinha',text:followUp?'Lembro dessa pergunta. Agora já temos uma observação para comparar.':
+        'Será que vou perceber a mesma coisa quando passar por lá?'}
     ],75,'field-discovery'),sharedQuestion:discovery.question};
+  }
+  if(canShareDoubt) {
+    const reading=state.research?.findings.find(finding=>relatedReading[animal.kind]?.includes(finding.topic));
+    const doubts=(state.reflections??={}).sharedDoubts??=[];
+    doubts.unshift({companion:index,name:speaker,question,time:state.time,reading:reading?.title});
+    doubts.length=Math.min(doubts.length,24);
+    const reply=reading?`Eu li sobre ${reading.title} no computador. ${doubtReplies[animal.kind]}`:doubtReplies[animal.kind];
+    return answer([{speaker,text:question},{speaker:'Raposinha',text:reply}],75,'shared-doubt');
   }
   const waiting=animal.lastMeetingWait;
   const waitingTopic=waiting&&`${waiting.context}:${waiting.found}`;

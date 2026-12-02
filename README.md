@@ -261,7 +261,7 @@ Queremos ampliar o grafo de memória e ligá-lo à IA de decisão para relaciona
 
 ## Investigações e mudanças de ideia
 
-No **Caderno → Pensamentos → Investigações**, a raposinha liga perguntas às observações feitas em locais da clareira e ao que os pássaros contam. A primeira investigação acompanha os abrigos durante a chuva. Ela compara o que observou em diferentes condições, revê uma conclusão quando a experiência muda e usa essas lembranças na próxima escolha de abrigo. O sapinho compara cantos de água calma, os peixes procuram sombra e os pássaros investigam onde pousar. O caderno da raposinha continua mostrando as próprias experiências e as conversas em que ela ouviu os outros animais.
+No **Caderno → Pensamentos → Investigações**, a raposinha liga perguntas às observações feitas em locais da clareira e ao que os pássaros contam. A primeira investigação acompanha os abrigos durante a chuva. Ela compara o que observou em diferentes condições, revê uma conclusão quando a experiência muda e usa essas lembranças na próxima escolha de abrigo. O sapinho compara cantos de água calma, os peixes procuram sombra e os pássaros investigam onde pousar. O caderno da raposinha continua mostrando as próprias experiências e as conversas em que ela ouviu os outros animais. Quando um animal compartilha uma pergunta, ela pode relacionar a dúvida a uma pesquisa anterior e anotar o que ouviu no próximo encontro.
 
 ## Fontes de pesquisa
 
