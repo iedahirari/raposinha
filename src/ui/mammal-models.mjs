@@ -1,16 +1,11 @@
+import {createSquirrelModel,squirrelParts} from './squirrel-model.mjs?v=caxinguele-1';
+
 const silhouettes={
   mouse:{
     name:'RatoDoMato',fur:0x85705d,belly:0xc7b39b,ear:0xb18d82,tail:0x9a7867,
     body:[.31,.24,.55],head:[.24,.22,.25],
     ears:[.09,.31,.18,.112,.14,.055],muzzle:[.13,.11,.15],
     tailPoints:[[0,.13,-.25],[.05,.10,-.42],[.17,.08,-.56],[.30,.06,-.59]]
-  },
-  squirrel:{
-    name:'Caxinguele',fur:0xbc713a,belly:0xf0cda6,ear:0xd99c77,tail:0x9f542d,
-    body:[.32,.35,.49],head:[.29,.28,.27],
-    ears:[.098,.495,.15,.082,.17,.068],muzzle:[.163,.13,.174],
-    plume:[[0,.21,-.24,.19,.22,.24],[0,.33,-.35,.245,.32,.27],[0,.48,-.43,.275,.34,.295],
-      [0,.62,-.425,.245,.30,.264],[0,.71,-.37,.17,.21,.19]]
   },
   opossum:{
     name:'Gamba',fur:0x777672,belly:0xdbd0b7,ear:0x585050,tail:0xa08c81,
@@ -20,13 +15,13 @@ const silhouettes={
   }
 };
 
-export function mammalParts(kind) {
-  const {fur,belly,ear,tail,body,head,ears,muzzle,plume,tailPoints}=silhouettes[kind];
+export function mammalParts(kind,motion) {
+  if(kind==='squirrel') return squirrelParts(motion);
+  const {fur,belly,ear,tail,body,head,ears,muzzle,tailPoints}=silhouettes[kind];
   const [w,h,d]=body;
-  const top=kind==='squirrel'?.36:h*.7;
+  const top=h*.7;
   const [ex,ey,ez,ew,eh,ed]=ears;
   const faceZ=d*.31;
-  const eyeScale=kind==='squirrel'?1.1:1;
   const eyeX=head[0]*.465,eyeY=top+head[1]*.13,eyeZ=faceZ+head[2]*.235;
   const parts=[
     [0,h*.66,0,...body,fur],[0,h*.47,d*.14,w*.76,h*.74,d*.71,belly],
@@ -38,13 +33,12 @@ export function mammalParts(kind) {
       [side*ex,ey,ez,ew,eh,ed,fur],
       [side*ex,ey+.009,ez+ed*.37,ew*.63,eh*.75,ed*.38,ear],
       [side*head[0]*.31,top-head[1]*.20,faceZ+head[2]*.34,.101,.082,.094,belly],
-      [side*eyeX,eyeY,eyeZ,.094*eyeScale,.107*eyeScale,.084*eyeScale,belly],
-      [side*(eyeX+.015),eyeY+.001,eyeZ+.012,.074*eyeScale,.088*eyeScale,.072*eyeScale,0x261c17],
-      [side*(eyeX+.043),eyeY+.020,eyeZ+.034,.026*eyeScale,.028*eyeScale,.023*eyeScale,0xfff5dc]
+      [side*eyeX,eyeY,eyeZ,.094,.107,.084,belly],
+      [side*(eyeX+.015),eyeY+.001,eyeZ+.012,.074,.088,.072,0x261c17],
+      [side*(eyeX+.043),eyeY+.020,eyeZ+.034,.026,.028,.023,0xfff5dc]
     );
     for(const z of [-d*.29,d*.21]) parts.push([side*w*.33,.043,z,w*.26,.085,d*.24,fur]);
   }
-  for(const part of plume??[]) parts.push([...part,tail]);
   for(const [index,point] of (tailPoints??[]).entries()) {
     if(index===0) continue;
     const previous=tailPoints[index-1];
@@ -59,7 +53,7 @@ export function mammalParts(kind) {
 export function createMammalModels(T) {
   const geometry=new T.SphereGeometry(.5,12,8);
   const materials=new Map();
-  return Object.fromEntries(Object.keys(silhouettes).map(kind=>{
+  const staticModels=Object.fromEntries(Object.keys(silhouettes).map(kind=>{
     const group=new T.Group();
     group.name=silhouettes[kind].name;
     for(const [x,y,z,w,h,d,color] of mammalParts(kind)) {
@@ -71,4 +65,5 @@ export function createMammalModels(T) {
     }
     return [kind,group];
   }));
+  return {mouse:staticModels.mouse,squirrel:createSquirrelModel(T),opossum:staticModels.opossum};
 }
