@@ -51,7 +51,7 @@ function bodyParts(pose) {
     [0,y,-.003,.366,.468,.515,fur,.36+run*.66],
     [0,y-.022,.126,.290,.379,.276,ochre,.39+run*.61],
     [0,headY-.074,headZ-.056,.299,.217,.261,nape,.26],
-    [0,headY-.112,headZ+.035,.19,.12,.16,cream,.26],
+    [0,headY-.15,headZ+.005,.16,.085,.11,cream,.26],
     [0,headY,headZ,.304,.294,.281,fur],
     [0,headY-.052,headZ+.126,.218,.136,.185,cream],
     [0,headY-.010,headZ+.207,.082,.057,.063,cocoa],
@@ -59,25 +59,25 @@ function bodyParts(pose) {
     [0,headY-.118,headZ-.074,.268,.045,.252,cocoa,.26]
   ];
   for(const side of [-1,1]) {
-    const x=side*.119;
-    const pawY=.16+seed*.216+nibble-run*.041;
-    const pawZ=.21+seed*.121+run*.075+side*stride*.086;
+    const x=side*.088;
+    // Sentado, os bracinhos ficam dobrados junto ao peito (como na referência); correndo, descem ao chão.
+    const pawY=.16+(1-run)*.11+seed*.11+nibble-run*.041;
+    const pawZ=.21+(1-run)*.07+seed*.05+run*.075+side*stride*.086;
     const hindY=.123+bounce*.58;
     parts.push(
       [side*.098,headY+.172,headZ-.059,.12,.258,.112,rust,-.16+run*.34],
       [side*.099,headY+.171,headZ-.02,.085,.19,.05,peach,-.10+run*.34],
-      [side*.083,headY-.063,headZ+.097,.136,.100,.133,cream],
-      [side*.093,headY-.087,headZ+.153,.073,.012,.025,0x72472e],
-      [x,headY+.021,headZ+.070,.117,.137,.091,ring],
-      [x+side*.015,headY+.021,headZ+.092,.092,.108*blink,.080,cocoa],
-      [x+side*.030,headY+.024,headZ+.110,.064,.080*blink,.057,cocoa],
-      [x+side*.044,headY+.024+.021*blink,headZ+.130,.029*blink,.030*blink,.025*blink,0xfff7de],
+      [side*.06,headY-.06,headZ+.105,.105,.082,.1,cream],
+      [x,headY+.024,headZ+.098,.104,.118,.07,ring],
+      [x+side*.006,headY+.024,headZ+.112,.086,.1*blink,.064,cocoa],
+      [x+side*.012,headY+.026,headZ+.126,.06,.072*blink,.045,cocoa],
+      [x+side*.02,headY+.026+.02*blink,headZ+.143,.026*blink,.027*blink,.022*blink,0xfff7de],
       [side*.153,hindY,-.065-side*stride*.073,.214,.276,.265,rust,.23+run*.69],
       [side*.125,.034+bounce*.37,.054-side*stride*.12,.126,.069,.218,peach],
-      [side*(.12-seed*.034),pawY+.035,pawZ-.079,.111,.127,.202,fur,1.04+run*.34],
+      [side*(.115-seed*.03),pawY-.02,pawZ-.06,.105,.125,.2,fur,.55+run*.83],
       [side*(.112-seed*.048),pawY,pawZ,.099,.070,.115,peach],
-      [side*.125,.024+bounce*.37,.158-side*stride*.12,.105,.03,.04,cocoa],
-      [side*(.112-seed*.048),pawY-.012,pawZ+.052,.075,.025,.03,cocoa]
+      [side*.125,.022+bounce*.37,.156-side*stride*.12,.085,.022,.03,cocoa],
+      [side*(.112-seed*.048),pawY-.03,pawZ+.05,.06,.018,.024,cocoa]
     );
   }
   parts.push([0,.182+seed*.20+nibble,.261+seed*.095,.071*seed,.058*seed,.085*seed,0x76502b]);
