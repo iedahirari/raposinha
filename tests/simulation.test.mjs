@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {fresh,upgrade,advance,tick,stepSeconds,walkable} from '../src/sim/simulation.mjs';
+import {fresh,upgrade,advance,tick,stepSeconds,walkable,worldBuildings} from '../src/sim/simulation.mjs';
+
+import {distance,hasPond,makeGrid,route} from '../src/sim/navigation.mjs';
 
 const hour=3_600_000;
 const midday=Date.UTC(2026,11,1,15);
@@ -125,4 +127,45 @@ test('no relógio de Suzano a fome aumenta aos poucos depois de uma refeição',
   advance(fox,night+5*60_000);
   assert.ok(fox.hunger>8&&fox.hunger<10);
   assert.equal(fox.events.filter(event=>event.type==='refeição').length,1);
+});
+
+test('six wild plants are reachable and an old building keeps its original site',()=>{
+  const fox=fresh(2);
+  const first=worldBuildings(fox).find(place=>place.wildFruit&&place.name.includes('amoreira'));
+  assert.ok(!fox.memory[`horta:${first.x}:${first.z}`]);
+  const existing={type:'horta',name:'horta plantada',x:first.x,z:first.z};
+  fox.buildings.push(existing);
+  const places=worldBuildings(fox);
+  const plants=places.filter(place=>place.wildFruit);
+  assert.equal(plants.length,6);
+  assert.ok(places.includes(existing));
+  assert.ok(distance(plants.find(place=>place.name===first.name),existing)>=2);
+  assert.ok(hasPond(places));
+  const grid=makeGrid(places);
+  for(const plant of plants) {
+    const entrance={x:plant.x,z:plant.z+1};
+    assert.ok(walkable(entrance.x,entrance.z,places,true));
+    assert.deepEqual(route(grid,fox,entrance).at(-1),entrance);
+  }
+});
+
+test('a hungry fox follows the scent and one wild plant regrows on its own schedule',()=>{
+  const fox=fresh(night);
+  const plants=worldBuildings(fox).filter(place=>place.wildFruit);
+  const plant=plants.find(place=>place.name.includes('pitangueira'));
+  const id=`horta:${plant.x}:${plant.z}`;
+  Object.assign(fox,{x:plant.x,z:plant.z-4.5,energy:95,hunger:10});
+  tick(fox,null,null,night);
+  assert.equal(fox.memory[id],undefined);
+  Object.assign(fox,{x:plant.x,z:plant.z-4.5,hunger:90,activity:null});
+  tick(fox,null,null,night+500);
+  assert.match(fox.events.find(event=>event.message.includes(plant.name)).message,/Farejei/);
+  for(let i=2;i<80&&fox.action!=='Comendo';i++) tick(fox,null,null,night+i*500);
+  assert.equal(fox.action,'Comendo');
+  assert.equal(fox.stores[id],fox.time+plant.regrowsIn);
+  for(const other of plants.filter(place=>place!==plant)) assert.equal(fox.stores[`horta:${other.x}:${other.z}`],undefined);
+  const readyAt=fox.stores[id];
+  Object.assign(fox,{x:plant.x,z:plant.z+1,time:readyAt-.5,hunger:90,activity:null});
+  tick(fox,null,null,night+readyAt*1000);
+  assert.equal(fox.stores[id],readyAt+plant.regrowsIn);
 });

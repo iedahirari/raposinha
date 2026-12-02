@@ -1,3 +1,4 @@
+import {wildFruitColors} from '../sim/wild-fruit.mjs';
 import {foxHome} from '../sim/cabin-life.mjs';
 import {faunaPose,stepFauna} from '../sim/fauna.mjs';
 import {activeRipples} from '../sim/investigation.mjs';
@@ -111,6 +112,31 @@ export async function loadWorldRenderer() {
   block(birdCabin,0xd1a16d,0,1.29,-.55,.84,.09,.41);
   templates.CasaPassaros=birdCabin;
 
+  const leafGeometry=new T.IcosahedronGeometry(1,1);
+  const berryGeometry=new T.IcosahedronGeometry(1,0);
+  const leafMaterials=[0x4d783b,0x6f943e,0x386644].map(color=>new T.MeshStandardMaterial({color,roughness:.92}));
+  for(const [variety,color] of Object.entries(wildFruitColors)) {
+    const bush=new T.Group();
+    bush.name='Arbusto silvestre';
+    const fruits=new T.Group();
+    fruits.name='Frutas visíveis';
+    const berries=new T.MeshStandardMaterial({color,roughness:.7});
+    for(const [index,[x,y,z,radius]] of [[-.47,.37,-.08,.42],[.04,.58,-.02,.5],[.49,.37,.02,.41],[.09,.37,.34,.37]].entries()) {
+      const leaves=new T.Mesh(leafGeometry,leafMaterials[index%leafMaterials.length]);
+      leaves.position.set(x,y,z);
+      leaves.scale.set(radius,.8*radius,radius);
+      bush.add(leaves);
+      for(const [dx,dy,dz] of [[-.15,.11,.35],[.14,.19,.32],[.06,.34,-.18],[-.12,.12,-.34]]) {
+        const berry=new T.Mesh(berryGeometry,berries);
+        berry.position.set(x+dx*radius/.45,y+dy*radius/.45,z+dz*radius/.45);
+        berry.scale.setScalar(.077);
+        fruits.add(berry);
+      }
+    }
+    bush.add(fruits);
+    templates[`fruta:${variety}`]=bush;
+  }
+
   const objects=new Map();
   function place(id,kind,x,z) {
     if(!objects.has(id)) {
@@ -184,9 +210,9 @@ export async function loadWorldRenderer() {
     sun.intensity=1.1+daylight*.9;
     ambient.intensity=.9+daylight*.45;
     const active=new Set();
-    for(const {type,stone,x,z} of places) {
+    for(const {type,stone,wildFruit,x,z} of places) {
       const id=`${type}:${x}:${z}`;
-      const kind=stone?'AbrigoModelo':type==='horta'?'HortaModelo':type==='birdhouse'?'CasaPassaros':'TocaModelo';
+      const kind=wildFruit?`fruta:${wildFruit}`:stone?'AbrigoModelo':type==='horta'?'HortaModelo':type==='birdhouse'?'CasaPassaros':'TocaModelo';
       const object=place(id,kind,x,z);
       if(type==='horta') object.getObjectByName('Frutas visíveis').visible=(state.stores[id]??0)<=state.time;
       active.add(id);
