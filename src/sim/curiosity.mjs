@@ -3,7 +3,7 @@ const themes={
   agua:/^(agua|lago|rio[s]?$|riacho|aquid|nascente|oceano)/u,
   tempo:/^(chuv|nuv|nevo|vent|tempestad|goticul|precipit|orvalh|clima|evapor|condens|hidrolog)/u,
   ceu:/^(lua|estrel|anoitec|amanhec|sol$|crepusc|noite)/u,
-  plantas:/^(semen|frut|plant|arvor|florest|flor|folh|gram|musgo|fung|germin|polini)/u,
+  plantas:/^(semen|frut|plant|arvor|florest|flor|folh|grama[s]?$|gramine|musgo|fung|germin|polini)/u,
   aviacao:/^(aeroport|aerodrom|aviacao|aviao|avioes|aeronave)/u
 };
 const topicThemes={frog:'animais',bird:'animais',fish:'animais',fox:'animais',mouse:'animais',squirrel:'animais',opossum:'animais',rain:'tempo',
@@ -39,12 +39,6 @@ function themeOf(title) {
 const grounded=theme=>theme!=='outros'&&theme!=='aviacao';
 const findingTheme=finding=>topicThemes[finding?.topic]??themeOf(finding?.title);
 
-// A leitura pode abrir um tema novo. Um tema desconectado não vira a origem
-// de uma sequência de novas buscas igualmente desconectadas da clareira.
-function canFollow(title,finding) {
-  return grounded(themeOf(title))||grounded(findingTheme(finding));
-}
-
 function studiedTitles(research) {
   return new Set([...(research.findings??[]).map(finding=>finding.title),...(research.read??[]),
     ...(research.skipped??[]).filter(topic=>String(topic).startsWith('wiki:')).map(topic=>topic.slice(5))]
@@ -53,7 +47,7 @@ function studiedTitles(research) {
 
 function availableLeads(research,finding,seen) {
   const leads=new Set([...(finding.leads??[]),...(followUpTopics[finding.topic]??[])]);
-  return [...leads].filter(title=>!seen.has(normalizeTitle(title))&&canFollow(title,finding));
+  return [...leads].filter(title=>!seen.has(normalizeTitle(title))&&grounded(themeOf(title)));
 }
 
 export function questionAfterReading(research,finding) {
@@ -95,6 +89,5 @@ export function nextResearchLead(state) {
 export function retireUnrelatedResearch(research) {
   const pending=research?.pending;
   if(!pending?.open||!pending.from) return;
-  const source=research.findings?.find(finding=>finding.title===pending.from)??{title:pending.from};
-  if(!canFollow(pending.title,source)) delete research.pending;
+  if(!grounded(themeOf(pending.title))) delete research.pending;
 }

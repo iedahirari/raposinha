@@ -41,7 +41,7 @@ function searchText(value) {
 }
 
 function researchEntry(finding,details,expanded) {
-  const {question,title,at,summary,from,url,observed,followUp}=finding;
+  const {question,title,at,summary,from,url,observation,observed,followUp}=finding;
   const item=details(JSON.stringify(['research',at,question]),question||title,expanded);
   item.className='notebook-result';
   if(Number.isFinite(at)) {
@@ -50,6 +50,7 @@ function researchEntry(finding,details,expanded) {
     item.firstElementChild.append(' ',timestamp);
   }
   if(title&&title!==question) item.append(element('h4',title));
+  if(observation) item.append(element('h4','O que despertou a dúvida'),element('p',observation));
   item.append(element('p',summary));
   if(/^https:\/\/pt\.wikipedia\.org\/wiki\/[^\s]+$/u.test(url)) {
     const link=element('a',`Ler sobre ${title} na Wikipédia`);
@@ -71,12 +72,13 @@ function researchSections(research,details,query,reportCount) {
     const queued=element('section',null,'notebook-section notebook-pending');
     queued.append(element('h4','Pesquisa pendente'),element('p',pending.question,'notebook-question'),
       element('p',researchStatus(pending)));
+    if(pending.observation) queued.append(element('h4','O que despertou a dúvida'),element('p',pending.observation));
     if(pending.from) queued.append(element('p',`A pergunta surgiu após ler sobre ${pending.from}.`));
     nodes.push(queued);
   }
   const words=query.split(/\s+/u).filter(Boolean);
   const matches=findings.filter(item=>{
-    const text=searchText([item.question,item.title,item.summary,item.from,item.observed,item.followUp?.question].join(' '));
+    const text=searchText([item.question,item.title,item.summary,item.from,item.observation,item.observed,item.followUp?.question].join(' '));
     return words.every(word=>text.includes(word));
   });
   reportCount(words.length?`${matches.length} de ${findings.length} pesquisas concluídas`:

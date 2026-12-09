@@ -5,6 +5,7 @@ import {fresh,tick,upgrade,worldBuildings} from '../src/sim/simulation.mjs';
 import {stepFauna} from '../src/sim/fauna.mjs';
 import {distance,hasPond,makeGrid,route,walkable} from '../src/sim/navigation.mjs';
 import {researchAtComputer} from '../supabase/functions/advance-fox/research.mjs';
+import {noticeFieldStudy,noticeResearchConversation} from '../src/sim/field-research.mjs';
 
 test('the existing cabin hosts birds and stays in the saved world',()=>{
   const state=fresh(0);
@@ -224,4 +225,61 @@ test('birds use the dispersed shelters as distinct flight destinations',()=>{
     }
   }
   assert.equal(visited.size,4);
+});
+
+test('saved clearing conversations reopen research on a known subject without repeating the same question',async ()=>{
+  const state=fresh(0);
+  state.time=3000;
+  state.animals=[{kind:'fish'}];
+  state.research={findings:[{topic:'lake',title:'Lago',leads:['Antonio Gramsci']}],
+    skipped:['fox','moon','seed','fruit','cloud'],read:['Lago','Nascente','Ciclo hidrológico','Acústica']};
+  state.conversationHistory=[{time:2900,topic:'shared-lake',companion:0,turns:[
+    {speaker:'Mimi',text:'Da outra vez estava sem chuva. Você ainda ouve o lago com essas gotas?'},
+    {speaker:'Raposinha',text:'Dessa vez eu mal ouço a água daqui.'}
+  ]}];
+
+  assert.equal(nextLead(state),null);
+  const idea=wonder(state);
+  assert.match(idea.question,/gotas.*barulho/);
+  assert.match(idea.observation,/Mimi.*sem chuva/);
+  assert.equal(idea.title,'Som');
+  assert.equal(state.research.pending.atComputer,undefined);
+
+  state.research.pending.atComputer=true;
+  const get=async url=>{
+    assert.match(url,/summary\/Som$/);
+    return Response.json({type:'standard',title:'Som',extract:'Som é uma onda mecânica.'});
+  };
+  assert.equal(await researchAtComputer(state,10,get),true);
+  const [finding,history]=state.research.findings;
+  assert.equal(history.title,'Lago');
+  assert.equal(finding.observation,idea.observation);
+  assert.match(finding.followUp.question,/mesmo canto.*chuva passar/);
+
+  state.time+=1801;
+  noticeResearchConversation(state,state.conversationHistory[0],0,state.time);
+  assert.equal(wonder(state),null);
+});
+
+test('new encounters can lead to research while the fox still has a different pending question',()=>{
+  const state=fresh(0);
+  state.animals=[{kind:'fish'},{kind:'squirrel'}];
+  noticeResearch(state,'rain');
+  const question='O que acontece se eu esquecer onde enterrei uma semente?';
+  noticeResearchConversation(state,{topic:'shared-doubt',turns:[{speaker:'Iúna',text:question}]},1,20);
+  assert.equal(wonder(state),null);
+  delete state.research.pending;
+  assert.equal(wonder(state).question,question);
+  assert.equal(state.research.pending.subject,'seeds');
+  assert.equal(state.research.pending.title,'Dispersão de sementes');
+});
+
+test('a new field comparison can use an already read source without duplicating the question',()=>{
+  const state=fresh(0);
+  state.research={findings:[],read:['Acústica','Som']};
+  noticeFieldStudy(state,{place:'a margem aberta',observed:'Tempo: depois da chuva.',
+    time:30,weather:'depois da chuva',result:'A água fazia mais barulho aqui.'});
+  const pending=wonder(state);
+  assert.match(pending.question,/depois que a chuva para/);
+  assert.equal(pending.title,'Acústica');
 });
