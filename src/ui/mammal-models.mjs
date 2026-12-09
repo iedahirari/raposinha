@@ -1,4 +1,4 @@
-import {createSquirrelModel,squirrelParts} from './squirrel-model.mjs?v=caxinguele-1';
+import {createSquirrelModel,squirrelParts} from './squirrel-model.mjs?v=caxinguele-3';
 
 const silhouettes={
   mouse:{
