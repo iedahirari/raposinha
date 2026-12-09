@@ -1,5 +1,6 @@
 import {distance,hasPond,walkable} from './navigation.mjs';
 import {nextResearchLead,normalizeTitle,retireUnrelatedResearch} from './curiosity.mjs';
+import {nextFieldResearch} from './field-research.mjs';
 
 export const foxHome={type:'toca',name:'toca da clareira',x:5,z:-4};
 const fallback={x:-7,z:5};
@@ -74,6 +75,11 @@ export function wonder(state) {
   if(topic) {
     noticeResearch(state,topic);
     return research.pending?.topic===topic?{topic,question:research.pending.question}:null;
+  }
+  const observation=nextFieldResearch(state);
+  if(observation) {
+    research.pending=observation;
+    return observation;
   }
   const lead=nextResearchLead(state);
   if(!lead) return null;

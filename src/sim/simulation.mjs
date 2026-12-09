@@ -4,6 +4,7 @@ import {retireUnrelatedResearch} from './curiosity.mjs';
 import {isDayRest,isFoodSearch,isHungry,needsAfterStep,sleepEnergy,urgentFatigue,urgentHunger} from './fox-needs.mjs';
 import {hearShelterObservation,observeShelter,rainQuestion,restoreRainQuestion,shelterWeight} from './reflection-tree.mjs';
 import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
+import {noticeCanopy,noticeFieldStudy,noticeResearchConversation} from './field-research.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
 import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
@@ -342,6 +343,7 @@ function finish(state,task,buildings,summary) {
     if(!result) cancelInvestigation(state);
     if(result?.discovery) {
       const episode=result.episode;
+      noticeFieldStudy(state,episode);
       const message=`Conferi ${episode.place}. ${episode.result}`;
       addThought(state,message,episode);
       record(state,message,'aprendizado',summary,{
@@ -363,6 +365,10 @@ function finish(state,task,buildings,summary) {
     remember(state,task.id,outcome,{intention:'shelter',weather:'chuva',rainStrength:state.perception.rainStrength});
     const message=observeShelter(state,task.id,task.b.type,task.b.name,outcome,previous);
     if(message) {
+      if(task.b.type==='copa') {
+        const canopy=state.reflections.rain.branches.find(branch=>branch.kind==='copa');
+        noticeCanopy(state,canopy.observations[0]);
+      }
       addThought(state,message,{place:task.id,outcome});
       record(state,message,'reflexão',summary);
     }
@@ -740,6 +746,7 @@ export function tick(state,player=null,summary=null,timestamp) {
       // A browser may have the previous social module cached during a Pages deployment.
       const conversation=(social.talkToFoxWithTurns??talkToFox)(state,task.animalIndex);
       if(conversation) {
+        noticeResearchConversation(state,conversation,task.animalIndex,state.time);
         const message=conversation.message??conversation;
         if(conversation.topic==='field-discovery') {
           if(faunaNeedsWater(animal.kind)) state.lastWaterStory=state.time;
