@@ -7,15 +7,15 @@ import {foodSearchHunger,sleepEnergy,urgentFatigue,urgentHunger} from '../sim/fo
 import {foxHome} from '../sim/cabin-life.mjs';
 import {cloudConfigured,openCloud} from '../cloud/cloud.mjs?v=arquivo-1';
 import {validateVoice} from '../../supabase/functions/fox-voice/voice.mjs?v=voz-1';
-import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs?v=pesquisa-de-campo-1';
-import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=pesquisa-de-campo-1';
+import {researchAtComputer} from '../../supabase/functions/advance-fox/research.mjs?v=comparar-experiencias-1';
+import {applyCareAction,canPlaceBuilding,replayCareActions} from './care-progress.mjs?v=comparar-experiencias-1';
 import {makeClearingUI,projectPoint} from './clearing-ui.mjs';
 import {makeConversationPanel} from './conversations.mjs?v=arvores-e-redes-1';
 import {fetchSuzanoWeather,suzanoLight,suzanoTime} from '../sim/suzano.mjs?v=reflexao-1';
 import {loadWorldRenderer} from './fox-renderer.mjs?v=caxinguele-1';
 import {hasPond,pond} from '../sim/navigation.mjs?v=clareira-2';
-import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=pesquisa-de-campo-1';
-import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=pesquisa-de-campo-1';
+import {groupActivities,lastComputerUse,makeNotebook} from './notebook.mjs?v=comparar-experiencias-1';
+import {advance,distance,fresh,mapRadius,seedSpots,trees,upgrade,worldBuildings} from '../sim/simulation.mjs?v=comparar-experiencias-1';
 
 const canvas=document.querySelector('canvas');
 const ctx=canvas.getContext('2d',{alpha:false});
@@ -91,7 +91,7 @@ function catchUp() {
     finish({state,summary,seconds});
   }
   try {
-    worker=new Worker(new URL('../workers/return-worker.mjs?v=pesquisa-de-campo-1',import.meta.url),{type:'module'});
+    worker=new Worker(new URL('../workers/return-worker.mjs?v=comparar-experiencias-1',import.meta.url),{type:'module'});
     worker.onmessage=event=>finish(event.data);
     worker.onerror=fallback;
     worker.postMessage({state,now});

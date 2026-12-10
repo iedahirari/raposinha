@@ -5,7 +5,7 @@ import {fresh,tick,upgrade,worldBuildings} from '../src/sim/simulation.mjs';
 import {stepFauna} from '../src/sim/fauna.mjs';
 import {distance,hasPond,makeGrid,route,walkable} from '../src/sim/navigation.mjs';
 import {researchAtComputer} from '../supabase/functions/advance-fox/research.mjs';
-import {noticeFieldStudy,noticeResearchConversation} from '../src/sim/field-research.mjs';
+import {noticeFieldStudy,noticeResearchConversation,noticeTrail} from '../src/sim/field-research.mjs';
 
 test('the existing cabin hosts birds and stays in the saved world',()=>{
   const state=fresh(0);
@@ -282,4 +282,49 @@ test('a new field comparison can use an already read source without duplicating 
   const pending=wonder(state);
   assert.match(pending.question,/depois que a chuva para/);
   assert.equal(pending.title,'Acústica');
+});
+
+test('saved visits with different outcomes produce a new question and a way to check it',async ()=>{
+  const state=fresh(0);
+  state.time=4500;
+  state.research={findings:[{topic:'field:sound:margem-seco',title:'Acústica',subject:'sound',learnedAt:100}],fieldHistoryChecked:true};
+  state.investigation={recent:[
+    {time:4000,place:'a margem aberta',weather:'seco',result:'Mais quieto',good:false},
+    {time:2000,place:'a margem aberta',weather:'chuva',result:'Mais alto',good:true}
+  ]};
+  const idea=wonder(state);
+  assert.match(idea.question,/durante a chuva.*sem chuva.*mesma margem/);
+  assert.match(idea.observation,/chuva.*mais barulho.*sem chuva.*menos barulho/);
+  idea.atComputer=true;
+  assert.equal(await researchAtComputer(state,1,async url=>{
+    assert.match(url,/summary\/Som$/);
+    return Response.json({type:'standard',title:'Som',extract:'Som é uma onda mecânica.'});
+  }),true);
+  assert.match(state.research.findings[0].followUp.question,/nas duas condições/);
+  assert.equal(state.research.findings[1].title,'Acústica');
+  const reversed={...state.investigation.recent[1],time:5000};
+  noticeFieldStudy(state,reversed,state.investigation.recent);
+  assert.ok(!state.research.fieldQuestions.some(entry=>entry.topic===idea.topic));
+});
+
+test('a repeated sighting only reopens a question when a meaningful condition differs',()=>{
+  const state=fresh(0);
+  state.perception={phase:'dia',rain:false,ownTrail:true};
+  noticeTrail(state);
+  const initial=state.research.fieldQuestions[0];
+  noticeTrail(state);
+  assert.deepEqual(state.research.fieldQuestions,[initial]);
+  state.perception.rain=true;
+  noticeTrail(state);
+  assert.match(wonder(state).question,/rastro dura.*chove/);
+});
+
+test('different questions from the same animal can both be remembered',()=>{
+  const state=fresh(0);
+  state.animals=[{kind:'fish'}];
+  for(const text of ['Onde a luz desaparece quando escurece?','A sombra muda quando o céu está nublado?']) {
+    noticeResearchConversation(state,{topic:'shared-doubt',turns:[{speaker:'Mimi',text}]},0,state.time);
+  }
+  assert.equal(state.research.fieldQuestions.length,2);
+  assert.notEqual(state.research.fieldQuestions[0].topic,state.research.fieldQuestions[1].topic);
 });

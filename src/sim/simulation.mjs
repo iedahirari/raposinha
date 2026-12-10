@@ -4,7 +4,7 @@ import {retireUnrelatedResearch} from './curiosity.mjs';
 import {isDayRest,isFoodSearch,isHungry,needsAfterStep,sleepEnergy,urgentFatigue,urgentHunger} from './fox-needs.mjs';
 import {hearShelterObservation,observeShelter,rainQuestion,restoreRainQuestion,shelterWeight} from './reflection-tree.mjs';
 import {birdhouse,cabinBuildings,foxHome as home,noticeResearch,wonder} from './cabin-life.mjs';
-import {noticeCanopy,noticeFieldStudy,noticeResearchConversation} from './field-research.mjs';
+import {noticeCanopy,noticeFieldStudy,noticeFruitComparison,noticeListeningComparison,noticeResearchConversation,noticeTrail} from './field-research.mjs';
 import {learnSurroundings,novelty} from './development.mjs';
 import * as social from './social.mjs';
 import {learnFruit,predictFruit} from './forecast.mjs';
@@ -406,6 +406,7 @@ function finish(state,task,buildings,summary) {
         }
         learnFruit(state,task.id,found);
         reflectOnVisit(state,task,existing.name,found);
+        noticeFruitComparison(state,task.id,existing.name,found);
       }
       if(empty) {
         remember(state,task.id,'vazia',{intention:'eat',expected:task.reason?.evidence?.outcome,prediction});
@@ -658,6 +659,7 @@ export function tick(state,player=null,summary=null,timestamp) {
   if(task?.kind==='asleep'||isFoodSearch(task?.kind)&&
       (!isHungry(state)||Number.isInteger(task.cue?.prey)&&state.hunger>=urgentHunger)) state.activity=task=null;
   if(state.time%4===0) reflectOnWorld(state,grid.water);
+  if(state.perception.ownTrail) noticeTrail(state);
   if(state.perception.rain) {
     if(!state.reflections?.rain) {
       const reflection=rainQuestion(state);
@@ -781,6 +783,7 @@ export function tick(state,player=null,summary=null,timestamp) {
       if(state.time<task.until) return;
       const heard=state.perception.hearsWater;
       const outcome=heard?'água':'escuta sem água';
+      noticeListeningComparison(state,phase,heard);
       remember(state,shoreId,outcome,{intention:'investigar',question:task.question});
       state.shoreChecks??={};
       state.shoreChecks[phase]={time:state.time,outcome};
